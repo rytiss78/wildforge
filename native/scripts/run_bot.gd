@@ -125,6 +125,15 @@ static func run(g):
 # Where to go: the portal when it wants the hero, else a close safe pickup or an
 # affordable chest; Vector3.INF means "just survive".
 static func objective(g) -> Vector3:
+	# Bosses first: wardens, the portal guardian and the final baron ARE the
+	# realm objectives. Farming pickups while a guardian hunts you stalls the
+	# run (florist seed 404: 1109 kills, capped, never left realm 0).
+	var boss={};var boss_d=1e9
+	for enemy in g.enemies:
+		if enemy.dead or not (enemy.boss or enemy.get("guardian",false)): continue
+		var d=g.player.position.distance_to(enemy.node.position)
+		if d<boss_d: boss_d=d;boss=enemy
+	if not boss.is_empty(): return boss.node.position
 	if g.realm<RealmWorld.ARENA:
 		var state=g.Journey.state(g)
 		if state in ["ready","cleared"]: return g.gate_position
