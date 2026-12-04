@@ -481,18 +481,21 @@ async function main(action) {
       report.capture=assessPng(join(env.APPDATA,'Godot/app_userdata/Wildforge','island-sheet.png'),started);
     }
     if (action === 'bot-playtest') {
-      // Full-run bots in parallel, each in its own profile. BOT_RUNS="hero:style:seed,..."
+      // Full-run bots ONE AT A TIME (slow PCs choke on parallel Godot
+      // instances), each in its own profile. BOT_RUNS="hero:style:seed,..."
       const specs=(process.env.BOT_RUNS||'duck:balanced:101,grandma:offense:102,goblin:defense:103,wrench:balanced:104,florist:balanced:105,ninja:offense:106').split(',').map(x=>x.split(':'));
       const minutes=process.env.BOT_MINUTES||'60';
-      const runs=specs.map(async([hero,style,seed])=>{
-        const profile=join(runDir,hero+'-'+seed);mkdirSync(profile,{recursive:true});
-        const result=await runStep(godot,['--headless','--path',join(root,'native'),'--','--run-bot','--bot-hero='+hero,'--bot-style='+style,'--bot-seed='+seed,'--bot-minutes='+minutes],{cwd:root,env:profileEnv(env,profile),timeoutMs:2400000*timeoutScale,logPath:join(runDir,hero+'-'+seed+'.log')});
-        const {output,...record}=result;report.steps.push(record);
-        const line=output.split(/\r?\n/).findLast(x=>x.startsWith('RUN_BOT '));
-        if(!line || /SCRIPT ERROR/.test(output)) throw new Error(hero+' bot failed: '+output.slice(-2000));
-        return JSON.parse(line.slice(8));
-      });
-      const results=await Promise.allSettled(runs);
+      const results=[];
+      for(const [hero,style,seed] of specs){
+        try{
+          const profile=join(runDir,hero+'-'+seed);mkdirSync(profile,{recursive:true});
+          const result=await runStep(godot,['--headless','--path',join(root,'native'),'--','--run-bot','--bot-hero='+hero,'--bot-style='+style,'--bot-seed='+seed,'--bot-minutes='+minutes],{cwd:root,env:profileEnv(env,profile),timeoutMs:2400000*timeoutScale,logPath:join(runDir,hero+'-'+seed+'.log')});
+          const {output,...record}=result;report.steps.push(record);
+          const line=output.split(/\r?\n/).findLast(x=>x.startsWith('RUN_BOT '));
+          if(!line || /SCRIPT ERROR/.test(output)) throw new Error(hero+' bot failed: '+output.slice(-2000));
+          results.push({status:'fulfilled',value:JSON.parse(line.slice(8))});
+        }catch(error){results.push({status:'rejected',reason:error});}
+      }
       report.bots=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
       report.summary=botSummary(report.bots);
       const failed=results.filter(r=>r.status==='rejected');if(failed.length)throw new Error(failed.map(r=>r.reason.message).join('\n'));
