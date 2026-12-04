@@ -175,7 +175,7 @@ static func steer(g,goal: Vector3,wander: Vector3) -> Vector3:
 		if gap<keep and d>.01 and absf(p.y-enemy.node.position.y)<3.0:
 			var hard=(keep-maxf(gap,0.0))/keep*5.0
 			push+=away/d*hard;danger+=hard;close=true
-	var urgent=false
+	var urgent=false;var panic=Vector3.ZERO
 	for hazard in g.hazards:
 		if hazard.get("friendly",false) or not is_instance_valid(hazard.get("node")): continue
 		var away: Vector3=(p-hazard.node.position)*Vector3(1,0,1);var d=away.length()
@@ -184,6 +184,10 @@ static func steer(g,goal: Vector3,wander: Vector3) -> Vector3:
 			var soon=1.5-clampf(float(hazard.life),0,1.5)
 			push+=(away/d if d>.05 else Vector3.RIGHT.rotated(Vector3.UP,float(hazard.node.position.x)))*(5.0+4.0*soon)*(r-d)/r;danger+=4
 			urgent=urgent or (d<r-1.2 and float(hazard.life)<.6)
+			# Imminent blast: remember the escape direction on its own so crowd
+			# push cannot cancel it out later (bot seed 406: 14 hazard hits while
+			# kiting chasers, every death had boss_near=false).
+			if float(hazard.life)<.6: panic+=(away/d if d>.05 else Vector3.RIGHT)*(r-d)/r
 	# Hurtful biome zones (spore fog, lava pools): walk out, without the panic of a blast.
 	for zone in BiomeMechanics.harmful(g):
 		var away: Vector3=(p-zone.pos)*Vector3(1,0,1);var d=away.length();var r=BiomeMechanics.zone_radius(zone)+1.0
@@ -208,7 +212,10 @@ static func steer(g,goal: Vector3,wander: Vector3) -> Vector3:
 	var inward=Vector3.ZERO
 	var margin=minf(18.0,edge*.2)
 	if from_centre>edge-margin*1.6: inward=-Vector3(p.x,0,p.z).normalized()*(2.0+4.0*clampf((from_centre-(edge-margin*1.6))/margin,0,1))
-	return push.normalized()*minf(1.0,danger)*1.6+toward+inward+wander
+	# Imminent blast: the escape direction is added on top of enemy avoidance
+	# (never replace it — goblin seed 406 died in 42 s fleeing through chasers),
+	# so the sum finds the diagonal that clears both the roots and the crowd.
+	return push.normalized()*minf(1.0,danger)*1.6+panic.normalized()*minf(1.0,panic.length())*1.8+toward*(.3 if panic.length()>.01 else 1.0)+inward+wander*.5
 
 # What the hero's last move slid against: "enemy", "world" or a node class.
 static func blockers(g) -> Array:
