@@ -15,6 +15,11 @@ const STEP=1.0/30.0
 const THINK=.1
 const OFFENSE=["damage","rate","size","multishot","crit","critPower","projectileSpeed","pierce","chain","splash","burn","poison"]
 const DEFENSE=["maxHp","armor","regen","lifesteal","shield","dodge","speed"]
+# Clutch aim state (set in the think tick, applied by drive()): face the
+# nearest enemy so his hitscan shots along the lens can actually connect.
+static var clutch_aim=false
+static var clutch_yaw=0.0
+static var clutch_pitch=0.0
 
 static func arg(name: String,default: String) -> String:
 	for value in OS.get_cmdline_user_args():
@@ -28,6 +33,8 @@ static func run(g):
 	var heroes=g.rules.data.heroes.filter(func(h):return h.id==hero_id)
 	if heroes.is_empty(): print("RUN_BOT {\"error\":\"unknown hero\"}");g.get_tree().quit(1);return
 	g.select_hero(heroes[0]);g.start_run(seed_value)
+	# Clutch fires only while the trigger is held; the bot has no mouse.
+	if ClutchPlay.is_clutch(g): g.set_meta("test_trigger",true)
 	g.set_process(false);g.set_physics_process(false)
 	var report={"hero":hero_id,"seed":seed_value,"style":style,"realms":[],"baron_defeated":false,"died":false}
 	var realm_entry={"realm":g.realm,"entered":0.0,"level":g.level}
@@ -65,6 +72,7 @@ static func run(g):
 			think=THINK
 			goal=objective(g)
 			wish=steer(g,goal,wander)
+			if ClutchPlay.is_clutch(g): aim_at_nearest(g)
 			# Unstick: barely moved for 4 s while trying to → wander for a moment.
 			stuck_clock+=THINK
 			if stuck_clock>=4:
@@ -233,11 +241,34 @@ static func tend_turrets(g):
 		if weapon.turret and weapon.deploy_clock<=0 and (not is_instance_valid(weapon.get("node")) or weapon.node.position.distance_to(g.player.position)>12): g.deploy_turret(weapon)
 
 static func drive(g,wish: Vector3):
-	g.yaw=0.0
-	var d=Vector2(wish.x,wish.z).limit_length(1.0)
+	var yaw=0.0
+	if clutch_aim:
+		yaw=clutch_yaw;g.pitch=clutch_pitch
+	g.yaw=yaw
+	# Movement is camera-relative, so counter-rotate to keep the intended
+	# world-space direction while the lens aims elsewhere.
+	var local=Vector3(wish.x,0,wish.z).rotated(Vector3.UP,-yaw)
+	var d=Vector2(local.x,local.z).limit_length(1.0)
 	for pair in [["move_right",d.x],["move_left",-d.x],["move_back",d.y],["move_forward",-d.y]]:
 		if pair[1]>.05: Input.action_press(pair[0],pair[1])
 		else: Input.action_release(pair[0])
+
+# Point Clutch's camera at the nearest enemy's head, or relax the aim.
+static func aim_at_nearest(g):
+	var target={};var nearest=55.0
+	for enemy in g.enemies:
+		if enemy.dead: continue
+		var d=g.player.position.distance_to(enemy.node.position)
+		if d<nearest: nearest=d;target=enemy
+	if target.is_empty():
+		clutch_aim=false;return
+	var eye=g.player.position+Vector3.UP*ClutchPlay.EYE
+	var to=ClutchPlay.head_point(g,target)-eye
+	var length=maxf(to.length(),.001)
+	clutch_aim=true
+	# place_camera: forward=(-sin(yaw)cos(a),sin(-pitch),-cos(yaw)cos(a)).
+	clutch_yaw=atan2(-to.x,-to.z)
+	clutch_pitch=asin(clampf(-to.y/length,-1.0,1.0))
 
 static func release_inputs():
 	for action in ["move_right","move_left","move_back","move_forward"]: Input.action_release(action)
