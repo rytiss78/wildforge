@@ -124,6 +124,33 @@ gameplay camera before replacing it** (§6). Rollout, in order:
    procedural build keeps the slot. No slot, stat or behaviour changes anywhere in this
    pass — it is a model-only upgrade, exactly as §6 scopes it.
 
+### 6.1 Win-test result — December 6, 2026: all three pilots lose
+
+The review harness grew the Junkyard rows (commit `ba1993f`: pilots height-matched to
+what the procedural rig actually draws, crowd cells at 6 m, per-pilot orb assertions).
+Two pilot iterations were rendered and inspected at the gameplay camera:
+
+- **Iteration 1** (as designed): Stan read as a plain lidded pot with no visible face,
+  Bolt Bug's horizontal wing bar read as a puddle at combat range, Lamp Lurker's pole
+  was a speck with a lantern glint.
+- **Iteration 2** (readability pass): two-tone bin shell + larger rim teeth and stalk
+  eyes (Stan), body raised on longer legs with dihedral wings and a bigger orb cage
+  (Bolt Bug), heavier pole, wider cage and larger lantern head (Lurker). Checks stayed
+  green (`orb_junk_0/4/6` true) but the silhouettes still lost.
+
+Verdict per rollout step 4: **the procedural builds keep slots 0, 4 and 6.** At the
+gameplay camera the procedural rigs win on value contrast (white/teal stripes and dark
+face bands read where the painted pilots fuse into one mass), and the pilots' extra
+geometry (lid, cage bars, wing edges) collapses into silhouette noise at 4–10 m while
+the rigs' chunky stacked masses do not. The pilots stay in the staging folder
+(`.build-staging/junkyard-pilot-2026-12/`) as the starting point for a future art pass
+that reworks value hierarchy before shape; nothing was copied into `native/assets/`.
+
+Evidence: model-review run `.build-staging/agent-workflow/2026-12-06T13-43-15-864Z-model-review`
+(`MODEL_REVIEW` checks all true, sheet `model-sheet.png` sha256 `ec855539…` after
+iteration 2), inspected in full-sheet captures plus per-cell crops
+(`.build-staging/scratch/z-*.png`, scratch only).
+
 ## 7. Non-goals
 
 - No changes to `CreatureBook`, spawn weights, stats or behaviours.
