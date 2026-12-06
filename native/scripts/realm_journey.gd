@@ -37,10 +37,12 @@ static func tick(g):
 	if g.coop.active and not g.coop.hosting: return
 	if g.realm_time>=RealmWorld.MAP_SECONDS and not g.events.get("eclipse",false):
 		g.events.eclipse=true;g.events.eclipse_stage=0
-		announce(g,"THE ECLIPSE","The portal awakens. Enemies grow stronger every 30 seconds.")
+		announce(g,"THE ECLIPSE","The portal awakens. Enemies grow stronger every 40 seconds.")
 		g.sound.effect("blast",g.player.position);g.gate.get_meta("marker").text="SUMMON GUARDIAN"
 	if g.events.get("eclipse",false):
-		var stage=1+int((g.realm_time-RealmWorld.MAP_SECONDS)/30)
+		# Cadence 30->40 s (Dec 6 merged 48-run batch: 6-9 min eclipse-wall bucket
+		# grew to 20/48 while clears stayed 3/48; slows escalation in that band).
+		var stage=1+int((g.realm_time-RealmWorld.MAP_SECONDS)/40)
 		if stage>int(g.events.get("eclipse_stage",0)):
 			g.events.eclipse_stage=stage
 			for enemy in g.enemies: EclipseCorruption.apply(enemy,stage)
