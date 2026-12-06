@@ -36,8 +36,10 @@ def main():
     camera=bpy.data.objects.new('Camera',bpy.data.cameras.new('Camera'));scene.collection.objects.link(camera)
     width=x-2.6
     # Models face +Y (glTF -Z); look back at them from a front three-quarter view.
-    distance=max(6.0,width*1.05+3.5)
-    camera.location=(width/2,distance,1.6);camera.rotation_euler=(math.radians(88),0,math.radians(180))
+    # Vertical coverage at 45mm/640px is ~2*tan(8.1deg)*distance: keep >=2.4m so
+    # feet of height-normalised models stay in frame.
+    distance=max(8.0,width*1.05+3.5)
+    camera.location=(width/2,distance,1.2);camera.rotation_euler=(math.radians(88),0,math.radians(180))
     camera.data.lens=45
     scene.camera=camera
     sun=bpy.data.objects.new('Sun',bpy.data.lights.new('Sun','SUN'));sun.data.energy=3.0
