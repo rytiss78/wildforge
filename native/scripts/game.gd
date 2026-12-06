@@ -2293,7 +2293,13 @@ func update_combat(delta: float):
 	if spawn_clock <= 0 and (realm<RealmWorld.ARENA or events.get("eclipse",false) and not events.get("final_ceremony",false)):
 		var swarm = events.get("swarm_until",0.0)>realm_time or update.beacon_state=="defending"
 		# The opening 90 seconds of an island ramp up before the full spawn rate.
-		var count = (1 if realm_time<90 else 3)+realm+(2 if swarm else 0)
+		# Post-90s count 3 -> 2 (December 6, difficulty tuning): the spawn ramp
+		# was the second suspect after the damage cut. Three enemies per spawn
+		# tick at ~1.3 s interval flooded island one with 2.3 enemies/s, chaining
+		# contact damage every 0.7 s until the bot died at level 3-4. A two-enemy
+		# ramp keeps the crowd pressure "dangerous, not tanky" while letting a
+		# competent player survive the opening island.
+		var count = (1 if realm_time<90 else 2)+realm+(2 if swarm else 0)
 		var budget=int(update.beacon_budget) if update.beacon_state=="defending" else int(events.get("wave_budget",0))
 		if swarm: count=mini(count,budget)
 		# Further out than the old 18-25 m, so the hero sees them coming.
