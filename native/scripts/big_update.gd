@@ -21,6 +21,12 @@ var beacon_seconds=0.0
 var beacon_budget=180
 var beacon_claimed={}
 var beacon_absent=0.0
+# Starfall crash: one map event per island that rewards walking to the far rim.
+var crash: Node3D
+var crash_position=Vector3.ZERO
+var crash_state="idle"
+var crash_at=0.0
+var crash_claimed=false
 var pings=[]
 var ping_clock=0.0
 var quip_clock=0.0
@@ -42,6 +48,8 @@ func new_run():
 	game.rules.banished.clear();game.rules.no_weapons=false;downed=false;downed_ids.clear();rescue_progress.clear()
 	run_damage=0;party_damage=0;run_xp=0;run_coins=0;run_revives=0;run_rescues=0;memories.clear();quip_times.clear();quip_clock=0
 	if is_instance_valid(magnet_node): magnet_node.queue_free();magnet_node=null
+	if is_instance_valid(crash): crash.queue_free();crash=null
+	crash_state="idle";crash_claimed=false
 	magnet_turrets=[];magnet_active=false;magnet_spent=false;magnet_hold=0.0
 
 func realm_started():
@@ -53,6 +61,8 @@ func realm_started():
 	magnet_turrets=[];magnet_active=false;magnet_spent=false;magnet_hold=0.0
 	banish_charges=5;pending_purchase=-1;downed=false;downed_ids.clear();rescue_progress.clear()
 	beacon_state="idle";beacon_seconds=0;beacon_absent=0;mimic.clear();pings.clear()
+	if is_instance_valid(crash): crash.queue_free();crash=null
+	crash_state="idle";crash_claimed=false
 	if game.realm==RealmWorld.ARENA: return
 	var rng=RandomNumberGenerator.new();rng.seed=game.seed_value+game.realm*839
 	var angle=rng.randf()*TAU
@@ -64,10 +74,24 @@ func realm_started():
 	ToonArt.ball(merchant,Color("efd4a1"),Vector3(0,1.8,0),Vector3(.9,.8,.8))
 	ToonArt.tube(merchant,Color("a378c8"),Vector3(0,2.3,0),.1,.75,.65)
 	for x in [-.65,.65]: ToonArt.ball(merchant,Color("edbf56"),Vector3(x,1.2,0),Vector3(.5,.3,.5))
+	# Starfall crash: lands mid-map on the far rim, away from the portal ring.
+	# The walk out there is the exploration reward: an event chest and gold,
+	# guarded by whatever the fall draws.
+	var cangle=angle+2.6
+	crash_at=70.0+rng.randf()*50.0
+	crash_position=Vector3(cos(cangle),0,sin(cangle))
+	crash_position*=minf(300.0,game.world.shore_radius(crash_position*300.0)-RealmWorld.RIM_START-20.0)
+	crash_position.y=game.world.height_at(crash_position.x,crash_position.z)
 	# Catalog-only stock; each purchase has one positive bonus. Different realms visit once.
 	var pools=game.rules.data.loot.filter(func(i):return i.kind=="item")
+	var offered_families={}
 	for i in range(3):
 		var item=pools[rng.randi_range(0,pools.size()-1)].duplicate(true)
+		# Dyleris sells variety (user rework): no two offers from one family.
+		var tries=0
+		while tries<40 and offered_families.has(str(item.family)):
+			item=pools[rng.randi_range(0,pools.size()-1)].duplicate(true);tries+=1
+		offered_families[str(item.family)]=true
 		item.effects=[item.effects[0]];item.tier=1;item.strength=2.0;item.effects[0].amount*=2
 		item.name=item.title
 		stock.append(item)
@@ -151,6 +175,7 @@ func hint() -> String:
 		return "DOWNED · CODE %d / %d · SPACE: WATCH NEXT · 1–0: CHEER" % [roundi(seconds/3.0*RescueCode.LENGTH),RescueCode.LENGTH]
 	if rescue_target(game.player.position,game.coop.local_id)>0: return "HOLD E / X + MOVE KEYS · RESCUE CODE · %s · DRAG UNDER THE ISLAND" % drag
 	if is_instance_valid(merchant) and game.player.position.distance_to(merchant.position)<3.5: return "E / X · DYLERIS"
+	if crash_state=="open" and not crash_claimed and game.player.position.distance_to(crash_position)<4.5: return "E / X · DIG THE STAR CRASH"
 	if is_instance_valid(beacon) and game.player.position.distance_to(beacon_position)<4 and beacon_state=="idle": return "E / X · ACTIVATE SUPPLY · DEFEND 25 s"
 	if beacon_state=="defending": return "SUPPLY · %d s · STAY WITHIN 14 m" % ceili(25-beacon_seconds)
 	if is_instance_valid(magnet_node) and game.player.position.distance_to(magnet_position)<5:
@@ -175,6 +200,13 @@ func interact() -> bool:
 				game.coop.send_to(game.coop.owner_id,{"type":"big_action","action":"magnet","realm":game.realm})
 			else: activate_magnet()
 			return true
+	# Starfall crash: the host owns the crater; clients ask him to dig it.
+	if crash_state=="open" and not crash_claimed and game.player.position.distance_to(crash_position)<4.5:
+		if game.coop.active and not game.coop.hosting:
+			game.coop.send_to(game.coop.owner_id,game.coop.pose())
+			game.coop.send_to(game.coop.owner_id,{"type":"big_action","action":"crash","realm":game.realm})
+		else: claim_crash()
+		return true
 	return false
 
 # One pull per map: every XP orb lying anywhere on the map at activation flies to
@@ -196,6 +228,72 @@ func magnet_tick(delta: float):
 	if magnet_hold<=0 and not game.pickups.any(func(p):return p.get("magnet_pull",false)):
 		magnet_active=false;magnet_spent=true
 
+# --- starfall crash ------------------------------------------------------------
+# One per island: mid-map clock, far rim, host-authoritative. The fall draws a
+# swarm and drops gold; digging the crater opens an event chest. Exploring the
+# edge of the map becomes worth the walk.
+func crash_step(delta: float):
+	if game.realm==RealmWorld.ARENA: return
+	if crash_state=="idle":
+		if game.realm_time>=crash_at:
+			crash_state="falling"
+			crash=Node3D.new();crash.position=crash_position+Vector3(0,52,0);add_child(crash)
+			ToonArt.ball(crash,Color("ffb35c"),Vector3.ZERO,Vector3(.8,.8,.8))
+			ToonArt.ball(crash,Color("fff2c8"),Vector3(0,1.0,0),Vector3(.35,.5,.35))
+			game.hud.tell("A STAR FELL BEYOND THE RIM",2)
+			if not game.coop.active or game.coop.hosting: game.coop.broadcast({"type":"big_crash","state":"falling","position":CoopSession.array(crash_position),"realm":game.realm})
+	elif crash_state=="falling":
+		if is_instance_valid(crash):
+			crash.position.y=maxf(crash_position.y+1.0,crash.position.y-delta*16)
+			if crash.position.y<=crash_position.y+1.01 and (not game.coop.active or game.coop.hosting): crash_impact()
+	elif crash_state=="open" and is_instance_valid(crash):
+		crash.rotation.y+=delta*.4
+
+func crash_impact():
+	crash_state="open"
+	if is_instance_valid(crash): crash.queue_free();crash=null
+	crash_visual()
+	# The fall draws a swarm: reaching the crater is a fight, not a stroll.
+	for k in range(6): game.spawn_enemy(9.0,false,crash_position+Vector3(randf_range(-9,9),0,randf_range(-9,9)))
+	for k in range(5): game.spawn_pickup(crash_position+Vector3(randf_range(-4,4),1.0,randf_range(-4,4)),"gold",6.0)
+	game.hud.tell("THE CRASH DREW A SWARM",2)
+	if game.coop.active and game.coop.hosting: game.coop.broadcast({"type":"big_crash","state":"open","position":CoopSession.array(crash_position),"realm":game.realm})
+
+func crash_visual():
+	crash=Node3D.new();crash.position=crash_position;add_child(crash)
+	var disc=CylinderMesh.new();disc.top_radius=3.0;disc.bottom_radius=3.0;disc.height=.12
+	game.shape(disc,Color("241a20"),crash,Vector3(0,.05,0))
+	for k in range(5):
+		var shard=ToonArt.ball(crash,Color("ff8a4c"),Vector3(cos(k*TAU/5)*2.3,.55,sin(k*TAU/5)*2.3),Vector3(.3,.55,.3))
+		shard.rotation.z=cos(k*1.7)*.45
+	ToonArt.ball(crash,Color("ffd27a"),Vector3(0,.7,0),Vector3(.5,.5,.5))
+
+func claim_crash():
+	if crash_claimed or crash_state!="open": return
+	crash_claimed=true
+	game.make_chest(crash_position,false,true)
+	game.hud.tell("STAR CRASH CLAIMED",2)
+	if game.coop.active and game.coop.hosting: game.coop.broadcast({"type":"big_crash","state":"claimed","position":CoopSession.array(crash_position),"realm":game.realm})
+
+func crash_broadcast(message: Dictionary):
+	if int(message.get("realm",-1))!=game.realm: return
+	var p=CoopSession.vector(message.get("position",[]))
+	if not p.is_finite(): return
+	crash_position=p
+	var state=str(message.get("state",""))
+	if state=="falling" and crash_state=="idle":
+		crash_state="falling"
+		crash=Node3D.new();crash.position=crash_position+Vector3(0,52,0);add_child(crash)
+		ToonArt.ball(crash,Color("ffb35c"),Vector3.ZERO,Vector3(.8,.8,.8))
+		game.hud.tell("A STAR FELL BEYOND THE RIM",2)
+	elif state=="open" and crash_state!="open":
+		crash_state="open"
+		if is_instance_valid(crash): crash.queue_free();crash=null
+		crash_visual()
+	elif state=="claimed":
+		crash_claimed=true
+		if is_instance_valid(crash): crash.queue_free();crash=null
+
 func merchant_menu():
 	quip("discovery")
 	game.mode="merchant"
@@ -203,18 +301,38 @@ func merchant_menu():
 	# where three dropai lie hidden under this island.
 	var first_talk=Dropai.reveal(game)
 	var box=game.hud.open("DYLERIS","Three dropai lie under this island, free for whoever goes down for them · marked on your map" if first_talk or not Dropai.hidden.is_empty() else "One positive purchase per offer · coins stay yours")
+	# Reworked shelf (user): every offer is a row with its picture, a plain
+	# description and a price tag, under a gold counter Dyleris can see too.
+	var top=HBoxContainer.new();top.add_theme_constant_override("separation",20);box.add_child(top)
+	top.add_child(game.hud.label("YOUR COINS  "+str(game.gold),20,ThemeTokens.STAR_GOLD))
+	var discount=float(game.stats.get("discount",0.0))
+	if discount>0.0: top.add_child(game.hud.label("Dyleris trusts you: -%d%% on everything" % roundi(discount*100),16))
+	var focus_target: Button=null
 	for i in range(stock.size()):
 		var item=merchant_item(i,game.equipped)
-		var text=item.name+" · "+(WeaponDetails.describe(item.id) if item.kind=="weapon" else game.rules.describe(item.effects[0]))
 		var price=merchant_price(i)
-		var button=game.hud.button(text+" · %d COINS" % price,func():purchase(i))
-		button.disabled=game.gold<price or purchased.has(str(game.coop.local_id)+":"+str(i)) or pending_purchase>=0
-		box.add_child(button)
+		var sold=purchased.has(str(game.coop.local_id)+":"+str(i)) or pending_purchase>=0
+		var row=HBoxContainer.new();row.add_theme_constant_override("separation",16);box.add_child(row)
+		var icon=PowerIcon.new()
+		icon.key=str(item.id);icon.weapon_icon=str(item.kind)=="weapon"
+		icon.custom_minimum_size=Vector2(76,76);row.add_child(icon)
+		var col=VBoxContainer.new();col.size_flags_horizontal=Control.SIZE_EXPAND_FILL;col.add_theme_constant_override("separation",2);row.add_child(col)
+		var head=str(item.name)
+		if str(item.kind)!="weapon" and str(item.get("family",""))!="": head+=" · "+str(item.family)
+		col.add_child(game.hud.label(head,18))
+		col.add_child(game.hud.label(str(WeaponDetails.describe(item.id) if item.kind=="weapon" else game.rules.describe(item.effects[0])),15))
+		var button=game.hud.button("SOLD OUT" if sold else "%d COINS" % price,func():purchase(i),not sold and game.gold>=price)
+		button.disabled=sold or game.gold<price
+		button.custom_minimum_size=Vector2(230,64);row.add_child(button)
+		if focus_target==null and not button.disabled: focus_target=button
 	box.add_child(game.hud.button("LEAVE",game.hud.close))
-	for control in box.get_children():
-		if control is Button and not control.disabled: control.grab_focus();break
+	if focus_target!=null: focus_target.grab_focus()
 
-func merchant_price(i: int) -> int: return roundi((35+game.tier*15+i*10)*(1.0-minf(.6,float(game.stats.get("discount",0.0)))))
+func merchant_price(i: int) -> int:
+	# Reworked shelf: realm depth and slot order set the base, the weapon slot
+	# is the premium one, and Dyleris' discount (ledger, cards) cuts up to 60%.
+	var premium=15 if i==0 else 0
+	return roundi((30+game.tier*12+i*12+premium)*(1.0-minf(.6,float(game.stats.get("discount",0.0)))))
 
 func merchant_item(i: int,weapons: Array) -> Dictionary:
 	var item=stock[i].duplicate(true)
@@ -408,6 +526,8 @@ func receive(sender: int,message: Dictionary) -> bool:
 			elif action=="beacon" and p.distance_to(beacon_position)<4 and float(member.get("hp",0))>0: activate_beacon()
 			elif action in ["lasso","hurl"]: Lasso.receive(game,sender,message)
 			elif action=="magnet" and p.distance_to(magnet_position)<5 and float(member.get("hp",0))>0: activate_magnet()
+			elif action=="crash":
+				if crash_state=="open" and not crash_claimed and p.distance_to(crash_position)<4.5 and float(member.get("hp",0))>0: claim_crash()
 			elif action=="purchase":
 				var i=int(message.get("index",-1));var key=str(sender)+":"+str(i)
 				if is_instance_valid(merchant) and p.distance_to(merchant.position)<4 and i>=0 and i<stock.size() and not purchased.has(key) and int(member.get("gold",0))>=merchant_price(i):
@@ -429,6 +549,7 @@ func receive(sender: int,message: Dictionary) -> bool:
 		elif type=="big_beacon_reward": award_beacon()
 		elif type=="big_purchase": grant_purchase(int(message.index))
 		elif type=="big_purchase_rejected": pending_purchase=-1;game.hud.tell("Purchase unavailable");merchant_menu()
+		elif type=="big_crash": crash_broadcast(message)
 	return true
 
 # The helper's side of a rescue: next to a downed friend, holding E / X turns the
@@ -482,6 +603,7 @@ func tick(delta: float):
 			for part in magnet_node.find_children("*","MeshInstance3D",true,false):
 				if part.material_override is StandardMaterial3D and part.material_override.emission_enabled:
 					part.material_override=part.material_override.duplicate();part.material_override.emission_enabled=false;part.material_override.albedo_color=Color("39505c")
+	crash_step(delta)
 
 func quip(context: String):
 	if quip_clock>0 or float(quip_times.get(context,-100))+90>game.elapsed: return

@@ -121,6 +121,23 @@ static func run(game: Node3D):
 	game.rules.banished=game.rules.data.loot.map(func(i):return i.effects[0].key)
 	checks.exhausted_pool=game.rules.offers("skill",0,false,game.stats,game.equipped).size()==5
 	game.rules.banished=banishes;game.hud.close()
+	# Starfall crash (December 6): one per island on the far rim; the impact
+	# draws a swarm and gold, and digging the crater opens one event chest.
+	game.clear_entities()
+	game.update.realm_started()
+	checks.crash_scheduled=game.update.crash_state=="idle" and game.update.crash_at>0 and game.update.crash_position.length()>RealmWorld.RIM_START
+	game.update.crash_at=game.realm_time
+	game.update.crash_step(.016)
+	checks.crash_falls=game.update.crash_state=="falling" and is_instance_valid(game.update.crash)
+	game.update.crash.position=game.update.crash_position+Vector3(0,1.0,0)
+	var before_impact=game.enemies.size()
+	game.update.crash_step(.016)
+	checks.crash_impact=game.update.crash_state=="open" and game.enemies.size()>=before_impact+6 and game.pickups.filter(func(p):return p.kind=="gold").size()>=5
+	var chests_before=game.chests.size()
+	game.update.claim_crash()
+	checks.crash_claimed=game.update.crash_claimed and game.chests.size()==chests_before+1 and game.chests[-1].node.position.distance_to(game.update.crash_position)<.5
+	game.update.claim_crash()
+	checks.crash_once=game.chests.size()==chests_before+1
 	# Banish through the offer screen's own button on a real level-up offer: the
 	# replacement set keeps its mutations, and a banished mutation never returns.
 	game.mode="playing";game.hp=game.stats.maxHp;game.level=3;game.level_choice_cooldown=0;game.xp=game.xp_target

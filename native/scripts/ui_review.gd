@@ -245,6 +245,14 @@ static func run(game):
 		var icon=TextureRect.new();icon.texture=load("res://assets/illustrated/potions/"+str(kind)+".svg");icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.custom_minimum_size=Vector2(112,112);column.add_child(icon)
 		column.add_child(game.hud.label(PotionBook.TYPES[kind].name,14))
 	okay=expect(await capture(game,"potion-icons"),"ui assertion 105") and okay
+	# Dyleris' reworked shelf (December 6): icon rows, gold counter, price tags.
+	game.update.realm_started()
+	game.gold=250
+	game.update.merchant_menu()
+	var shelf_tags=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text.ends_with("COINS"))
+	okay=expect(game.update.stock.size()==3 and shelf_tags.size()==3,"merchant shelf shows three price tags") and okay
+	okay=expect(await capture(game,"merchant"),"merchant shelf capture") and okay
+	game.hud.close()
 	game.hud.pause_menu();okay=expect(await capture(game,"pause"),"ui assertion 106") and okay
 	game.hud.pause_menu(true);okay=expect(await capture(game,"ended"),"ui assertion 107") and okay
 	game.hud.close();game.hud._ach_note_queue.clear();game.hud._ach_note_active=false

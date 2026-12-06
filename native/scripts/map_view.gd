@@ -67,6 +67,11 @@ func _draw():
 			"supply":
 				draw_colored_polygon(PackedVector2Array([p+Vector2(0,-6),p+Vector2(5,0),p+Vector2(0,6),p+Vector2(-5,0)]),Color("36d7e2"))
 				draw_circle(p,2,Color("ffffff"))
+			"crash":
+				# A fallen star: an orange burst over the dark crater it made.
+				var star=PackedVector2Array()
+				for k in range(10): star.append(p+Vector2.UP.rotated(k*PI/5.0)*(7.0 if k%2==0 else 3.0))
+				draw_colored_polygon(star,Color("ffb35c"));draw_circle(p,2,Color("fff2c8"))
 			"pot": draw_circle(p,2,Color("a2693f"))
 			"potion": draw_rect(Rect2(p-Vector2(2,3),Vector2(4,6)),Color("f04aa5"))
 			"magnet":
