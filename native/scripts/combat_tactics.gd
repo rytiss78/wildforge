@@ -47,7 +47,7 @@ static func ranged_attack(g,enemy: Dictionary,target: Vector3):
 	g.sound.enemy_effect("enemy-shot",enemy.node.position)
 	var forward=(target-enemy.node.position).normalized();forward.y=0
 	var side=forward.cross(Vector3.UP).normalized()
-	var damage=(24+g.tier*7)*enemy.damage*g.realm_difficulty*g.ENEMY_DAMAGE_SCALE
+	var damage=(20+g.tier*6)*enemy.damage*g.realm_difficulty*g.ENEMY_DAMAGE_SCALE
 	var style=["roots","toxic","meteor","storm","lava","void","meteor"][enemy.biome]
 	# One shooter, one mark on the ground (user request, October 25: three marks per
 	# shot filled the ground at the start of an island).
@@ -57,7 +57,10 @@ static func ranged_attack(g,enemy: Dictionary,target: Vector3):
 		# Dec 6 batch: enemy marks are the top damage source and ~60% of the 6-9 min
 		# deaths come from roots marks while pinned by a crowd. A slightly smaller
 		# mark and a longer fuse give the escape vector room without shrinking the
-		# visual warning much. Boss lanes keep their own mark parameters.
+		# visual warning much. Boss lanes keep their own mark parameters. The
+		# 18-seed verification batch (marks softened but unchanged in damage) kept
+		# roots the #1 damage source in both death walls, so the per-mark damage
+		# drops ~19% early and ~10% late; a fresh 48-run batch measures it.
 		var delay=1.2+i*.2
 		g.warn_at(p,1.8,delay,damage,style)
 		if g.coop.active: g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(p),"radius":1.7,"delay":delay,"damage":damage,"style":style})
