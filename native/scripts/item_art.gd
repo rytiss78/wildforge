@@ -23,7 +23,7 @@ const BY_STAT={"crit":"gem","critPower":"gauntlet","luck":"ring","xpGain":"scrol
 	"range":"scroll","rate":"battery","damage":"gauntlet","burn":"jar","poison":"potion","freeze":"gem","chain":"battery","storm":"battery",
 	"relicClose":"knuckles","relicPickle":"pickle","relicStew":"stew","relicTwin":"shards","relicReceipt":"receipt","relicTrophy":"jar",
 	"relicBelt":"belt","relicShell":"shell","relicHeels":"skate","relicRockets":"rocket","relicOvercrit":"prism","relicBonk":"mallet",
-	"relicPillow":"pillow","relicWisps":"lantern","relicHourglass":"hourglass","curse":"mask","chaos":"gem"}
+	"relicPillow":"pillow","relicWisps":"lantern","relicHourglass":"hourglass","relicCrown":"ring","relicBell":"amulet","curse":"mask","chaos":"gem"}
 
 static func object_of(stat: String) -> String:
 	if BY_STAT.has(stat): return BY_STAT[stat]

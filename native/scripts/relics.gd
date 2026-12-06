@@ -18,6 +18,7 @@ class_name Relics
 #                             a moment of safety (8 s cooldown)
 #              Roller Heels   attack speed grows with move speed (up to +40%)
 #              Firework Pouch 20% chance a kill launches 3 fireworks
+#   Epic       Glass Crown    +35% damage, -20% max health (a crown that cuts)
 #   Legendary  Overcrit Prism 15% of crits become overcrits (x4)
 #              Giant Mallet   2% of hits BONK for x20
 #              Plump Pillow   healing past full becomes a cushion (up to 75%
@@ -25,6 +26,7 @@ class_name Relics
 #              Wisp Lantern   every kill frees 2 wisps that seek monsters
 #              Slow Hourglass hurt below half health: monsters crawl and you
 #                             hit twice as hard for 4 s (15 s cooldown)
+#              Second Bell    once per run a lethal hit leaves you at 60% health
 
 const ITEMS=[
 	{"id":"relicClose","title":"Knuckle Rings","rarity":1,"family":"Precision","effects":[{"key":"relicClose","amount":.25,"mode":"add"}]},
@@ -42,18 +44,22 @@ const ITEMS=[
 	{"id":"relicPillow","title":"Plump Pillow","rarity":3,"family":"Vampiric","effects":[{"key":"relicPillow","amount":.75,"mode":"add"},{"key":"lifesteal","amount":.15,"mode":"add"}]},
 	{"id":"relicWisps","title":"Wisp Lantern","rarity":3,"family":"Arcane","effects":[{"key":"relicWisps","amount":2,"mode":"add"}]},
 	{"id":"relicHourglass","title":"Slow Hourglass","rarity":3,"family":"Arcane","effects":[{"key":"relicHourglass","amount":1,"mode":"add"}]},
+	{"id":"relicCrown","title":"Glass Crown","rarity":2,"family":"Precision","effects":[{"key":"relicCrown","amount":1,"mode":"add"},{"key":"damage","amount":.35,"mode":"multiply"},{"key":"maxHp","amount":-.2,"mode":"multiply"}]},
+	{"id":"relicBell","title":"Second Bell","rarity":3,"family":"Recovery","effects":[{"key":"revive","amount":1,"mode":"add"}]},
 ]
 const TEXT={
 	"relicClose":"+%d%% damage within 6 m","relicPickle":"+20%% damage · -5%% max health","relicStew":"+0.5 max health per kill (up to +%d)",
 	"relicTwin":"%d%% chance of a second XP orb","relicReceipt":"+%.1f%% damage per chest opened","relicTrophy":"+0.1%% damage per kill (up to +%d%%)",
 	"relicBelt":"+%.1f%% damage per max health over 100","relicShell":"Hits bounce back at monsters (x%d)","relicHeels":"Attack speed from speed (up to +%d%%)",
 	"relicRockets":"%d%% chance a kill launches fireworks","relicOvercrit":"%d%% of crits become overcrits (x4)","relicBonk":"%d%% of hits BONK (x20)",
-	"relicPillow":"Overheal up to %d%% as a cushion","relicWisps":"Kills free %d seeking wisps","relicHourglass":"Below half health: slow time, x2 damage (x%d)"}
+	"relicPillow":"Overheal up to %d%% as a cushion","relicWisps":"Kills free %d seeking wisps","relicHourglass":"Below half health: slow time, x2 damage (x%d)",
+	"relicCrown":"+35% damage · -20% max health"}
 # stat -> [StatGlyphs category, glyph]
 const GLYPHS={"relicClose":["offense","fist"],"relicPickle":["offense","drop"],"relicStew":["recovery","heart"],"relicTwin":["arcane","xp"],
 	"relicReceipt":["fortune","tag"],"relicTrophy":["offense","crown"],"relicBelt":["defense","ring"],"relicShell":["defense","shield"],
 	"relicHeels":["mobility","dash"],"relicRockets":["fire","burst"],"relicOvercrit":["offense","star"],"relicBonk":["offense","slam"],
-	"relicPillow":["recovery","bubble"],"relicWisps":["arcane","ghost"],"relicHourglass":["arcane","clock"]}
+	"relicPillow":["recovery","bubble"],"relicWisps":["arcane","ghost"],"relicHourglass":["arcane","clock"],
+	"relicCrown":["offense","crown"],"relicBell":["recovery","ankh"]}
 
 static func defaults() -> Dictionary:
 	var result={}
@@ -70,7 +76,7 @@ static func entries() -> Array:
 static func describe(key: String,amount: float) -> String:
 	var text=str(TEXT.get(key,"%s"))
 	match key:
-		"relicPickle": return text
+		"relicPickle","relicCrown": return text
 		"relicStew": return text % roundi(100*amount)
 		"relicTrophy": return text % roundi(100*amount)
 		"relicReceipt","relicBelt": return text % (amount*100)
