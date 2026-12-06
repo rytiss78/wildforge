@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "godot": {
+      "type": "stdio",
+      "command": "C:/Program Files/nodejs/node.exe",
+      "args": [
+        "G:/game/tools/godot-mcp/build/index.js"
+      ],
+      "env": {
+        "GODOT_PATH": "G:/game/tools/godot/Godot_v4.7.2-stable_win64.exe"
+      }
+    }
+  }
+}

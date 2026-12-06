@@ -20,3 +20,9 @@ Wildforge.pck
 Wildforge.console.exe
 Wildforge.pck*.tmp
 incoming/
+# Machine-local git config (this repo doubles as $HOME)
+.gitconfig
+# Scratch dirs from tooling
+unsloth-tmp/
+npm-cache/
+.local/
