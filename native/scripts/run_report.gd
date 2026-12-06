@@ -17,6 +17,9 @@ static func stat_rows(game) -> Array:
 static func source_name(game,key: String) -> String:
 	for weapon in game.rules.data.weapons:
 		if weapon.id==key: return weapon.name
+	if key.begins_with("mutation:"):
+		var strain=key.trim_prefix("mutation:")
+		if MutationBook.STRAINS.has(strain): return MutationBook.STRAINS[strain].name+" mutations"
 	return key.trim_prefix("effect:").replace("_"," ").capitalize()
 
 static func ranked_damage(game) -> Array:

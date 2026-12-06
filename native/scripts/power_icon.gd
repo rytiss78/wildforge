@@ -13,6 +13,9 @@ var style = "item"
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if str(key).begins_with("mut:"): resized.connect(queue_redraw);return
+	# Run-report damage rows credit a whole mutation strain ("mutation:bloom"):
+	# draw the same strain medallion the skill strip uses.
+	if str(key).begins_with("mutation:"): resized.connect(queue_redraw);return
 	# Stat upgrades draw their own octagonal medallion instead of a picture.
 	if not weapon_icon and not StatGlyphs.resolve(str(key)).is_empty(): drawn_stat=true;resized.connect(queue_redraw);return
 	var art=TextureRect.new()
@@ -32,7 +35,9 @@ func _draw():
 		if style=="card": ItemArt.draw_card(self,str(key),size*.5,r)
 		elif style=="medallion" or not ItemArt.draw_item(self,str(key),size*.5,r): StatGlyphs.draw_medallion(self,str(key),size*.5,r)
 		return
-	if not str(key).begins_with("mut:"): return
+	if not str(key).begins_with("mut:"):
+		if str(key).begins_with("mutation:"): draw_strain(self,str(key).trim_prefix("mutation:"),size*.5,minf(size.x,size.y)*.46)
+		return
 	draw_mutation(self,str(key),size*.5,minf(size.x,size.y)*.46)
 
 static func draw_mutation(ci: CanvasItem,key: String,c: Vector2,r: float):
@@ -52,6 +57,16 @@ static func draw_mutation(ci: CanvasItem,key: String,c: Vector2,r: float):
 	if definition.group=="core": glyph(ci,MutationBook.TRIGGERS[definition.trigger].glyph,c,r*.55,light)
 	elif definition.group=="rule": emblem(ci,definition.strain,c,r*.6,light);ci.draw_arc(c,r*.72,0,TAU,48,Color(tone,.8),maxf(1.0,r*.04))
 	else: starburst(ci,c,r*.62,light,8)
+
+# Strain medallion for run-report damage rows: the strain ring with its element
+# emblem, matching draw_mutation's rule/hybrid tiles.
+static func draw_strain(ci: CanvasItem,strain: String,c: Vector2,r: float):
+	if not MutationBook.STRAINS.has(strain): return
+	var tone=MutationBook.STRAINS[strain].color
+	var ink=Color("10161a");var light=Color("fff4dc")
+	ci.draw_circle(c,r,ink);ci.draw_circle(c,r*.9,tone.darkened(.45))
+	ci.draw_arc(c,r*.9,0,TAU,48,tone,maxf(2.0,r*.1))
+	emblem(ci,strain,c,r*.6,light)
 
 static func draw_arc_fill(ci: CanvasItem,c: Vector2,r: float,from: float,to: float,color: Color):
 	var points=PackedVector2Array([c])

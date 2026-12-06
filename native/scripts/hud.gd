@@ -1528,7 +1528,7 @@ func run_report_rows(rows: VBoxContainer):
 	for entry in RunReport.ranked_damage(game):
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
-		key={"fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage"}.get(key,key)
+		key={"fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0"}.get(key,key)
 		if not weapon:
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)
 			if not matching.is_empty(): key=matching[0].id
