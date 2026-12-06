@@ -54,8 +54,12 @@ static func ranged_attack(g,enemy: Dictionary,target: Vector3):
 	var points=[target]
 	for i in range(points.size()):
 		var p=points[i];p.y=g.world.height_at(p.x,p.z)
-		var delay=1.05+i*.2
-		g.warn_at(p,1.9,delay,damage,style)
+		# Dec 6 batch: enemy marks are the top damage source and ~60% of the 6-9 min
+		# deaths come from roots marks while pinned by a crowd. A slightly smaller
+		# mark and a longer fuse give the escape vector room without shrinking the
+		# visual warning much. Boss lanes keep their own mark parameters.
+		var delay=1.2+i*.2
+		g.warn_at(p,1.8,delay,damage,style)
 		if g.coop.active: g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(p),"radius":1.7,"delay":delay,"damage":damage,"style":style})
 
 # Host-owned contact attacks. Touching a melee enemy hurts at once (user request,
