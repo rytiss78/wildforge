@@ -1274,10 +1274,15 @@ func boss_speed(enemy: Dictionary,distance: float) -> float:
 const SLAM_MULTIPLIER=5.5
 const ENEMY_SPEED_SCALE=1.21  # 1.1, then 10% faster again (user request, November 1)
 # Dangerous, not tanky (user request, October 25): ordinary enemies have 35% less
-# health and hit 50% harder, in contact and with ranged marks. Bosses keep theirs.
+# health and hit hard, in contact and with ranged marks. Bosses keep theirs.
 # .45 (November 18, user request "cut hp"): about 30% less than .65.
+# Damage 1.5 -> 1.2 (December 5, difficulty tuning): the first-island clear rate
+# was 12.5% against a 70% target. Contact damage chained every 0.7 s and killed
+# the bot at level 3-4 on island one. A 20% cut keeps hits dangerous while making
+# the opening island survivable for a competent player. Boss/warden scaling is
+# untouched, so the "dangerous, not tanky" feel is preserved.
 const ENEMY_HEALTH_SCALE=.45
-const ENEMY_DAMAGE_SCALE=1.5
+const ENEMY_DAMAGE_SCALE=1.2
 
 # Levels the current XP already pays for, still to be chosen.
 func banked_levels() -> int:
