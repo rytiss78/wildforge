@@ -299,7 +299,42 @@ def beetle_tank(out):
     export(os.path.join(out, 'creature_0_5.glb'), height=1.76)
 
 
-BUILDERS = [sprout_imp, thistle_sprite, breeze_puff, moss_toad, moth_bunny, beetle_tank]
+# ---------------------------------------------------------------- creature 0_6
+def truffle_hog(out):
+    """Plump forest hog with a tan snout, deep ear tufts and spine nubs:
+    the seventh Clover face, rooted low and wide like a burrower."""
+    root = pivot('Root', (0, 0, 0))
+    body = blob('Body', [
+        ('ellipsoid', (0, 0, .48), .38, (1.05, .95, .85)),     # barrel belly
+        ('ellipsoid', (0, .06, .68), .24, (1.0, .9, .9)),      # neck filler
+        ('ellipsoid', (0, .10, .86), .26, (1.12, .95, .90)),   # head bump
+        ('ellipsoid', (0, .18, .40), .20, (.9, .9, .8)),       # chest push
+    ], BARK, root, cavity=1.0)
+    head = pivot('Head', (0, .10, .86), body)
+    # Snout juts from the face with two dark nostril dots.
+    ball('Snout', (0, .34, .78), (.13, .12, .10), TAN, head)
+    for s in (-1, 1):
+        ball('Nostril' + str(s), (s * .05, .45, .79), (.022, .02, .026), INK, head, light=.0)
+    eyes('hog', (0, .28, .94), .11, .075, head)
+    for s in (-1, 1):
+        blob('Ear' + str(s), [
+            ('segment', (s * .12, .06, .98), (s * .22, .02, 1.10), .06),
+            ('ellipsoid', (s * .25, .02, 1.13), .08, (1.1, .6, .8)),
+        ], DEEP, head, cavity=.4)
+    # Spine nubs and a stub tail read as burrow armour from behind.
+    for k, (y, z, r) in enumerate([(-.30, .68, .10), (-.36, .50, .08), (-.34, .34, .06)]):
+        blob('Nub' + str(k), [('ellipsoid', (0, y, z), r, (1.0, .8, 1.0))], DEEP, body, cavity=.5)
+    blob('Tail', [('ellipsoid', (0, -.44, .58), .07, (1.0, 1.2, 1.0))], DEEP, body, cavity=.5)
+    for s in (-1, 1):
+        for k, y in enumerate((.16, -.16)):
+            leg = pivot('Leg%d' % (0 if s < 0 else 2) + str(k), (s * .20, y, .28), body)
+            limb('LegMesh', (s * .17, y, .34), (s * .24, y * 1.2, .06), .085, BARK, leg)
+            ball('FootPad%d' % (0 if s < 0 else 2) + str(k), (s * .24, y * 1.2 + .04, .05), (.11, .15, .07), TAN, leg)
+    core('hog', (0, .30, .48), .09, body)
+    export(os.path.join(out, 'creature_0_6.glb'), height=1.20)
+
+
+BUILDERS = [sprout_imp, thistle_sprite, breeze_puff, moss_toad, moth_bunny, beetle_tank, truffle_hog]
 
 if __name__ == '__main__':
     out = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '.'
