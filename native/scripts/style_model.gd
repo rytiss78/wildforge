@@ -9,8 +9,16 @@ const REMADE_HEROES: Array[String] = ["hero_pipe_wrench", "count_duck", "hero_sw
 # Un-remade creatures keep the procedural CartoonBook model.
 const REMADE_CREATURES: Array[String] = ["creature_0_0", "creature_0_1", "creature_0_2", "creature_0_3", "creature_0_4", "creature_0_5", "creature_0_6", "creature_1_0", "creature_1_1", "creature_1_2", "creature_1_3", "creature_1_4", "creature_1_5", "creature_1_6", "creature_2_0", "creature_2_1", "creature_2_2", "creature_2_3", "creature_2_4", "creature_2_5", "creature_2_6", "creature_3_0", "creature_3_1", "creature_3_2", "creature_3_3", "creature_3_4", "creature_3_5", "creature_3_6", "creature_4_0", "creature_4_1", "creature_4_2", "creature_4_3", "creature_4_4", "creature_4_5", "creature_4_6", "creature_5_0", "creature_5_1", "creature_5_2", "creature_5_3", "creature_5_4", "creature_5_5", "creature_5_6"]
 
+# Bosses remade in Blender and shipped as a glb; each remake joins the list.
+# Un-remade bosses keep the generated cartoon_bosses model.
+const REMADE_BOSSES: Array[String] = [
+	"boss_0", "boss_1", "boss_2", "boss_3", "boss_4", "boss_5", "boss_6", "boss_7"]
+
 static func is_remade_creature(name: String) -> bool:
 	return name in REMADE_CREATURES
+
+static func is_remade_boss(name: String) -> bool:
+	return name in REMADE_BOSSES
 
 var model: Node3D
 var body: Node3D
@@ -55,6 +63,8 @@ func setup(asset: String, tank: bool = false):
 	# A remade hero's glb replaces its procedural cartoon model; anything not
 	# on the remake list keeps the generated model it shipped with.
 	if asset in REMADE_HEROES and ResourceLoader.exists("res://assets/style3d/"+asset+".glb"):
+		setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank);return
+	if asset in REMADE_BOSSES and ResourceLoader.exists("res://assets/style3d/"+asset+".glb"):
 		setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank);return
 	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
 	var cartoon=CartoonCast.scene(asset)
