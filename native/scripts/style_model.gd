@@ -1,6 +1,11 @@
 extends Node3D
 class_name StyleModel
 
+# Heroes remade in Blender and shipped as a glb; each remake joins the list.
+# Every other hero_* glb on disk is an older generation and stays dormant
+# behind the procedural cartoon models until its hero is remade.
+const REMADE_HEROES: Array[String] = ["hero_pipe_wrench"]
+
 var model: Node3D
 var body: Node3D
 var head: Node3D
@@ -41,6 +46,10 @@ func setup_baked(asset: String, tank: bool):
 	core_material=ShaderMaterial.new();core_material.shader=load("res://shaders/blood_core.gdshader");core_material.set_shader_parameter("radius",data.radius);orb.material_override=core_material;core_materials.append(core_material)
 
 func setup(asset: String, tank: bool = false):
+	# A remade hero's glb replaces its procedural cartoon model; anything not
+	# on the remake list keeps the generated model it shipped with.
+	if asset in REMADE_HEROES and ResourceLoader.exists("res://assets/style3d/"+asset+".glb"):
+		setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank);return
 	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
 	var cartoon=CartoonCast.scene(asset)
 	if cartoon!=null:
