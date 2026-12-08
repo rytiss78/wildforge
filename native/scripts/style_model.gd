@@ -5,6 +5,12 @@ class_name StyleModel
 # Every other hero_* glb on disk is an older generation and stays dormant
 # behind the procedural cartoon models until its hero is remade.
 const REMADE_HEROES: Array[String] = ["hero_pipe_wrench", "count_duck", "hero_sweet_potato", "hero_marble_bust_01", "hero_street_rat", "hero_hamburger_buns", "hero_florist", "hero_teapot", "hero_octopus", "hero_astronaut", "hero_cactus", "hero_book", "hero_snail", "hero_bee", "hero_sushi", "hero_mushroom", "hero_clock", "hero_icecream", "hero_bathtub", "hero_peacock", "hero_toaster", "hero_ninja", "hero_smoker", "hero_alcoholic", "hero_white-supra"]
+# Enemies remade in Blender and shipped as a glb; each remake joins the list.
+# Un-remade creatures keep the procedural CartoonBook model.
+const REMADE_CREATURES: Array[String] = ["creature_0_0", "creature_0_1", "creature_0_2", "creature_0_3", "creature_0_4", "creature_0_5", "creature_0_6"]
+
+static func is_remade_creature(name: String) -> bool:
+	return name in REMADE_CREATURES
 
 var model: Node3D
 var body: Node3D
