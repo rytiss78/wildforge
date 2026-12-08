@@ -44,7 +44,9 @@ func setup(asset: String, tank: bool = false):
 	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
 	identity=asset;is_tank=tank
-	model=load("res://assets/style3d/"+asset+".glb").instantiate()
+	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
+	var cartoon=CartoonCast.scene(asset)
+	model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
 	add_child(model)
 	body=model.find_child("Body",true,false)
 	if body==null: body=model
@@ -54,6 +56,7 @@ func setup(asset: String, tank: bool = false):
 	var shader=Shader.new()
 	shader.code="shader_type spatial; render_mode unshaded,cull_front; uniform float width=0.009; void vertex(){VERTEX+=NORMAL*width;} void fragment(){ALBEDO=vec3(0.025,0.038,0.045);}"
 	outline=ShaderMaterial.new();outline.shader=shader
+	if cartoon!=null: outline.set_shader_parameter("width",CartoonCast.outline_width(asset))
 	prepare_meshes(model)
 	for core_name in ["GlassCore","RearGlass"]:
 		var orb=model.find_child(core_name,true,false) as MeshInstance3D
