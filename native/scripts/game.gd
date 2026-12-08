@@ -951,6 +951,9 @@ func equip_weapon(item: Dictionary):
 			weapon.power += float(item.get("strength",1.0))*.3
 			career.record_weapon_mastery(weapon.id,weapon.rank)
 			avatar.sync_equipment(equipped)
+			# The first rank after an evolution grants the weapon its hallmark:
+			# a small second attack pattern from the WeaponActs passive kit.
+			if weapon.get("evolved",false): WeaponEvolution.grant_hallmark(self,weapon)
 			if weapon.rank in [3,6,9]: update.quip("weapon")
 			return
 	if equipped.size()>=RunRules.WEAPON_CAP: return

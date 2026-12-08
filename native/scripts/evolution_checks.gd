@@ -64,6 +64,28 @@ static func run(game: Node3D) -> Dictionary:
 	var shots=game.projectiles.slice(before)
 	checks.evolution_shots=not shots.is_empty() and shots.all(func(s):return s.get("evolved",false) and int(s.pierce)>=int(game.stats.pierce)+2)
 	checks.evolution_shot_trail=not shots.is_empty() and is_instance_valid(shots[0].get("trail")) and shots[0].trail_width>ShotFx.style("gun").width*1.5
+	# Hallmarks: the first rank taken after an evolution grants a small second
+	# attack pattern from the WeaponActs passive kit.
+	checks.hallmark_every_form=WeaponEvolution.FORMS.keys().all(func(kind):return WeaponEvolution.HALLMARKS.has(kind) and WeaponActs.PASSIVE.has(str(WeaponEvolution.HALLMARKS[kind].get("pattern",""))))
+	checks.hallmark_scythe_example=WeaponEvolution.hallmark_pattern("scythe")=="orbit-lids"
+	var rank_before=int(weapon.rank)
+	var rank_up=weapon.duplicate(true);rank_up.erase("node");rank_up.kind="weapon";rank_up.strength=1.0
+	game.equip_weapon(rank_up)
+	checks.hallmark_ranked=weapon.rank==rank_before+1
+	checks.hallmark_granted=weapon.get("hallmark","")=="orbit-lids"
+	checks.hallmark_announced=str(game.events.get("announcement",""))=="HALLMARK"
+	game.equip_weapon(rank_up.duplicate(true))
+	checks.hallmark_once=weapon.get("hallmark","")=="orbit-lids" and weapon.rank==rank_before+2
+	# The hallmark pattern itself runs: orbiting shards strike a nearby enemy
+	# through WeaponActs.tick alone (the gun is not a passive weapon).
+	game.spawn_enemy(1);var shard_target=game.enemies[-1];shard_target.node.position=game.player.position+Vector3(2.2,0,0)
+	var hp_before=shard_target.hp
+	for i in range(40): WeaponActs.tick(game,.05)
+	checks.hallmark_pattern_runs=hp_before>float(shard_target.hp) and not WeaponActs.state.get("gun#hallmark",{}).get("lids",[]).is_empty()
+	# The build menu carries the hallmark row under the weapon.
+	game.hud.build_menu()
+	checks.hallmark_build_menu=game.hud.find_children("*","Label",true,false).any(func(l):return l.text.begins_with("HALLMARK"))
+	game.hud.close();game.mode="playing"
 	# Themed variants keep their own name with the form's adjective; modifiers merge.
 	checks.evolution_variant_name=WeaponEvolution.evolved_name({"id":"popcorn-repeater","name":"Popcorn Repeater"})=="Gilded Popcorn Repeater"
 	var merged=WeaponEvolution.merge({"extraShots":2,"coneDot":.4,"payload":"poison","shotScale":2.0},{"extraShots":1,"coneDot":.2,"payload":"fire","shotScale":1.5})

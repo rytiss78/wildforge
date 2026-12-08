@@ -207,6 +207,15 @@ static func run(game):
 		for frame in range(4): await game.get_tree().process_frame
 	game.hud.update(0)
 	okay=expect(await capture(game,"evolution-hud"),"evolved weapon HUD capture") and okay
+	# Hallmark: the first rank after an evolution grants the weapon its small
+	# second attack pattern, and the build menu carries the hallmark row.
+	var rank_item=evolving.duplicate(true);rank_item.erase("node");rank_item.kind="weapon";rank_item.strength=1.0
+	game.equip_weapon(rank_item)
+	okay=expect(evolving.rank==WeaponEvolution.RANK+1 and not str(evolving.get("hallmark","")).is_empty() and evolving.get("hallmark","")==WeaponEvolution.hallmark_pattern(evolving.id),"the first rank after evolution grants the hallmark") and okay
+	game.hud.build_menu()
+	okay=expect(game.hud.find_children("*","Label",true,false).any(func(node):return node.text.begins_with("HALLMARK")),"the build menu carries the hallmark row") and okay
+	okay=expect(await capture(game,"hallmark-build-menu"),"hallmark build-menu capture") and okay
+	game.hud.close()
 	# Every upgrade draws a stat medallion; a contact sheet shows one per stat and condition.
 	okay=expect(game.rules.data.loot.all(func(item):return not StatGlyphs.resolve(str(item.id)).is_empty()),"every upgrade has a stat medallion") and okay
 	var sheet_keys=[];var shown={}

@@ -694,6 +694,7 @@ func pose() -> Dictionary:
 	var weapons=[]
 	for weapon in game.equipped:
 		var state={"id":weapon.id,"rank":weapon.rank,"evolved":weapon.get("evolved",false)}
+		if not str(weapon.get("hallmark","")).is_empty(): state.hallmark=weapon.hallmark
 		if weapon.turret and is_instance_valid(weapon.get("node")): state.placement=array(weapon.node.position)
 		weapons.append(state)
 	var build={"weapons":weapons,"skills":game.owned.filter(func(item):return item.kind in ["skill","mutation"]).map(func(item):return str(item.name).left(48))}

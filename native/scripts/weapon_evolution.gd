@@ -57,6 +57,71 @@ static func form(weapon_id: String) -> Dictionary:
 	if FORMS.has(kind): return FORMS[kind]
 	return FORMS.turret if kind.ends_with("turret") else {}
 
+# Hallmarks (December 8): the first rank taken after an evolution gives the weapon
+# a small second attack pattern, reusing the passive patterns of weapon_acts.gd
+# (halo field, orbiting lids, fire and frost trails, dropped mines). One row per
+# evolved kind; the pattern runs beside the weapon's own attack from then on.
+const HALLMARKS={
+	"gun":{"pattern":"orbit-lids","text":"Spent brass caps circle you"},
+	"shotgun":{"pattern":"fire-trail","text":"Burning hulls leave embers at your feet"},
+	"flame":{"pattern":"fire-trail","text":"A trail of fire follows your steps"},
+	"poison":{"pattern":"bomb","text":"Spore mines drop as you move"},
+	"ice":{"pattern":"frost-trail","text":"Icy footprints chill the ground"},
+	"rail":{"pattern":"halo","text":"A ring of starlight burns nearby foes"},
+	"lightning":{"pattern":"orbit-lids","text":"Charged orbs circle you"},
+	"saw":{"pattern":"orbit-lids","text":"Spinning blades circle you"},
+	"rocket":{"pattern":"bomb","text":"Cluster mines scatter behind you"},
+	"ghost":{"pattern":"halo","text":"A spectral ring presses around you"},
+	"turret":{"pattern":"bomb","text":"Spare charges drop as you move"},
+	"boomerang":{"pattern":"orbit-lids","text":"Crescent blades circle you"},
+	"disc":{"pattern":"orbit-lids","text":"Saw discs circle you"},
+	"harpoon":{"pattern":"frost-trail","text":"A freezing wake trails behind you"},
+	"gravity":{"pattern":"halo","text":"A crushing ring surrounds you"},
+	"horn":{"pattern":"halo","text":"A resonant ring pulses around you"},
+	"bubble":{"pattern":"frost-trail","text":"A chilling wake trails behind you"},
+	"meteor":{"pattern":"fire-trail","text":"Molten footprints mark your path"},
+	"bomb":{"pattern":"halo","text":"A spark ring crackles around you"},
+	"flowers":{"pattern":"halo","text":"A bloom ring surrounds you"},
+	"tornado":{"pattern":"orbit-lids","text":"Mini twisters circle you"},
+	"blackhole":{"pattern":"halo","text":"A dark ring surrounds you"},
+	"thunderstorm":{"pattern":"orbit-lids","text":"Sparks circle you"},
+	"inferno":{"pattern":"fire-trail","text":"Fire follows your steps"},
+	"halo":{"pattern":"orbit-lids","text":"Radiant shards circle you"},
+	"orbit-lids":{"pattern":"halo","text":"A clanging ring presses outward"},
+	"fire-trail":{"pattern":"bomb","text":"Ember mines drop behind you"},
+	"frost-trail":{"pattern":"halo","text":"A rime ring surrounds you"},
+	"dice":{"pattern":"orbit-lids","text":"Loaded dice circle you"},
+	"blood-pump":{"pattern":"halo","text":"A heartbeat ring pulses around you"},
+	"whip":{"pattern":"fire-trail","text":"Sparks trail behind you"},
+	"snip-knife":{"pattern":"orbit-lids","text":"Snipped blades circle you"},
+	"katana":{"pattern":"halo","text":"A moonlit ring surrounds you"},
+	"scythe":{"pattern":"orbit-lids","text":"Harvest shards circle you"},
+	"hero-blade":{"pattern":"halo","text":"A dawn ring surrounds you"},
+	"grudge-blade":{"pattern":"bomb","text":"Grudge mines drop behind you"},
+}
+
+# The hallmark of a weapon (themed variants and turret kinds fall back like form()).
+static func hallmark_pattern(weapon_id: String) -> String:
+	var kind=ContentExpansion.kind(weapon_id)
+	if HALLMARKS.has(kind): return str(HALLMARKS[kind].get("pattern",""))
+	return str(HALLMARKS.turret.get("pattern","")) if kind.ends_with("turret") else ""
+
+static func hallmark_text(weapon_id: String) -> String:
+	var kind=ContentExpansion.kind(weapon_id)
+	if HALLMARKS.has(kind): return str(HALLMARKS[kind].get("text",""))
+	return str(HALLMARKS.turret.get("text","")) if kind.ends_with("turret") else ""
+
+# The first rank taken after an evolution: the weapon gains its hallmark, a small
+# second attack pattern from the WeaponActs passive kit (weapon_acts.gd runs it).
+static func grant_hallmark(g,weapon: Dictionary) -> bool:
+	var pattern=hallmark_pattern(str(weapon.id))
+	if pattern.is_empty() or not str(weapon.get("hallmark","")).is_empty(): return false
+	weapon.hallmark=pattern
+	g.career.bump("hallmarks")
+	g.Hunt.announce(g,"HALLMARK",str(weapon.name)+" gains "+hallmark_text(str(weapon.id)),"level")
+	flare(g,g.player.position+Vector3.UP*1.2)
+	return true
+
 static func evolved_name(weapon: Dictionary) -> String:
 	var shape=form(str(weapon.id))
 	if shape.is_empty(): return str(weapon.name)
@@ -81,7 +146,11 @@ static func ready(g,weapon: Dictionary) -> bool:
 static func recipe(g,weapon: Dictionary) -> String:
 	var shape=form(str(weapon.id))
 	if shape.is_empty(): return ""
-	if weapon.get("evolved",false): return "EVOLVED · "+shape.text
+	if weapon.get("evolved",false):
+		if str(weapon.get("hallmark","")).is_empty():
+			var next_hallmark=hallmark_text(str(weapon.id))
+			return "EVOLVED · "+shape.text+(" · next rank: "+next_hallmark if not next_hallmark.is_empty() else "")
+		return "EVOLVED · "+shape.text
 	var parts=["rank %d/%d" % [mini(int(weapon.rank),RANK),RANK]+(" ✓" if int(weapon.rank)>=RANK else ""),"a %s card" % shape.catalyst_text+(" ✓" if has_catalyst(g,shape.catalyst) else "")]
 	return "Evolves into %s: %s" % [evolved_name(weapon)," + ".join(parts)]
 

@@ -26,6 +26,9 @@ class_name WeaponActs
 #   scythe       a sweep almost all the way round you
 #   hero-blade   a slash that also throws a flying wave of light
 #   grudge-blade slashes front and back, stronger with every kill this run
+# Evolved weapons can also carry a "hallmark" (weapon_evolution.gd): the first
+# rank after the evolution adds one of the passive patterns below as a small
+# second attack, ticked under the "<id>#hallmark" state slot.
 
 const PASSIVE=["halo","orbit-lids","fire-trail","frost-trail","bomb"]
 const MOVERS=["fire-trail","frost-trail","bomb"]  # work best on the move (weapon_review walks)
@@ -320,20 +323,33 @@ static func melee(g,weapon: Dictionary,kind: String,origin: Vector3,target: Dict
 
 static func tick(g,delta: float):
 	var ids={}
-	for weapon in g.equipped: ids[str(weapon.id)]=true
+	for weapon in g.equipped:
+		ids[str(weapon.id)]=true
+		if not str(weapon.get("hallmark","")).is_empty(): ids[str(weapon.id)+"#hallmark"]=true
 	for id in state.keys():
 		if not ids.has(id): drop_state(id)
 	var resting=g.underside.active() or g.update.downed or g.hp<=0
 	for weapon in g.equipped:
-		if not passive(weapon): continue
 		var kind=ContentExpansion.kind(str(weapon.id))
-		var s: Dictionary=state.get(str(weapon.id),{})
-		state[str(weapon.id)]=s
-		match kind:
-			"halo": halo(g,weapon,s,delta,resting)
-			"orbit-lids": lids(g,weapon,s,delta,resting)
-			"fire-trail","frost-trail": trail(g,weapon,kind,s,delta,resting)
-			"bomb": mines(g,weapon,s,delta,resting)
+		if passive(weapon):
+			var s: Dictionary=state.get(str(weapon.id),{})
+			state[str(weapon.id)]=s
+			match kind:
+				"halo": halo(g,weapon,s,delta,resting)
+				"orbit-lids": lids(g,weapon,s,delta,resting)
+				"fire-trail","frost-trail": trail(g,weapon,kind,s,delta,resting)
+				"bomb": mines(g,weapon,s,delta,resting)
+		# The hallmark (weapon_evolution.gd): a second, smaller pattern beside
+		# the weapon's own attack, under its own state slot.
+		var hallmark=str(weapon.get("hallmark",""))
+		if not hallmark.is_empty():
+			var hs: Dictionary=state.get(str(weapon.id)+"#hallmark",{})
+			state[str(weapon.id)+"#hallmark"]=hs
+			match hallmark:
+				"halo": halo(g,weapon,hs,delta,resting)
+				"orbit-lids": lids(g,weapon,hs,delta,resting)
+				"fire-trail","frost-trail": trail(g,weapon,hallmark,hs,delta,resting)
+				"bomb": mines(g,weapon,hs,delta,resting)
 	advance(g,delta)
 
 static func drop_state(id: String):

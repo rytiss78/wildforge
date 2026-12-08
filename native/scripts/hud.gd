@@ -1506,6 +1506,9 @@ func build_menu(return_to_pause: bool=false,detailed: bool=false):
 		var recipe=WeaponEvolution.recipe(game,weapon)
 		if not recipe.is_empty():
 			var evolution=label(recipe,14,WeaponEvolution.GOLD);evolution.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(evolution)
+		var hallmark=str(weapon.get("hallmark",""))
+		if not hallmark.is_empty():
+			var mark=label("HALLMARK · "+WeaponEvolution.hallmark_text(weapon.id),14,Color("9fe7ff"));mark.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(mark)
 	var synergies=SpellSynergy.lines(game)
 	if not synergies.is_empty():
 		rows.add_child(label("SPELL SYNERGIES",18))
