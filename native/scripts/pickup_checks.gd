@@ -28,6 +28,24 @@ static func run(game: Node3D):
 	game.spawn_pickup(hill,"gold",3);var hill_coin=game.pickups[0]
 	for i in range(180): game.update_pickups(1.0/60)
 	checks.hill_landing=hill_coin.settled and hill_coin.node.position.y>=game.world.height_at(hill_coin.node.position.x,hill_coin.node.position.z)
+	# Gold Magnet: dropped gold waits 2 s where it fell, then flies to the player
+	# from anywhere on the map; without the relic it stays put. The hill coin is
+	# removed first: with the relic on, every gold drop on the map is pulled in.
+	hill_coin.age=-1;hill_coin.node.queue_free()
+	game.stats.relicGoldMagnet=1.0
+	var far=game.player.position+Vector3(30,0,0)
+	game.spawn_pickup(far,"gold",5);var magnet_coin=game.pickups[-1]
+	for i in range(114): game.update_pickups(1.0/60)
+	checks.magnet_waits=not magnet_coin.attracted and magnet_coin.node.position.distance_to(game.player.position)>25
+	for i in range(12): game.update_pickups(1.0/60)
+	checks.magnet_pulls=magnet_coin.attracted
+	var gold_before_magnet=game.gold
+	for i in range(600): game.update_pickups(1.0/60)
+	checks.magnet_collects=game.gold==gold_before_magnet+5 and not game.pickups.has(magnet_coin)
+	game.stats.relicGoldMagnet=0.0
+	game.spawn_pickup(far,"gold",4);var quiet_coin=game.pickups[-1]
+	for i in range(300): game.update_pickups(1.0/60)
+	checks.no_relic_no_pull=not quiet_coin.attracted and game.pickups.has(quiet_coin)
 	game.clear_entities()
 	for child in game.sound.get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D: child.stop();child.stream=null

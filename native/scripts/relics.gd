@@ -12,6 +12,7 @@ class_name Relics
 #              Hearty Stew    +0.5 max health per kill (up to +100)
 #              Twin Shards    12% chance a kill drops a second XP orb
 #              Lucky Receipt  +2.5% damage for every chest opened this run
+#              Gold Magnet    dropped gold waits 2 s, then flies to you
 #   Epic       Trophy Jar     +0.1% damage per kill (up to +100%)
 #              Muscle Belt    +0.2% damage per max health above 100
 #              Shine Shell    a hit bounces back at monsters around you, with
@@ -34,6 +35,7 @@ const ITEMS=[
 	{"id":"relicStew","title":"Hearty Stew","rarity":1,"family":"Defense","effects":[{"key":"relicStew","amount":1,"mode":"add"}]},
 	{"id":"relicTwin","title":"Twin Shards","rarity":1,"family":"Arcane","effects":[{"key":"relicTwin","amount":.12,"mode":"add"}]},
 	{"id":"relicReceipt","title":"Lucky Receipt","rarity":1,"family":"Economy","effects":[{"key":"relicReceipt","amount":.025,"mode":"add"}]},
+	{"id":"relicGoldMagnet","title":"Gold Magnet","rarity":1,"family":"Economy","effects":[{"key":"relicGoldMagnet","amount":1,"mode":"add"}]},
 	{"id":"relicTrophy","title":"Trophy Jar","rarity":2,"family":"Precision","effects":[{"key":"relicTrophy","amount":1,"mode":"add"}]},
 	{"id":"relicBelt","title":"Muscle Belt","rarity":2,"family":"Defense","effects":[{"key":"relicBelt","amount":.002,"mode":"add"}]},
 	{"id":"relicShell","title":"Shine Shell","rarity":2,"family":"Defense","effects":[{"key":"relicShell","amount":1,"mode":"add"}]},
@@ -53,13 +55,13 @@ const TEXT={
 	"relicBelt":"+%.1f%% damage per max health over 100","relicShell":"Hits bounce back at monsters (x%d)","relicHeels":"Attack speed from speed (up to +%d%%)",
 	"relicRockets":"%d%% chance a kill launches fireworks","relicOvercrit":"%d%% of crits become overcrits (x4)","relicBonk":"%d%% of hits BONK (x20)",
 	"relicPillow":"Overheal up to %d%% as a cushion","relicWisps":"Kills free %d seeking wisps","relicHourglass":"Below half health: slow time, x2 damage (x%d)",
-	"relicCrown":"+35% damage · -20% max health"}
+	"relicCrown":"+35% damage · -20% max health","relicGoldMagnet":"Dropped gold flies to you 2 s after the drop"}
 # stat -> [StatGlyphs category, glyph]
 const GLYPHS={"relicClose":["offense","fist"],"relicPickle":["offense","drop"],"relicStew":["recovery","heart"],"relicTwin":["arcane","xp"],
 	"relicReceipt":["fortune","tag"],"relicTrophy":["offense","crown"],"relicBelt":["defense","ring"],"relicShell":["defense","shield"],
 	"relicHeels":["mobility","dash"],"relicRockets":["fire","burst"],"relicOvercrit":["offense","star"],"relicBonk":["offense","slam"],
 	"relicPillow":["recovery","bubble"],"relicWisps":["arcane","ghost"],"relicHourglass":["arcane","clock"],
-	"relicCrown":["offense","crown"],"relicBell":["recovery","ankh"]}
+	"relicCrown":["offense","crown"],"relicBell":["recovery","ankh"],"relicGoldMagnet":["fortune","magnet"]}
 
 static func defaults() -> Dictionary:
 	var result={}
@@ -76,7 +78,7 @@ static func entries() -> Array:
 static func describe(key: String,amount: float) -> String:
 	var text=str(TEXT.get(key,"%s"))
 	match key:
-		"relicPickle","relicCrown": return text
+		"relicPickle","relicCrown","relicGoldMagnet": return text
 		"relicStew": return text % roundi(100*amount)
 		"relicTrophy": return text % roundi(100*amount)
 		"relicReceipt","relicBelt": return text % (amount*100)
@@ -143,6 +145,15 @@ static func hurt(g,amount: float,source: Vector3) -> float:
 			if not enemy.dead: enemy.slow=maxf(float(enemy.slow),.7);enemy.status_time=maxf(float(enemy.status_time),4.0)
 		HeroTricks.word(g,"SLOW TIME",Color("c6a8ff"))
 	return amount
+
+# Gold Magnet: coins lie where they fell for two seconds, then fly to you with
+# a small sparkle so the pull reads at a glance.
+static func pull(g,pickup: Dictionary) -> bool:
+	if pickup.kind!="gold" or s(g,"relicGoldMagnet")<=0 or pickup.age<2.0: return false
+	if not pickup.get("gold_pulled",false):
+		pickup.gold_pulled=true
+		g.burst(pickup.node.position+Vector3.UP*.3,Color("ffe36b"),4)
+	return true
 
 # Healing past full health: the Plump Pillow keeps it as a cushion (shield).
 static func overheal(g,overflow: float):

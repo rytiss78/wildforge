@@ -2206,7 +2206,7 @@ func update_pickups(delta: float):
 		var collecting_at_magnet=pickup.get("magnet_pull",false) and is_instance_valid(update.magnet_node)
 		if collecting_at_magnet: destination=update.magnet_heap_spot+Vector3.UP*.5
 		if not collector_alive and not collecting_at_magnet: pickup.attracted=false
-		elif collecting_at_magnet or target.position.distance_to(pickup.node.position)<radius: pickup.attracted=true
+		elif collecting_at_magnet or Relics.pull(self,pickup) or target.position.distance_to(pickup.node.position)<radius: pickup.attracted=true
 		if pickup.attracted:
 			pickup.node.position=pickup.node.position.move_toward(destination,delta*14)
 		else:
