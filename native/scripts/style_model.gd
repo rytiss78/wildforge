@@ -4,7 +4,7 @@ class_name StyleModel
 # Heroes remade in Blender and shipped as a glb; each remake joins the list.
 # Every other hero_* glb on disk is an older generation and stays dormant
 # behind the procedural cartoon models until its hero is remade.
-const REMADE_HEROES: Array[String] = ["hero_pipe_wrench", "count_duck", "hero_sweet_potato", "hero_marble_bust_01", "hero_street_rat", "hero_hamburger_buns", "hero_florist", "hero_teapot", "hero_octopus", "hero_astronaut", "hero_cactus", "hero_book", "hero_snail"]
+const REMADE_HEROES: Array[String] = ["hero_pipe_wrench", "count_duck", "hero_sweet_potato", "hero_marble_bust_01", "hero_street_rat", "hero_hamburger_buns", "hero_florist", "hero_teapot", "hero_octopus", "hero_astronaut", "hero_cactus", "hero_book", "hero_snail", "hero_bee", "hero_sushi"]
 
 var model: Node3D
 var body: Node3D
