@@ -1,25 +1,6 @@
 extends Node3D
 class_name StyleModel
 
-# Heroes remade in Blender and shipped as a glb; each remake joins the list.
-# Every other hero_* glb on disk is an older generation and stays dormant
-# behind the procedural cartoon models until its hero is remade.
-const REMADE_HEROES: Array[String] = ["hero_pipe_wrench", "count_duck", "hero_sweet_potato", "hero_marble_bust_01", "hero_street_rat", "hero_hamburger_buns", "hero_florist", "hero_teapot", "hero_octopus", "hero_astronaut", "hero_cactus", "hero_book", "hero_snail", "hero_bee", "hero_sushi", "hero_mushroom", "hero_clock", "hero_icecream", "hero_bathtub", "hero_peacock", "hero_toaster", "hero_ninja", "hero_smoker", "hero_alcoholic", "hero_white-supra"]
-# Enemies remade in Blender and shipped as a glb; each remake joins the list.
-# Un-remade creatures keep the procedural CartoonBook model.
-const REMADE_CREATURES: Array[String] = ["creature_0_0", "creature_0_1", "creature_0_2", "creature_0_3", "creature_0_4", "creature_0_5", "creature_0_6", "creature_1_0", "creature_1_1", "creature_1_2", "creature_1_3", "creature_1_4", "creature_1_5", "creature_1_6", "creature_2_0", "creature_2_1", "creature_2_2", "creature_2_3", "creature_2_4", "creature_2_5", "creature_2_6", "creature_3_0", "creature_3_1", "creature_3_2", "creature_3_3", "creature_3_4", "creature_3_5", "creature_3_6", "creature_4_0", "creature_4_1", "creature_4_2", "creature_4_3", "creature_4_4", "creature_4_5", "creature_4_6", "creature_5_0", "creature_5_1", "creature_5_2", "creature_5_3", "creature_5_4", "creature_5_5", "creature_5_6"]
-
-# Bosses remade in Blender and shipped as a glb; each remake joins the list.
-# Un-remade bosses keep the generated cartoon_bosses model.
-const REMADE_BOSSES: Array[String] = [
-	"boss_0", "boss_1", "boss_2", "boss_3", "boss_4", "boss_5", "boss_6", "boss_7"]
-
-static func is_remade_creature(name: String) -> bool:
-	return name in REMADE_CREATURES
-
-static func is_remade_boss(name: String) -> bool:
-	return name in REMADE_BOSSES
-
 var model: Node3D
 var body: Node3D
 var head: Node3D
@@ -60,25 +41,10 @@ func setup_baked(asset: String, tank: bool):
 	core_material=ShaderMaterial.new();core_material.shader=load("res://shaders/blood_core.gdshader");core_material.set_shader_parameter("radius",data.radius);orb.material_override=core_material;core_materials.append(core_material)
 
 func setup(asset: String, tank: bool = false):
-	# A remade hero's glb replaces its procedural cartoon model; anything not
-	# on the remake list keeps the generated model it shipped with.
-	if asset in REMADE_HEROES and ResourceLoader.exists("res://assets/style3d/"+asset+".glb"):
-		setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank);return
-	if asset in REMADE_BOSSES and ResourceLoader.exists("res://assets/style3d/"+asset+".glb"):
-		setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank);return
-	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
-	var cartoon=CartoonCast.scene(asset)
-	if cartoon!=null:
-		setup_scene(cartoon,asset,tank);outline.set_shader_parameter("width",CartoonCast.outline_width(asset));return
 	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
-	setup_scene(load("res://assets/style3d/"+asset+".glb").instantiate(),asset,tank)
-
-# Any glTF scene with the shipped node names gets the same treatment; the model
-# review uses it for Blender pilot files loaded straight from disk.
-func setup_scene(scene: Node3D,asset: String,tank: bool=false):
 	identity=asset;is_tank=tank
-	model=scene
+	model=load("res://assets/style3d/"+asset+".glb").instantiate()
 	add_child(model)
 	body=model.find_child("Body",true,false)
 	if body==null: body=model
@@ -127,9 +93,6 @@ func prepare_meshes(node: Node):
 					if identity=="boss_8_baron":
 						prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
 						prepared.next_pass=null;prepared.roughness=.88
-					# Blender-pipeline meshes carry their skin tone and baked creases per vertex.
-					if node.mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
-						prepared.vertex_color_use_as_albedo=true;prepared.albedo_color=Color.WHITE
 					prepared_materials[key]=preload("res://scripts/hero_surfaces.gd").material(original,surface_kind,outline) if surface_kind>0 else prepared
 				var material=prepared_materials[key]
 				node.set_surface_override_material(surface,material)
@@ -188,18 +151,6 @@ func animate(delta: float, speed: float = 0, grounded: bool = true):
 	if jaw!=null: jaw.rotation.x=sin(clock*3)*.12+.1*walk
 	if head!=null: head.rotation.y=sin(clock*1.8)*.06
 	if cape!=null: cape.rotation.x=-.08*walk+sin(clock*2.3)*.035
-	if identity=="hero_clutch": aim_pose(walk)
-
-# Clutch holds his weapon at the shoulder like a rifle: the left arm (weapon)
-# forward, the right arm reaching across to steady it; the hand socket is turned
-# back so the weapon points straight ahead.
-func aim_pose(walk: float):
-	var sway=sin(clock*11.0)*.03*walk
-	if arms.size()>0: arms[0].rotation=Vector3(1.3+sway,-.35,0)
-	if arms.size()>1: arms[1].rotation=Vector3(1.38+sway,.75,0)
-	for i in range(mini(arms.size(),2)):
-		var socket: Node3D=arms[i].find_child("HandSocket*",false,false)
-		if socket!=null: socket.basis=arms[i].basis.inverse()
 
 func hand_socket() -> Node3D:
 	return model.find_child("HandSocket1",true,false)

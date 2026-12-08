@@ -32,9 +32,7 @@ func run():
 	clear_group();camera.position=Vector3(0,2,-20);camera.look_at(Vector3(0,1,0))
 	for i in range(data.heroes.size()):
 		var rig=ActorRig.new();rig.setup(data.heroes[i].model);rig.scale=Vector3.ONE*float(data.heroes[i].height)/1.65;group.add_child(rig);rig.position=Vector3((i%7-3)*2.25,(1.5-i/7)*2.4,0);rig.set_health(.5);rig.animate(1,Vector3.ZERO,true)
-		# Unarmed heroes (cactus, HeroRules.NO_WEAPON) have no hands by design;
-		# cartoon_review and hero_play_checks already encode that spec.
-		checks.hero_orbs=checks.hero_orbs and rig.solid.core_materials.size()==1 and (rig.solid.hand_socket()!=null or not HeroRules.armed(data.heroes[i]))
+		checks.hero_orbs=checks.hero_orbs and rig.solid.core_materials.size()==1 and rig.solid.hand_socket()!=null
 		caption(rig,data.heroes[i].name)
 	await shot("heroes-front");camera.position.z=20;camera.look_at(Vector3(0,1,0));await shot("heroes-back");camera.position=Vector3(0,4,-20);camera.look_at(Vector3(0,3,0))
 	for page in range(3):

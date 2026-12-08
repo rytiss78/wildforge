@@ -248,7 +248,7 @@ func model(name: String,height: float) -> Node3D:
 		var rig=ActorRig.new();rig.setup(name);rig.scale=Vector3.ONE*(height/3.0);return rig
 	# Ordinary enemies are cartoon creatures (CartoonBook), built to their height.
 	# Creatures remade in Blender bypass this and take the glb path below.
-	if name.begins_with("creature_") and not StyleModel.is_remade_creature(name):
+	if name.begins_with("creature_"):
 		var creature=CartoonCreatureRig.new();creature.setup(name);creature.scale=Vector3.ONE*(height/maxf(.1,creature.model_height));return creature
 	var asset=name if name.begins_with("creature_") else "count_duck" if name=="rubber_duck_toy" else "hero_"+name
 	if ResourceLoader.exists("res://assets/style3d/"+asset+".glb") or CartoonHeroes.has(asset):
