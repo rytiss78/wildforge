@@ -67,5 +67,5 @@ Megabonk-style structure with this game's own content: Megabonk's own items, boo
 
 ## Deferred
 
-- **Better hero and creature models** from a hand-directed Blender pipeline. The October 23 pilot (`scripts/blender/pilot.py`, `model-review`) lost to the shipped models; the user chose to keep them. All six biomes' creatures were remade on December 6 (`1af4660` through `ca2d09a`, see work log); the hero models remain deferred.
+- **Better hero and creature models** from a hand-directed Blender pipeline. The October 23 pilot (`scripts/blender/pilot.py`, `model-review`) lost to the shipped models; the user chose to keep them. All six biomes' creatures were remade on December 6 (`1af4660` through `ca2d09a`, see work log). The hero wave started December 8: the first three heroes (pipe wrench, Count Duck, sweet-potato grandma) were sculpted live over MCP in Blender and shipped as glb, gated by `StyleModel.REMAKE_HEROES` so the older-generation hero glbs on disk stay dormant until each hero is remade (`902847a`, `f216b33`, `a7d5590`; `check` passed, `roster-review` `2026-12-08T16-08-25-089Z` passed with the new models on the hero sheet, visually inspected). Remaining heroes continue the same recipe; open.
 - **A hosted relay or matchmaking server.** The user chose port opening and tunnels for now (October 22 and 24).
