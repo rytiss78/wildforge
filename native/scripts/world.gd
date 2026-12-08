@@ -80,6 +80,10 @@ var sky_top=Color("111a2b")
 var sky_horizon=Color("293b48")
 var environment: Environment
 var weather: GPUParticles3D
+# The per-map weather roll (WeatherBook.roll) set by the game on entering a
+# map; only tweaks these particle looks. Empty keeps the plain biome weather.
+var weather_state={}
+var weather_applied={}
 var active_biome=-1
 var sun_light: DirectionalLight3D
 var region_blend=0.0
@@ -124,7 +128,8 @@ func weather_tick(delta: float,p: Vector3):
 		if scenery_material.next_pass: scenery_material.next_pass.set_shader_parameter("hero_position",p)
 	# Eclipse: blood rain replaces normal rain entirely.
 	var biome=biome_at(p)
-	if active_biome!=biome:
+	if active_biome!=biome or weather_applied!=weather_state:
+		weather_applied=weather_state
 		active_biome=biome
 		for cloud in clouds: cloud.visible=biome in [1,3]
 		stars.visible=biome in [2,5];moon.visible=biome==2 and not SkyLook.has(realm)
@@ -139,7 +144,14 @@ func weather_tick(delta: float,p: Vector3):
 		var paint=StandardMaterial3D.new();paint.albedo_color=Color("b5dfec") if biome==1 else Color("fff8ed") if biome==3 else Color("ffcb88") if biome==4 else Color("bd9af0") if biome==5 else Color("d8925a") if biome==6 else Color("a0c681")
 		paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		var mesh=SphereMesh.new();mesh.radius=.02 if biome==1 else .015 if biome==0 else .05;mesh.height=.9 if biome==1 else .06 if biome==0 else .18;mesh.material=paint;weather.draw_pass_1=mesh
-	weather.emitting=not eclipse and biome in [0,1,3,4,5,6]
+		# Per-map weather (December 8): a rolled weather only tweaks these looks.
+		var look: Dictionary=weather_state.get("look",{})
+		if not look.is_empty():
+			weather.amount=int(look.get("amount",weather.amount))
+			material.gravity=look.get("gravity",material.gravity)
+			paint.albedo_color=Color(str(look.get("color","a0c681")))
+			mesh.radius=float(look.get("radius",mesh.radius));mesh.height=float(look.get("height",mesh.height))
+	weather.emitting=not eclipse and biome in [0,1,3,4,5,6] and str(weather_state.get("id",""))!="clear"
 	weather.position=p+Vector3.UP*8
 	for i in range(low_mist.size()):
 		var mist=low_mist[i];mist.visible=biome in [1,3] and not eclipse

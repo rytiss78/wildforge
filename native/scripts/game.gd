@@ -10,6 +10,8 @@ const ProfileScript = preload("res://scripts/profile.gd")
 const SoundScript = preload("res://scripts/sound.gd")
 
 var conditional_bonuses={}
+# The per-map weather rolled by WeatherBook.roll on entering each map.
+var weather={}
 var condition_times={}
 var condition_clock=0.0
 var update = preload("res://scripts/big_update.gd").new()
@@ -618,6 +620,11 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	tier = RealmWorld.tier(realm)
 	realm_difficulty = 1.08 + tier * 0.45
 	world.build(realm,seed_value)
+	# Per-map weather (December 8): one light roll per map, derived from the run
+	# seed so every co-op peer rolls the same weather. The world takes its looks.
+	weather = WeatherBook.roll(seed_value, index)
+	world.weather_state = weather
+	if str(weather.get("intro", "")) != "": hud.tell(str(weather.intro), 4)
 	player.position = Vector3(0,1.2,0)
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
@@ -2772,6 +2779,8 @@ func _physics_process(delta: float):
 			effects.append({"node":trail,"life":.25,"velocity":Vector3.ZERO,"stationary":true,"trail":true})
 	else:
 		var running=HeroPlay.drive(self,BiomeMechanics.steer(self,eclipse_running(wish,delta,player.is_on_floor()),player.velocity,delta),delta)*Vector3(CarryRescue.speed_scale(self),1,CarryRescue.speed_scale(self))
+		# Wet-weather traction (December 8): low traction keeps momentum in turns.
+		running=WeatherBook.grip(self,running,player.velocity,delta)
 		player.velocity.x=running.x;player.velocity.z=running.z
 	if player_chill>0: player.velocity.x*=.7;player.velocity.z*=.7
 	player.velocity.x+=knock_velocity.x;player.velocity.z+=knock_velocity.z
@@ -3402,6 +3411,8 @@ func dare() -> float:
 
 func stat(key: String) -> float:
 	var value=HarvestBook.value(self,key,ContentExpansion.value(self,key,PotionBook.value(key,float(stats.get(key,0)),buffs,float(stats.get("potionPower",1.0)))))
+	# The map's rolled weather (December 8): stat-card modifiers, one per weather.
+	value=WeatherBook.value(self,key,value)
 	# A hero trick's timed boost (HeroTricks frenzy).
 	if trick_boosts.has(key) and elapsed<float(trick_boosts[key][1]): value*=float(trick_boosts[key][0])
 	if key=="rate": value*=Relics.attack_speed(self)

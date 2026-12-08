@@ -65,6 +65,7 @@ var cards = []
 var buff_icons: HBoxContainer
 var buff_widgets={}
 var buff_label: Label
+var weather_label: Label
 var harvest_status: Label
 var biome_label: Label
 var level_plate: Label
@@ -244,6 +245,9 @@ func setup(owner_game):
 	biome_label=label("",16);biome_label.position=Vector2(MAP_CLOCK.x,MAP_CLOCK.y+68);biome_label.custom_minimum_size.x=254;biome_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;root.add_child(biome_label)
 	harvest_status=label("",17);harvest_status.position=Vector2(VITALS.position.x,VITALS.end.y+104);harvest_status.custom_minimum_size.x=VITALS.size.x
 	harvest_status.add_theme_stylebox_override("normal",style(paper,Color("74a876"),10));root.add_child(harvest_status)
+	# The map's rolled weather (December 8): one chip under the potion buffs.
+	weather_label=label("",15);weather_label.position=Vector2(VITALS.position.x,VITALS.end.y+52);weather_label.custom_minimum_size.x=VITALS.size.x
+	weather_label.add_theme_stylebox_override("normal",style(paper,Color("7fa8c9"),8));root.add_child(weather_label)
 	level_plate=label("",30);level_plate.position=Vector2(733,333);root.add_child(level_plate)
 	level_plate.add_theme_stylebox_override("normal",style(paper,ThemeTokens.EARTH_TERRACOTTA))
 	add_child(root)
@@ -588,6 +592,10 @@ func update(delta: float):
 		var entry=HarvestBook.TYPES[int(id)]
 		harvest_lines.append("%s  %ds" % [str(entry.effect).split(" for ")[0],ceili(game.harvest_buffs[id])])
 	harvest_status.text="\n".join(harvest_lines);harvest_status.visible=not modal.visible and not harvest_lines.is_empty()
+	# The map's rolled weather chip (December 8); empty between runs and on the Red Moon.
+	var weather_chip: String=""
+	if game.run_active and game.realm<RealmWorld.ARENA: weather_chip=str(game.weather.get("chip",""))
+	weather_label.text=weather_chip;weather_label.visible=not modal.visible and weather_chip!=""
 	if is_instance_valid(party_label): party_label.text=game.coop.status
 	if game.mode=="coop" and is_instance_valid(party_list): update_party_list();update_lobby_controls()
 	var active_buffs=[]
