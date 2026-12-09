@@ -223,6 +223,7 @@ const REVIEW_RUNS=[
 	["--colossus-review",preload("res://scripts/colossus_review.gd")],
 	["--cartoon-review",preload("res://scripts/cartoon_review.gd")],
 	["--model-review",preload("res://scripts/model_review.gd")],
+	["--pd-models",preload("res://scripts/pd_model_lab.gd")],
 	["--weapon-review",preload("res://scripts/weapon_review.gd")],
 	["--weapon-combos",preload("res://scripts/weapon_combo_review.gd")],
 	["--balance-review",preload("res://scripts/balance_review.gd")],
