@@ -61,6 +61,9 @@ func _ready():
 	world_label(target,"BOTTLEBITE  ·  SHOOT ME",2.5)
 	add_child(camera);camera.current=true;camera.fov=55;camera.far=85
 	var listener=AudioListener3D.new();camera.add_child(listener);listener.make_current()
+	if OS.get_cmdline_user_args().has("--pixel"):
+		var pixel:=PixelView.new();pixel.name="PixelView";add_child(pixel)
+		pixel.wrap(camera)
 	add_child(sound);sound.setup({"music":.15,"sfx":.65,"voice":.5,"genre":"metal"})
 	build_ui()
 	if check_mode: call_deferred("run_checks")
