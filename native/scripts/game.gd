@@ -3329,9 +3329,11 @@ func make_gate():
 	# map the ornate gate is replaced by the authored pixel portal; the marker
 	# label and beacon stay so the landmark still reads.
 	if RealmWorld.biome_of(realm)==0 and OS.get_cmdline_user_args().has("--pd-woods"):
-		var doc=GLTFDocument.new();var state=GLTFState.new()
-		if doc.append_from_file("res://assets/pixeldestiny/models/pd_portal.glb",state)==OK:
-			var model=doc.generate_scene(state);model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
+		# Imported-scene load (like every other in-game glb): GLTFDocument's raw
+		# file access fails in exported builds, where only the imported .scn ships.
+		var packed=load("res://assets/pixeldestiny/models/pd_portal.glb") as PackedScene
+		if packed:
+			var model=packed.instantiate();model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
 		var marker=Label3D.new()
 		marker.text="PORTAL · 2 WARDENS"
 		marker.font_size=48
