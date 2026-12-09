@@ -224,6 +224,7 @@ const REVIEW_RUNS=[
 	["--cartoon-review",preload("res://scripts/cartoon_review.gd")],
 	["--model-review",preload("res://scripts/model_review.gd")],
 	["--pd-models",preload("res://scripts/pd_model_lab.gd")],
+	["--pd-woods-review",preload("res://scripts/pd_woods_review.gd")],
 	["--weapon-review",preload("res://scripts/weapon_review.gd")],
 	["--weapon-combos",preload("res://scripts/weapon_combo_review.gd")],
 	["--balance-review",preload("res://scripts/balance_review.gd")],
@@ -3324,6 +3325,24 @@ func make_gate():
 	gate = Node3D.new()
 	gate.position = gate_position
 	add_child(gate)
+	# Pixel-Destiny slice (PLAN-hd-pixel task 4): behind --pd-woods on the first
+	# map the ornate gate is replaced by the authored pixel portal; the marker
+	# label and beacon stay so the landmark still reads.
+	if RealmWorld.biome_of(realm)==0 and OS.get_cmdline_user_args().has("--pd-woods"):
+		var doc=GLTFDocument.new();var state=GLTFState.new()
+		if doc.append_from_file("res://assets/pixeldestiny/models/pd_portal.glb",state)==OK:
+			var model=doc.generate_scene(state);model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
+		var marker=Label3D.new()
+		marker.text="PORTAL · 2 WARDENS"
+		marker.font_size=48
+		marker.position.y=12.9
+		marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		gate.add_child(marker)
+		gate.set_meta("marker",marker)
+		var beam_mesh=CylinderMesh.new();beam_mesh.top_radius=.22;beam_mesh.bottom_radius=1.05;beam_mesh.height=65
+		var beacon=shape(beam_mesh,Color("ffd767"),gate,Vector3(0,32.5,0),2.0);beacon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var beam_paint=ShaderMaterial.new();beam_paint.shader=preload("res://shaders/portal_beacon.gdshader");beacon.material_override=beam_paint
+		return
 	var ring = TorusMesh.new()
 	ring.inner_radius = 4.15
 	ring.outer_radius = 4.85

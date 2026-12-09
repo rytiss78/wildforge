@@ -9,6 +9,11 @@ uniform sampler2D t4:source_color,filter_linear_mipmap,repeat_enable;
 uniform sampler2D t5:source_color,filter_linear_mipmap,repeat_enable;
 uniform sampler2D t6:source_color,filter_linear_mipmap,repeat_enable;
 uniform float phase=0.0;
+// Pixel-Destiny slice (PLAN-hd-pixel task 4, --pd-woods): nearest-sampled pixel
+// textures replace the illustrated atlas on Clover Woods ground only.
+uniform sampler2D pd_stone:source_color,filter_nearest_mipmap,repeat_enable;
+uniform sampler2D pd_grain:source_color,filter_nearest_mipmap,repeat_enable;
+uniform float pd_mode=0.0;
 // One biome per map (big update MB): the whole island is this biome; -1 keeps
 // the old seven slices with the forest in the middle.
 uniform float map_biome=-1.0;
@@ -33,7 +38,7 @@ vec3 biome_paint(float b,vec2 uv) {
  else if(b>1.5){paint=texture(t2,uv).rgb;base=vec3(.06,.075,.11);}
  else if(b>.5){paint=texture(t1,uv).rgb;base=vec3(.07,.14,.10);}
  else {
-   vec3 stone=texture(t0,p.xz*.15).rgb;
+   vec3 stone=pd_mode>.5?texture(pd_stone,p.xz*.15).rgb:texture(t0,p.xz*.15).rgb;
    // Keep shadows legible while letting the painted stone and moss read at gameplay distance.
    float value=dot(stone,vec3(.2126,.7152,.0722));
    float facet=smoothstep(.012,.28,value);
@@ -42,7 +47,7 @@ vec3 biome_paint(float b,vec2 uv) {
    // Give the starting woods a readable green floor between the grass clumps.
    // The broad bands keep footpaths and the procedural stone facets visible.
    float moss=smoothstep(-.6,.75,islands);
-   float detail=texture(t1,p.xz*.38).g;
+   float detail=pd_mode>.5?texture(pd_grain,p.xz*.38).g:texture(t1,p.xz*.38).g;
    vec3 green=mix(vec3(.055,.15,.08),vec3(.12,.30,.16),detail);
    return mix(slate,green,moss*.90);
  }

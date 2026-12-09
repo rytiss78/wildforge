@@ -315,6 +315,16 @@ func make_material():
 	if GRADE[grade_of(realm)].has("scenery"): scenery_material.set_shader_parameter("tint",GRADE[grade_of(realm)].scenery)
 	scenery_material.set_shader_parameter("fade_near",true)
 	scenery_material.next_pass.set_shader_parameter("fade_near",true)
+	# Pixel-Destiny slice (PLAN-hd-pixel task 4): behind --pd-woods, Clover Woods
+	# ground and scenery grain come from the authored pixel pack, nearest-sampled.
+	var pd_woods=OS.get_cmdline_user_args().has("--pd-woods") and biome_of(realm)==0
+	if pd_woods:
+		terrain_material.set_shader_parameter("pd_mode",1.0)
+		terrain_material.set_shader_parameter("pd_stone",load("res://assets/pixeldestiny/pd_rock.png"))
+		terrain_material.set_shader_parameter("pd_grain",load("res://assets/pixeldestiny/pd_grass.png"))
+		scenery_material.set_shader_parameter("bark",load("res://assets/pixeldestiny/pd_rock.png"))
+		scenery_material.set_shader_parameter("stone",load("res://assets/pixeldestiny/pd_rock.png"))
+		scenery_material.set_shader_parameter("paper",load("res://assets/pixeldestiny/pd_grass.png"))
 
 func make_chunk(cell: Vector2i):
 	if chunks.has(cell): return
