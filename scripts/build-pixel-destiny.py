@@ -65,9 +65,12 @@ class Asset:
         self.doc["accessors"].append(acc)
         return len(self.doc["accessors"]) - 1
 
-    def node(self, name, parent=None):
+    def node(self, name, parent=None, translation=None):
         n = len(self.doc["nodes"])
-        self.doc["nodes"].append({"name": name})
+        entry = {"name": name}
+        if translation:
+            entry["translation"] = list(translation)
+        self.doc["nodes"].append(entry)
         if parent is None:
             self.doc["scenes"][0]["nodes"].append(n)
         else:
@@ -258,8 +261,109 @@ def portal():
     return a.save()
 
 
+def gem(a, name, c, r, color, parent=None):
+    """Faceted octahedron (the glass health core, pixel-style)."""
+    top = (c[0], c[1] + r, c[2])
+    bot = (c[0], c[1] - r, c[2])
+    ring = [(c[0] + r * math.cos(TAU * i / 4), c[1], c[2] + r * math.sin(TAU * i / 4)) for i in range(4)]
+    quads = [[top, ring[(i + 1) % 4], ring[i]] for i in range(4)]
+    quads += [[bot, ring[i], ring[(i + 1) % 4]] for i in range(4)]
+    return a.solid(name, quads, color, None, parent)
+
+
+# Master palette families from docs/hd-pixel-style.md (step 1..5).
+FAMILIES = {
+    "void": ["0b0b16", "16182b", "232742", "354066", "4d5b8c"],
+    "steel": ["101826", "1d2c40", "2f4560", "4a6584", "7392b0"],
+    "teal": ["0e2f33", "14545c", "1f8a94", "3fc4cc", "8aeef0"],
+    "gold": ["3a2410", "7a4a16", "c47f24", "f2b23e", "ffe08a"],
+    "ember": ["331109", "6b2410", "b04517", "e87a2e", "ffc069"],
+    "crimson": ["2a0a12", "5c1626", "99243c", "d8455c", "ff8a94"],
+    "verdant": ["0f2416", "1d4a2a", "357a44", "5cae62", "a3dd8f"],
+    "violet": ["1a0f2e", "33205c", "553a8c", "7f5fbd", "b79ae0"],
+    "bone": ["26262e", "4a4a55", "808090", "c2c4d2", "f2f4fa"],
+}
+
+# (asset id, armor family, silhouette variant, glow family). The variant picks
+# the helmet crest so each hero keeps a readable signature; the family carries
+# the hero's color identity per the style bible.
+HEROES = [
+    ("hero_pipe_wrench", "steel", "crest", "gold"),
+    ("count_duck", "gold", "plume", "ember"),
+    ("hero_sweet_potato", "ember", "none", "gold"),
+    ("hero_marble_bust_01", "bone", "crest", "teal"),
+    ("hero_street_rat", "violet", "horns", "gold"),
+    ("hero_hamburger_buns", "ember", "wide", "gold"),
+    ("hero_florist", "verdant", "plume", "gold"),
+    ("hero_teapot", "bone", "horns", "teal"),
+    ("hero_octopus", "teal", "antenna", "gold"),
+    ("hero_astronaut", "bone", "none", "teal"),
+    ("hero_cactus", "verdant", "horns", "gold"),
+    ("hero_book", "violet", "crest", "gold"),
+    ("hero_snail", "verdant", "antenna", "gold"),
+    ("hero_bee", "gold", "none", "gold"),
+    ("hero_sushi", "bone", "crest", "crimson"),
+    ("hero_mushroom", "crimson", "none", "gold"),
+    ("hero_clock", "gold", "crest", "teal"),
+    ("hero_icecream", "teal", "plume", "gold"),
+    ("hero_bathtub", "bone", "wide", "teal"),
+    ("hero_peacock", "teal", "crest", "gold"),
+    ("hero_toaster", "steel", "none", "ember"),
+    ("hero_ninja", "void", "none", "crimson"),
+    ("hero_smoker", "void", "horns", "ember"),
+    ("hero_alcoholic", "verdant", "wide", "gold"),
+    ("hero_white-supra", "bone", "wide", "crimson"),
+    ("hero_mole", "ember", "horns", "gold"),
+    ("hero_clutch", "void", "crest", "teal"),
+]
+
+
+def hero_rig(asset, family, variant, glow):
+    """Rigged pixel-Destiny hero: empty Body/Leg*/Arm*/Head joints in the
+    StyleModel contract (walk swing, weapon HandSocket1, glass health core),
+    armor plates in the hero's palette family, one emissive Light accent."""
+    fam = FAMILIES[family]
+    g = FAMILIES[glow]
+    a = Asset("pd_" + asset)
+    root = a.node(asset)
+    body = a.node("Body", root)
+    wide = variant == "wide"
+    for sgn, idx in ((-1, 0), (1, 1)):
+        leg = a.node("Leg%d" % idx, body, (sgn * .13, .92, 0))
+        box(a, "thigh", (0, -.14, 0), (.17, .3, .2), fam[2], None, leg)
+        box(a, "shin", (0, -.44, 0), (.14, .38, .16), fam[2], None, leg)
+        box(a, "boot", (0, -.74, .03), (.18, .18, .26), "2f4560" if family != "steel" else fam[1], None, leg)
+        arm = a.node("Arm%d" % idx, body, (sgn * .36, 1.42, 0))
+        box(a, "upper", (0, -.14, 0), (.12, .3, .14), fam[2], None, arm)
+        box(a, "fore", (0, -.4, 0), (.11, .26, .13), fam[1], None, arm)
+        box(a, "fist", (0, -.58, 0), (.13, .14, .15), "808090", None, arm)
+        pw = .34 if wide else .26
+        wedge(a, "pauldron", (0, .04, 0), (pw, .2, .32), fam[4] if family != "bone" else "c2c4d2", None, arm)
+        a.node("HandSocket1", arm, (0, -.64, -.06))
+    box(a, "pelvis", (0, 1.0, 0), (.4, .2, .24), "808090", None, body)
+    box(a, "torso", (0, 1.28, 0), (.46, .44, .26), fam[3], None, body)
+    box(a, "chest_light", (0, 1.38, .14), (.3, .06, .02), g[3], None, body, g[4])
+    box(a, "backpack", (0, 1.3, -.18), (.3, .34, .12), fam[1], None, body)
+    gem(a, "GlassCore", (0, 1.28, .16), .09, "f2b23e", body)
+    head = a.node("Head", body, (0, 1.62, 0))
+    box(a, "helmet", (0, .1, 0), (.24, .26, .24), fam[3], None, head)
+    box(a, "visor", (0, .1, .13), (.16, .06, .02), g[3], None, head, g[4])
+    if variant == "crest":
+        box(a, "crest", (0, .3, -.02), (.05, .16, .22), fam[4], None, head)
+    elif variant == "horns":
+        for sgn in (-1, 1):
+            box(a, "horn", (sgn * .14, .24, 0), (.05, .12, .08), fam[4], None, head)
+    elif variant == "antenna":
+        box(a, "antenna", (0, .32, 0), (.03, .16, .03), fam[4], None, head)
+        gem(a, "antenna_tip", (0, .42, 0), .035, g[3], head)
+    elif variant == "plume":
+        box(a, "plume", (0, .28, -.08), (.06, .14, .16), g[3], None, head)
+    return a.save()
+
+
 def main():
     stats = [guardian(), fallen(), cabal(), portal()]
+    stats += [hero_rig(*h) for h in HEROES]
     for s in stats:
         print(s)
 

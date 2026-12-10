@@ -29,6 +29,21 @@ var was_grounded=true
 var land_squash=0.0
 static var core_data={}
 
+# HD-pixel remake wave 1: the rigged pixel-Destiny heroes (scripts/build-pixel-
+# destiny.py) replace the cartoon cast. The GLBs carry the StyleModel joint
+# contract (Body/Head/Leg*/Arm*/HandSocket1/GlassCore) so walk, weapons and the
+# glass health core keep working; old models stay only as fallback if a file is
+# missing. Creatures and bosses keep their models until later waves.
+const PD_REMAKE=true
+static func pd_hero_file(asset: String) -> String:
+	if not PD_REMAKE: return ""
+	var file=""
+	if asset=="count_duck": file="pd_count_duck"
+	elif asset.begins_with("hero_"): file="pd_"+asset
+	if file=="": return ""
+	var path="res://assets/pixeldestiny/models/"+file+".glb"
+	return path if ResourceLoader.exists(path) else ""
+
 func setup_baked(asset: String, tank: bool):
 	identity=asset;is_tank=tank
 	model=Node3D.new();add_child(model);body=Node3D.new();model.add_child(body)
@@ -44,9 +59,14 @@ func setup(asset: String, tank: bool = false):
 	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
 	identity=asset;is_tank=tank
-	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
-	var cartoon=CartoonCast.scene(asset)
-	model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
+	var cartoon: Node3D = null
+	var pd=pd_hero_file(asset)
+	if pd!="":
+		model=load(pd).instantiate()
+	else:
+		# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
+		cartoon=CartoonCast.scene(asset)
+		model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
 	add_child(model)
 	body=model.find_child("Body",true,false)
 	if body==null: body=model
