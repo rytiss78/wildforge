@@ -281,7 +281,7 @@ func build(index: int,world_seed: int):
 		remove_child(child);child.queue_free()
 	chunks.clear();pending.clear();landmarks.clear();building_sites.clear();harvest_sites.clear();last_cell=Vector2i(999,999);stream_signature=""
 	clouds.clear();border_steam.clear();border_patches.clear();low_mist.clear()
-	make_environment();make_material();make_boundaries();make_landmarks()
+	make_environment();make_material();make_boundaries();make_landmarks();make_horizon_structures()
 	ClimbMap.build_props(self)
 	Labyrinth.build_walls(self)
 	# Natural landmarks and organic scenery replace decorative architecture.
@@ -613,6 +613,39 @@ func make_landmarks():
 		p.y=height_at(p.x,p.z)
 		landmarks.append(p)
 		preload("res://scripts/biome_landmarks.gd").build(self,biome_of(realm),p)
+
+# HD-pixel remake, user reference (Destiny field concept): the horizon carries
+# dark barn / windmill / tower silhouettes on the island rim, so the world reads
+# like the concept's layered depth instead of empty sky.
+func make_horizon_structures():
+	if realm==RealmWorld.ARENA: return
+	var dark=Color("141a26");var darker=Color("0c1018")
+	var light=StandardMaterial3D.new();light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;light.albedo_color=Color("ff8a94")
+	for i in range(14):
+		var angle=i*TAU/14+(seed_value%31)*.05
+		var p0=Vector3(cos(angle)*160,0,sin(angle)*160)
+		var r=shore_radius(p0)-8
+		var p=Vector3(cos(angle)*r,0,sin(angle)*r)
+		p.y=height_at(p.x,p.z)
+		if p.y<-50: continue
+		var node=Node3D.new();node.position=p;node.rotation.y=angle+PI*.5;add_child(node)
+		match i%3:
+			0:  # barn: wide hall under a gable roof
+				ToonArt.part(node,BoxMesh.new(),dark,Vector3(0,2.5,0),Vector3(9,5,6))
+				var roof=ToonArt.part(node,BoxMesh.new(),darker,Vector3(0,5.1,0),Vector3(9.6,4.4,6.6));roof.rotation.x=PI*.25
+				var col=CollisionShape3D.new();var bs=BoxShape3D.new();bs.size=Vector3(9,7,6);col.shape=bs;col.position.y=3.5;node.add_child(col)
+			1:  # windmill: mast, cap and four blades
+				ToonArt.part(node,CylinderMesh.new(),dark,Vector3(0,6,0),Vector3(.9,6,.9))
+				ToonArt.part(node,BoxMesh.new(),darker,Vector3(0,12.2,0),Vector3(2,1.6,2))
+				var hub=Node3D.new();hub.position=Vector3(0,11,1.2);node.add_child(hub)
+				for b in range(4):
+					var blade=ToonArt.part(hub,BoxMesh.new(),darker,Vector3(0,0,0),Vector3(.5,7,.3));blade.position=Vector3(cos(b*TAU/4+.6)*3.2,sin(b*TAU/4+.6)*3.2,0);blade.rotation.z=b*TAU/4+.6
+				var col2=CollisionShape3D.new();var cs=CylinderShape3D.new();cs.radius=.8;cs.height=13;col2.shape=cs;col2.position.y=6.5;node.add_child(col2)
+			2:  # tower: thin slab, cap and a beacon light
+				ToonArt.part(node,BoxMesh.new(),dark,Vector3(0,8,0),Vector3(3,16,3))
+				ToonArt.part(node,BoxMesh.new(),darker,Vector3(0,16.4,0),Vector3(3.6,1.2,3.6))
+				var lamp=MeshInstance3D.new();lamp.mesh=BoxMesh.new();lamp.scale=Vector3(.5,.5,.5);lamp.position=Vector3(0,17.4,0);lamp.material_override=light;node.add_child(lamp)
+				var col3=CollisionShape3D.new();var cs3=CylinderShape3D.new();cs3.radius=2;cs3.height=17;col3.shape=cs3;col3.position.y=8.5;node.add_child(col3)
 
 func make_low_mist():
 	var puff=SphereMesh.new();puff.radius=.6;puff.height=.10;puff.radial_segments=12;puff.rings=4
