@@ -94,41 +94,46 @@ def new_img(w, h):
     return Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
 
-def make_grass():
+def make_grass(fam="verdant", tuft_fam=None, blossom_fam="gold", seed=21):
+    """Ground grain: dithered ramp, chunky 2px tufts, sparse Light blossoms.
+    Defaults reproduce the original Clover Woods grain byte-for-byte."""
     size = 64
     img = new_img(size, size)
-    steps = FAMILIES["verdant"]
-    n1 = noise_grid(11, size, 8)
-    n2 = noise_grid(12, size, 16)
+    steps = FAMILIES[fam]
+    tufts = FAMILIES[tuft_fam or fam]
+    n1 = noise_grid(seed - 10, size, 8)   # seed 21 (default) keeps 11/12
+    n2 = noise_grid(seed - 9, size, 16)
     px = img.load()
     for y in range(size):
         for x in range(size):
             t = 0.35 + 0.35 * sample(n1, x, y, size, 8) + 0.2 * sample(n2, x, y, size, 16)
             px[x, y] = dithered(steps, t, x, y) + (255,)
-    rng = random.Random(21)
+    rng = random.Random(seed)
     for _ in range(240):  # chunky tufts: 2px wide, hard edges
         x = rng.randrange(1, size - 2)
         y = rng.randrange(3, size - 1)
         hgt = rng.randrange(2, 5)
         for dy in range(hgt):
-            px[x, y - dy] = rgb(steps[3]) + (255,)
-        px[x, y - hgt] = rgb(steps[4]) + (255,)
-        px[x - 1, y] = rgb(steps[2]) + (255,)
-        px[x - 1, y - 1] = rgb(steps[3]) + (255,)
-    for _ in range(26):  # sparse Light-gold blossoms
+            px[x, y - dy] = rgb(tufts[3]) + (255,)
+        px[x, y - hgt] = rgb(tufts[4]) + (255,)
+        px[x - 1, y] = rgb(tufts[2]) + (255,)
+        px[x - 1, y - 1] = rgb(tufts[3]) + (255,)
+    for _ in range(26):  # sparse Light blossoms
         x = rng.randrange(size)
         y = rng.randrange(size)
-        px[x, y] = rgb(FAMILIES["gold"][3]) + (255,)
+        px[x, y] = rgb(FAMILIES[blossom_fam][3]) + (255,)
     selout_top_left(img)
     return img
 
 
-def make_rock():
+def make_rock(fam="steel", dark_fam="void", seed=31):
+    """Rock face: dithered ramp, bright chip cells, hard single-pixel cracks.
+    Defaults reproduce the original steel/void rock byte-for-byte."""
     size = 64
     img = new_img(size, size)
-    steps = FAMILIES["steel"]
-    dark = FAMILIES["void"]
-    n1 = noise_grid(31, size, 11)
+    steps = FAMILIES[fam]
+    dark = FAMILIES[dark_fam]
+    n1 = noise_grid(seed, size, 11)
     px = img.load()
     for y in range(size):
         for x in range(size):
@@ -137,7 +142,7 @@ def make_rock():
                 px[x, y] = rgb(steps[3]) + (255,)
             else:
                 px[x, y] = dithered(steps, t, x, y) + (255,)
-    rng = random.Random(32)
+    rng = random.Random(seed + 1)         # seed 31 (default) keeps 32
     for _ in range(6):  # hard cracks
         x, y = rng.randrange(size), rng.randrange(size)
         for _s in range(34):
@@ -146,6 +151,28 @@ def make_rock():
             y = (y + rng.choice([0, 1])) % size
     selout_top_left(img)
     return img
+
+
+# Task-6 sweep: one authored surface pair per realm, palette-matched to the
+# biome the player walks in. Index 7 is the Red Moon arena (biome -1).
+BIOME_SURFACES = [
+    ("steel", "void", "verdant", "verdant", "gold"),      # 0 Clover Woods
+    ("void", "teal", "teal", "teal", "violet"),           # 1 Puffcap Marsh
+    ("bone", "steel", "bone", "bone", "violet"),          # 2 Moon Craters
+    ("steel", "bone", "bone", "teal", "gold"),            # 3 Cloudwilds
+    ("void", "ember", "ember", "ember", "gold"),          # 4 Candy Hell
+    ("steel", "void", "void", "teal", "gold"),            # 5 Starfall Space
+    ("ember", "steel", "gold", "gold", "verdant"),        # 6 Junkyard Planet
+    ("void", "crimson", "crimson", "crimson", "ember"),   # 7 The Red Moon
+]
+
+
+def make_biome_surfaces():
+    images = []
+    for i, (rock_fam, rock_dark, grass_fam, tuft_fam, blossom_fam) in enumerate(BIOME_SURFACES):
+        images.append((f"pd_rock_{i}", make_rock(rock_fam, rock_dark, 31 + i * 5)))
+        images.append((f"pd_grass_{i}", make_grass(grass_fam, tuft_fam, blossom_fam, 21 + i * 7)))
+    return images
 
 
 def make_metal():
@@ -317,9 +344,8 @@ def make_ember():
     return img
 
 
-def contact_sheet(images):
+def contact_sheet(images, cols=4):
     zoom = 3
-    cols = 4
     cell = 64 * zoom + 8
     rows = (len(images) + cols - 1) // cols
     w = cols * cell + 8
@@ -361,7 +387,11 @@ def main():
     for name, img in images:
         img.save(OUT / f"{name}.png")
     contact_sheet(images).save(OUT / "pd-sheet.png")
-    print("wrote", len(images), "textures + sheet to", OUT)
+    biome_images = make_biome_surfaces()
+    for name, img in biome_images:
+        img.save(OUT / f"{name}.png")
+    contact_sheet(biome_images, cols=2).save(OUT / "pd-biome-sheet.png")
+    print("wrote", len(images) + len(biome_images), "textures + 2 sheets to", OUT)
 
 
 if __name__ == "__main__":

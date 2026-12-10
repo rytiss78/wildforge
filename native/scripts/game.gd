@@ -3351,15 +3351,15 @@ func make_gate():
 	gate = Node3D.new()
 	gate.position = gate_position
 	add_child(gate)
-	# Pixel-Destiny slice (PLAN-hd-pixel task 4): behind --pd-woods on the first
-	# map the ornate gate is replaced by the authored pixel portal; the marker
-	# label and beacon stay so the landmark still reads.
-	if RealmWorld.biome_of(realm)==0 and OS.get_cmdline_user_args().has("--pd-woods"):
+	# Pixel-Destiny sweep (PLAN-hd-pixel task 6): the gate landmark is the authored
+	# pixel portal in every realm; the ornate build below stays as the fallback if
+	# the scene ever fails to load. The marker label and beacon stay so the
+	# landmark still reads.
+	var packed=load("res://assets/pixeldestiny/models/pd_portal.glb") as PackedScene
+	if packed:
 		# Imported-scene load (like every other in-game glb): GLTFDocument's raw
 		# file access fails in exported builds, where only the imported .scn ships.
-		var packed=load("res://assets/pixeldestiny/models/pd_portal.glb") as PackedScene
-		if packed:
-			var model=packed.instantiate();model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
+		var model=packed.instantiate();model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
 		var marker=Label3D.new()
 		marker.text="PORTAL · 2 WARDENS"
 		marker.font_size=48

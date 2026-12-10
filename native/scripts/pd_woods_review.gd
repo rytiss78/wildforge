@@ -1,10 +1,10 @@
 extends RefCounted
 
-# Pixel-Destiny wave review (PLAN-hd-pixel.md task 4): stands at the portal gate
-# and at the grass under --pd-woods and writes pd-woods-gate.png /
+# Pixel-Destiny wave review (PLAN-hd-pixel.md task 4, generalized in task 6):
+# stands at the portal gate and at the grass and writes pd-woods-gate.png /
 # pd-woods-ground.png so the pixel ground and the swapped portal can be
-# inspected with eyes. The ornate gate is gone behind the flag: no TorusMesh
-# may remain under the gate node.
+# inspected with eyes. Since the task-6 sweep the pixel gate and terrain are
+# unconditional in every realm: no TorusMesh may remain under the gate node.
 static func settle(g,frames: int):
 	for i in range(frames): g._process(1.0/60.0);await g.get_tree().process_frame
 

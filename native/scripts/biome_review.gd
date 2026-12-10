@@ -45,4 +45,36 @@ static func run(g: Node3D):
 		await RenderingServer.frame_post_draw
 		checks["mechanic_"+str(biome)]=BiomeMechanics.live(zone) and g.get_viewport().get_texture().get_image().save_png("user://biome-mechanic-"+str(biome)+".png")==OK
 		g.clear_entities()
+	# Task 6 sweep: the Red Moon arena draws its own pixel pair (index 7) and the
+	# pixel portal gate; capture ground and gate so the sweep is inspected there too.
+	# enter_realm already clears entities; a second clear_entities() here would
+	# free the fresh gate node and leave g.gate dangling.
+	g.enter_realm(RealmWorld.ARENA,false);g.spawn_clock=99999;g.hud.modal.visible=false
+	var rp=g.world.landmarks[0]+Vector3(0,0,14);rp.y=g.world.height_at(rp.x,rp.z)+.1
+	g.player.position=rp;g.player.velocity=Vector3.ZERO;g.yaw=0;g.world.stream(rp)
+	for i in range(180):
+		g.world.stream(rp);g.world.weather_tick(.05,rp);g._process(.016)
+		await g.get_tree().process_frame
+	checks.red_moon=g.realm==RealmWorld.ARENA
+	await RenderingServer.frame_post_draw
+	checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon.png")==OK and checks.captures
+	var gate: Node3D=g.gate
+	if gate:
+		var gm: Array=[]
+		var st: Array=gate.get_children()
+		while not st.is_empty():
+			var cur: Node=st.pop_back()
+			if cur is MeshInstance3D:
+				gm.append({"name":str(cur.name),"vis":cur.visible,"tree":cur.is_visible_in_tree(),"pos":cur.global_position})
+			else:
+				st.append_array(cur.get_children())
+		print("RM_GATE ",JSON.stringify({"pos":gate.global_position,"children":gate.get_child_count(),"tree":gate.is_visible_in_tree(),"meshes":gm}))
+		g.camera_locked=true
+		var eye=gate.global_position+Vector3(0,2.6,8.0)
+		g.player.position=eye;g.player.velocity=Vector3.ZERO
+		g.camera.global_position=eye;g.camera.look_at(gate.global_position+Vector3(0,3.5,0))
+		for i in range(10):
+			g._process(1.0/60.0);await g.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon-gate.png")==OK and checks.captures
 	print("BIOME_REVIEW "+JSON.stringify({"checks":checks}));g.get_tree().quit(0 if not checks.values().has(false) else 1)

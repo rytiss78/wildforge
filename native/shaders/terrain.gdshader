@@ -9,8 +9,9 @@ uniform sampler2D t4:source_color,filter_linear_mipmap,repeat_enable;
 uniform sampler2D t5:source_color,filter_linear_mipmap,repeat_enable;
 uniform sampler2D t6:source_color,filter_linear_mipmap,repeat_enable;
 uniform float phase=0.0;
-// Pixel-Destiny slice (PLAN-hd-pixel task 4, --pd-woods): nearest-sampled pixel
-// textures replace the illustrated atlas on Clover Woods ground only.
+// Pixel-Destiny sweep (PLAN-hd-pixel task 6): nearest-sampled pixel textures
+// replace the illustrated atlas in every realm; world.gd picks the pair that
+// matches the realm's biome (index 7 = Red Moon arena).
 uniform sampler2D pd_stone:source_color,filter_nearest_mipmap,repeat_enable;
 uniform sampler2D pd_grain:source_color,filter_nearest_mipmap,repeat_enable;
 uniform float pd_mode=0.0;
@@ -28,15 +29,28 @@ uniform vec3 vein_color:source_color=vec3(1.0,.35,.08);
 uniform vec3 blight_tint:source_color=vec3(.5,.4,.6);
 varying vec3 p;
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+// Task-6 sweep: one pixel-ground recipe for every biome. The stone face keys
+// the dark facets and the grain texture the lit patches, both tinted by the
+// biome's base color so each realm keeps its own hue. Clover Woods (b<=0.5)
+// keeps its own tuned path below and never comes through here.
+vec3 pd_ground(vec3 base) {
+ vec3 stone=texture(pd_stone,p.xz*.15).rgb;
+ float facet=smoothstep(.012,.28,dot(stone,vec3(.2126,.7152,.0722)));
+ vec3 slate=mix(base*.5,base*1.9,facet);
+ vec3 grain=texture(pd_grain,p.xz*.38).rgb;
+ vec3 col=mix(base*.35,grain,.85);
+ float islands=sin(p.x*.14+sin(p.z*.09)*2.0)+cos(p.z*.18+p.x*.03);
+ return mix(slate,col,smoothstep(-.6,.75,islands)*.9);
+}
 vec3 biome_paint(float b,vec2 uv) {
  vec3 paint;vec3 base;
  // Junkyard Planet: rusty scrap ground with oily dark patches.
- if(b>5.5){paint=texture(t6,uv).rgb;base=mix(vec3(.13,.075,.035),vec3(.05,.045,.04),smoothstep(.3,.9,sin(p.x*.21+cos(p.z*.17)*2.0)*.5+.5));}
- else if(b>4.5){paint=texture(t5,uv).rgb;base=vec3(.075,.045,.13);}
- else if(b>3.5){paint=texture(t4,uv).rgb;base=vec3(.13,.05,.04);}
- else if(b>2.5){paint=texture(t3,uv).rgb;base=vec3(.15,.20,.21);}
- else if(b>1.5){paint=texture(t2,uv).rgb;base=vec3(.06,.075,.11);}
- else if(b>.5){paint=texture(t1,uv).rgb;base=vec3(.07,.14,.10);}
+ if(b>5.5){paint=texture(t6,uv).rgb;base=mix(vec3(.13,.075,.035),vec3(.05,.045,.04),smoothstep(.3,.9,sin(p.x*.21+cos(p.z*.17)*2.0)*.5+.5));if(pd_mode>.5)return pd_ground(base);}
+ else if(b>4.5){paint=texture(t5,uv).rgb;base=vec3(.075,.045,.13);if(pd_mode>.5)return pd_ground(base);}
+ else if(b>3.5){paint=texture(t4,uv).rgb;base=vec3(.13,.05,.04);if(pd_mode>.5)return pd_ground(base);}
+ else if(b>2.5){paint=texture(t3,uv).rgb;base=vec3(.15,.20,.21);if(pd_mode>.5)return pd_ground(base);}
+ else if(b>1.5){paint=texture(t2,uv).rgb;base=vec3(.06,.075,.11);if(pd_mode>.5)return pd_ground(base);}
+ else if(b>.5){paint=texture(t1,uv).rgb;base=vec3(.07,.14,.10);if(pd_mode>.5)return pd_ground(base);}
  else {
    vec3 stone=pd_mode>.5?texture(pd_stone,p.xz*.15).rgb:texture(t0,p.xz*.15).rgb;
    // Keep shadows legible while letting the painted stone and moss read at gameplay distance.
@@ -85,6 +99,8 @@ void fragment(){
   paint=mix(paint,vec3(.03,.015,.02),max(vein,scorch*.35*corruption));
   glow=vein_color*vein*(.6+corruption*.7)*(.8+.2*sin(TIME*1.3+p.x*.05));
  }
- if(red_moon) paint=vec3(.16,.045,.027)*(0.7+texture(t2,uv).r*.5);
+ // The Red Moon arena keeps its ember-red base, but through the same pixel
+ // recipe as the other realms (task-6 sweep; pair index 7, crimson family).
+ if(red_moon) paint=pd_mode>.5?pd_ground(vec3(.24,.055,.035)):vec3(.16,.045,.027)*(0.7+texture(t2,uv).r*.5);
  ALBEDO=mix(paint,paint*1.06+vec3(.012,.008,.002),path*.4)*shade;ROUGHNESS=1.0;SPECULAR=0.0;EMISSION=red_moon?vec3(0.0):glow;
 }
