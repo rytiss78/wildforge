@@ -3,7 +3,7 @@ class_name ToonArt
 
 static var palette = {}
 static var outline: ShaderMaterial
-static var shared_ball: SphereMesh
+static var shared_ball: Mesh
 
 static func paint(color: Color) -> StandardMaterial3D:
 	var key=color.to_html()
@@ -36,8 +36,9 @@ static func part(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, scale_v
 	return node
 
 static func ball(parent: Node3D, color: Color, pos: Vector3, scale_value: Vector3) -> MeshInstance3D:
-	if shared_ball==null:
-		shared_ball=SphereMesh.new();shared_ball.radius=.5;shared_ball.height=1;shared_ball.radial_segments=16;shared_ball.rings=8
+	# HD-pixel remake: shared balls are the faceted gem too, so props, rocks and
+	# creature lumps read as hard pixel-Art facets instead of smooth blobs.
+	if shared_ball==null: shared_ball=NatureScenery.faceted()
 	return part(parent,shared_ball,color,pos,scale_value)
 
 static func tube(parent: Node3D,color: Color,pos: Vector3,top: float,bottom: float,height: float) -> MeshInstance3D:

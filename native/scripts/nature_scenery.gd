@@ -5,10 +5,30 @@ const GLOW=[Color("59edb9"),Color("b7e76b"),Color("75caff"),Color("8ee9ed"),Colo
 const BARK=[Color("506b57"),Color("675471"),Color("587b9c"),Color("547b86"),Color("603f4b"),Color("71507e"),Color("7a4a2c")]
 const BLOOM=[Color("ef619b"),Color("e784be"),Color("b1a0f2"),Color("c5a7ef"),Color("f3ac4b"),Color("eb71bc"),Color("ffc93a")]
 static var meshes={}
+static var facet: ArrayMesh
+
+# HD-pixel remake: one shared faceted gem (verts duplicated per face, so the
+# normals stay flat and every facet reads as a hard pixel-Art plane). Swapped
+# in for the old smooth low-seg spheres everywhere foliage and rocks are built.
+static func faceted() -> ArrayMesh:
+	if facet!=null: return facet
+	# Same low-seg sphere the old smooth blobs used, but verts duplicated per
+	# face so every facet is flat: the silhouette stays a readable canopy/rock
+	# while the shading reads as hard pixel-Art planes.
+	var src=SphereMesh.new();src.radial_segments=6;src.rings=3;src.radius=.5;src.height=1
+	var sm=src.get_mesh_arrays()
+	var verts:PackedVector3Array=sm[Mesh.ARRAY_VERTEX]
+	var idx:PackedInt32Array=sm[Mesh.ARRAY_INDEX]
+	var st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0,idx.size(),3):
+		for k in range(3):
+			st.set_normal(Vector3.ZERO);st.set_uv(Vector2(.5,.5));st.add_vertex(verts[idx[i+k]])
+	st.generate_normals()
+	facet=st.commit()
+	return facet
 
 static func stone(root: Node3D,color: Color,p: Vector3,size: Vector3,glow: bool=false):
-	var shape=SphereMesh.new();shape.radial_segments=7;shape.rings=3;shape.radius=.5;shape.height=1
-	var node=ToonArt.part(root,shape,color,p,size)
+	var node=ToonArt.part(root,faceted(),color,p,size)
 	if glow: node.name="SpectralFlameSap"
 	return node
 
