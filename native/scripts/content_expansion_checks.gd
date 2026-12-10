@@ -20,7 +20,9 @@ static func run(game) -> Dictionary:
 	var hashes={};var icons=true;var augment_icons=true
 	for item in data.loot+data.weapons:
 		var texture=IllustratedIcons.texture(item.id,not item.has("effects"))
-		icons=icons and texture!=null and texture.get_width()>=128
+		# Spec changed 2026-12-10: weapon icons come from the 64 px pixel pack,
+		# so the floor drops from 128 to 64; every catalogue entry must still load.
+		icons=icons and texture!=null and texture.get_width()>=64
 		if item.id.begins_with("augment-"):
 			var code=hash(texture.get_image().get_data())
 			augment_icons=augment_icons and not hashes.has(code);hashes[code]=true
