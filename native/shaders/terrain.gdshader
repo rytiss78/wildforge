@@ -34,10 +34,10 @@ void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 // biome's base color so each realm keeps its own hue. Clover Woods (b<=0.5)
 // keeps its own tuned path below and never comes through here.
 vec3 pd_ground(vec3 base) {
- vec3 stone=texture(pd_stone,p.xz*.15).rgb;
+ vec3 stone=texture(pd_stone,p.xz*.045).rgb;
  float facet=smoothstep(.012,.28,dot(stone,vec3(.2126,.7152,.0722)));
  vec3 slate=mix(base*.5,base*1.9,facet);
- vec3 grain=texture(pd_grain,p.xz*.38).rgb;
+ vec3 grain=texture(pd_grain,p.xz*.11).rgb;
  vec3 col=mix(base*.35,grain,.85);
  float islands=sin(p.x*.14+sin(p.z*.09)*2.0)+cos(p.z*.18+p.x*.03);
  return mix(slate,col,smoothstep(-.6,.75,islands)*.9);
@@ -52,7 +52,7 @@ vec3 biome_paint(float b,vec2 uv) {
  else if(b>1.5){paint=texture(t2,uv).rgb;base=vec3(.06,.075,.11);if(pd_mode>.5)return pd_ground(base);}
  else if(b>.5){paint=texture(t1,uv).rgb;base=vec3(.07,.14,.10);if(pd_mode>.5)return pd_ground(base);}
  else {
-   vec3 stone=pd_mode>.5?texture(pd_stone,p.xz*.15).rgb:texture(t0,p.xz*.15).rgb;
+   vec3 stone=pd_mode>.5?texture(pd_stone,p.xz*.045).rgb:texture(t0,p.xz*.045).rgb;
    // Keep shadows legible while letting the painted stone and moss read at gameplay distance.
    float value=dot(stone,vec3(.2126,.7152,.0722));
    float facet=smoothstep(.012,.28,value);
@@ -61,7 +61,7 @@ vec3 biome_paint(float b,vec2 uv) {
    // Give the starting woods a readable green floor between the grass clumps.
    // The broad bands keep footpaths and the procedural stone facets visible.
    float moss=smoothstep(-.6,.75,islands);
-   float detail=pd_mode>.5?texture(pd_grain,p.xz*.38).g:texture(t1,p.xz*.38).g;
+   float detail=pd_mode>.5?texture(pd_grain,p.xz*.11).g:texture(t1,p.xz*.11).g;
    vec3 green=mix(vec3(.055,.15,.08),vec3(.12,.30,.16),detail);
    return mix(slate,green,moss*.90);
  }

@@ -1663,8 +1663,8 @@ func settings_menu():
 	var screen=settings_section(left,"SCREEN")
 	for setting in [["shake","Screen shake",0.0],["flashes","Flashes",0.0],["particles","Particles",.25]]:
 		settings_slider(screen,setting[1],float(game.career.data.settings.get(setting[0],1.0)),setting[2],1.0,func(value): game.career.data.settings[setting[0]]=value;game.career.dirty=true;EffectDetail.load_settings(game.career.data.settings))
-	# Opt-in companion from task 5: renders the world at quarter size and blits
-	# it crisp; the HUD stays sharp on top (HD-2D split).
+	# Opt-in companion: the pixel look is authored into models and textures;
+	# this toggle only adds the 4x blit on top for players who want it.
 	settings_toggle(screen,"Pixel render",bool(game.career.data.settings.get("pixelRender",false)),func(value): game.career.data.settings.pixelRender=value;game.career.dirty=true;game.set_pixel_render(value))
 	var controls=settings_section(right,"CONTROLS")
 	settings_slider(controls,"Camera speed",float(game.career.data.settings.lookSensitivity),.3,2.0,func(value): game.career.data.settings.lookSensitivity=value;game.career.dirty=true)

@@ -317,7 +317,8 @@ func _ready():
 	camera.current = true
 	camera.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var listener=AudioListener3D.new();camera.add_child(listener);listener.make_current()
-	# Pixel companion opt-in: needs the camera in the tree (added just above).
+	# Pixel-Destiny look lives in the authored assets, not a screen filter:
+	# the 4x blit stays an opt-in companion (Settings > Pixel render).
 	if bool(career.data.settings.get("pixelRender",false)): set_pixel_render(true)
 	projectile_mesh.radius = .1
 	projectile_mesh.height = .2
