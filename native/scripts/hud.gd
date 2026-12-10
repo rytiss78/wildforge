@@ -869,13 +869,17 @@ func start_menu(focus_hero: bool=false):
 	var background=preload("res://scripts/menu_backdrop.gd").new()
 	modal.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var title=label("WILDFORGE",64)
+	# Landing-page hero type: huge display title, gold rule, tagline.
+	var title=label("WILDFORGE",96)
 	title.add_theme_color_override("font_color",Color("f4da9e"))
 	title.add_theme_font_override("font",DISPLAY_FONT)
-	title.position=Vector2(114,82)
+	title.position=Vector2(114,64)
 	modal.add_child(title)
-	var strap=label("Grow strange. Fight hard. Start again.",18)
-	strap.position=Vector2(120,188)
+	var rule=ColorRect.new();rule.position=Vector2(120,208);rule.size=Vector2(340,3)
+	rule.color=ThemeTokens.MENU_GOLD
+	modal.add_child(rule)
+	var strap=label("Grow strange. Fight hard. Start again.",20)
+	strap.position=Vector2(120,226)
 	strap.add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
 	modal.add_child(strap)
 	# Menu console (task 5b): void panels with cool borders; the gilt forge
@@ -943,14 +947,19 @@ func fill_hero_panel(focus_hero: bool=false):
 	var columns=HBoxContainer.new()
 	columns.add_theme_constant_override("separation",29)
 	hero_inset.add_child(columns)
-	var hero_list=VBoxContainer.new()
-	hero_list.custom_minimum_size.x=226
-	hero_list.add_theme_constant_override("separation",6)
-	var hero_scroll=ScrollContainer.new();hero_scroll.custom_minimum_size=Vector2(246,580);hero_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;columns.add_child(hero_scroll);hero_scroll.add_child(hero_list)
-	hero_list.add_child(label("HERO",13,ThemeTokens.STAR_GOLD))
+	# Character-select card grid, like a site roster instead of one long list.
+	var hero_list=GridContainer.new()
+	hero_list.columns=2
+	hero_list.custom_minimum_size.x=240
+	hero_list.add_theme_constant_override("separation",8)
+	var hero_scroll=ScrollContainer.new();hero_scroll.custom_minimum_size=Vector2(252,580);hero_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;columns.add_child(hero_scroll);hero_scroll.add_child(hero_list)
+	var head=label("HERO",13,ThemeTokens.STAR_GOLD);head.size_flags_horizontal=Control.SIZE_EXPAND_FILL;hero_list.add_child(head)
 	var selected_hero: Button
 	for item in game.rules.data.heroes:
 		var pick=button(item.name,func():game.select_hero(item);fill_hero_panel(true))
+		pick.custom_minimum_size.y=38
+		pick.add_theme_font_size_override("font_size",14)
+		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		if item.id==game.hero.id: selected_hero=pick
 		if item.id==game.hero.id: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		hero_list.add_child(pick)
@@ -967,7 +976,9 @@ func fill_hero_panel(focus_hero: bool=false):
 	columns.add_child(bio)
 	bio.add_child(label(game.hero.name,29))
 	# Facts, not filler (user, November 2): health, speed and jump in numbers.
-	var facts=label(hero_facts(game.hero,preview_stats),16,Color("d6e2d4"));facts.name="HeroFacts";bio.add_child(facts)
+	# Stats as a stat card, not a plain text line.
+	var facts=label(hero_facts(game.hero,preview_stats),16,Color("d6e2d4"));facts.name="HeroFacts"
+	var facts_card=PanelContainer.new();facts_card.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,12));facts_card.add_child(facts);bio.add_child(facts_card)
 	var perk=label(game.hero.perk+"  ↑",19,ThemeTokens.EARTH_TERRACOTTA);perk.tooltip_text="Grows stronger with every level";bio.add_child(perk)
 	var perk_description=label(str(game.hero.description).split(" Height ")[0],15);perk_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;bio.add_child(perk_description)
 	# The V trick: its key, name, what it does and its cooldown.
