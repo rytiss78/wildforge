@@ -30,7 +30,9 @@ static func run(g):
 	checks.painted_weapons=g.rules.data.weapons.all(func(w):return ResourceLoader.exists("res://assets/illustrated/weapon-icons/"+w.id+".png"))
 	checks.opaque_ui=is_equal_approx(g.hud.style(Color(0,0,0,.2)).bg_color.a,1.0)
 	var _gun_tex=IllustratedIcons.texture("gun",true)
-	checks.illustrated_icons=(_gun_tex is AtlasTexture and _gun_tex.atlas.get_width()==768) or (_gun_tex is Texture2D and _gun_tex.get_width() in [128, 256, 768])
+	# Spec changed 2026-12-10 (pixel icon pack): weapon icons now come from the
+	# 64 px pixelicons pack, with the illustrated 128/256/768 sources still valid.
+	checks.illustrated_icons=(_gun_tex is AtlasTexture and _gun_tex.atlas.get_width()==768) or (_gun_tex is Texture2D and _gun_tex.get_width() in [64, 128, 256, 768])
 	g.yaw=0;g.pitch=0
 	var before_yaw=g.yaw
 	g.camera_look(Vector2(.12,.08))
@@ -334,7 +336,9 @@ static func run(g):
 	await g.get_tree().process_frame
 	var old_realm=g.realm
 	g.sound.start(407);g.sound.tick(.01,true,false)
-	checks.weapon_icon_models=g.rules.data.weapons.all(func(w):return IllustratedIcons.texture(w.id,true).resource_path=="res://assets/illustrated/weapon-icons/"+str(w.id)+".png")
+	# Spec changed 2026-12-10: a weapon icon is valid from either the authored
+	# pixel pack or the illustrated originals.
+	checks.weapon_icon_models=g.rules.data.weapons.all(func(w):var p=IllustratedIcons.texture(w.id,true).resource_path;return p=="res://assets/illustrated/weapon-icons/"+str(w.id)+".png" or p=="res://assets/pixelicons/"+str(w.id)+".png")
 	checks.long_music=range(3).all(func(i):return g.sound.stream("realm_theme_"+str(i)).get_length()>53)
 	var theme_before=g.sound.atmosphere.stream
 	g.sound.phrase+=1;g.sound.play_phrase()
