@@ -361,9 +361,61 @@ def hero_rig(asset, family, variant, glow):
     return a.save()
 
 
+# Enemy palette per biome (style-bible families): Clover woods, marsh, moon,
+# clouds, candy hell, starfall, junkyard.
+BIOME_FAM = ["verdant", "teal", "bone", "steel", "ember", "violet", "steel"]
+BIOME_GLOW = ["gold", "teal", "gold", "teal", "ember", "violet", "ember"]
+
+
+def enemy_rig(biome, index):
+    """Rigged pixel-Destiny enemy: walkers (fallen shape), the heavy spitter
+    (index 6, cabal shape with a cannon), flyers get wing plates. Same joint
+    contract as the heroes; the glass core is the health orb like every
+    creature in the game."""
+    fam = FAMILIES[BIOME_FAM[biome]]
+    g = FAMILIES[BIOME_GLOW[biome]]
+    a = Asset("pd_enemy_%d_%d" % (biome, index))
+    root = a.node("enemy")
+    body = a.node("Body", root)
+    heavy = index == 6
+    flyer = index in (3, 4)
+    hip = .62 if heavy else .5
+    for sgn, idx in ((-1, 0), (1, 1)):
+        leg = a.node("Leg%d" % idx, body, (sgn * (.2 if heavy else .11), hip, 0))
+        box(a, "thigh", (0, -.14, 0), (.2 if heavy else .12, .26, .22 if heavy else .14), fam[2], None, leg)
+        box(a, "shin", (0, -.38, 0), (.16 if heavy else .1, .26, .18 if heavy else .12), fam[1], None, leg)
+        box(a, "foot", (0, -.52, .03), (.2 if heavy else .12, .1, .24 if heavy else .16), "232742", None, leg)
+        arm = a.node("Arm%d" % idx, body, (sgn * (.44 if heavy else .3), hip + (.62 if heavy else .42), 0))
+        box(a, "upper", (0, -.12, 0), (.14 if heavy else .1, .24, .16 if heavy else .12), fam[2], None, arm)
+        box(a, "fore", (0, -.32, 0), (.12 if heavy else .09, .2, .14 if heavy else .1), fam[1], None, arm)
+        if heavy:
+            box(a, "fist", (0, -.46, 0), (.2, .2, .22), "354066", None, arm)
+        else:
+            box(a, "claw", (0, -.44, 0), (.1, .12, .12), g[3], None, arm)
+        a.node("HandSocket1", arm, (0, -.5 if heavy else -.46, -.06))
+    torso_h = .5 if heavy else .34
+    box(a, "pelvis", (0, hip + .06, 0), (.42 if heavy else .26, .16, .26 if heavy else .18), "808090", None, body)
+    box(a, "torso", (0, hip + .06 + torso_h * .5 + .08, 0), (.7 if heavy else .34, torso_h, .4 if heavy else .22), fam[3], None, body)
+    box(a, "chest_light", (0, hip + .3 + torso_h * .5, (.2 if heavy else .12)), (.3 if heavy else .18, .05, .02), g[3], None, body, g[4])
+    box(a, "back_plate", (0, hip + .3, -(.14 if heavy else .1)), (.4 if heavy else .2, .26, .06), "99243c" if heavy else fam[1], None, body)
+    if heavy:
+        cyl(a, "cannon", (.34, hip + .5, .14), .09, .4, 6, "5c1626", None, body, "z")
+        cyl(a, "cannon_ring", (.34, hip + .5, .34), .11, .06, 6, None, None, body, "z", "e87a2e")
+    head_y = hip + .06 + torso_h + .16
+    head = a.node("Head", body, (0, head_y, 0))
+    box(a, "helmet", (0, 0, 0), (.3 if heavy else .2, .22 if heavy else .18, .28 if heavy else .2), fam[2], None, head)
+    disc(a, "eye", (0, 0, (.15 if heavy else .11)), .05 if heavy else .04, 8, None, "ff8a94" if heavy else g[4], head)
+    if flyer:
+        for sgn in (-1, 1):
+            wedge(a, "wing", (sgn * .34, hip + .5, -.12), (.4, .06, .3), fam[4], None, body)
+    gem(a, "GlassCore", (0, hip + .3 + torso_h * .5, (.2 if heavy else .13)), .07 if heavy else .06, "f2b23e", body)
+    return a.save()
+
+
 def main():
     stats = [guardian(), fallen(), cabal(), portal()]
     stats += [hero_rig(*h) for h in HEROES]
+    stats += [enemy_rig(b, i) for b in range(7) for i in range(7)]
     for s in stats:
         print(s)
 

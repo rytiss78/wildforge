@@ -35,11 +35,12 @@ static var core_data={}
 # glass health core keep working; old models stay only as fallback if a file is
 # missing. Creatures and bosses keep their models until later waves.
 const PD_REMAKE=true
-static func pd_hero_file(asset: String) -> String:
+static func pd_model_file(asset: String) -> String:
 	if not PD_REMAKE: return ""
 	var file=""
 	if asset=="count_duck": file="pd_count_duck"
 	elif asset.begins_with("hero_"): file="pd_"+asset
+	elif asset.begins_with("creature_"): file="pd_enemy_"+asset.substr(9)
 	if file=="": return ""
 	var path="res://assets/pixeldestiny/models/"+file+".glb"
 	return path if ResourceLoader.exists(path) else ""
@@ -56,11 +57,11 @@ func setup_baked(asset: String, tank: bool):
 	core_material=ShaderMaterial.new();core_material.shader=load("res://shaders/blood_core.gdshader");core_material.set_shader_parameter("radius",data.radius);orb.material_override=core_material;core_materials.append(core_material)
 
 func setup(asset: String, tank: bool = false):
-	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
+	var pd=pd_model_file(asset)
+	if asset.begins_with("creature_") and pd=="" and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
 	identity=asset;is_tank=tank
 	var cartoon: Node3D = null
-	var pd=pd_hero_file(asset)
 	if pd!="":
 		model=load(pd).instantiate()
 	else:
