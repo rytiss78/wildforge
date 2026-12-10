@@ -38,7 +38,10 @@ func wrap(camera: Camera3D) -> void:
 	_blit.texture = viewport.get_texture()
 	_blit.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_blit.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_blit.stretch_mode = TextureRect.STRETCH_SCALE
+	# COVERED fills the window exactly: the buffer's rounded /4 size never
+	# matches the window aspect to the pixel, and STRETCH_SCALE letterboxed
+	# thin black bars instead of cropping the sub-pixel overflow.
+	_blit.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_blit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blit_layer.add_child(_blit)
