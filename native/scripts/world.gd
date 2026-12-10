@@ -555,7 +555,9 @@ func make_environment():
 	env.adjustment_enabled=true;env.adjustment_saturation=1.22;env.adjustment_contrast=1.1
 	env.glow_enabled=true;env.glow_intensity=.55;env.glow_strength=.9;env.glow_bloom=.04;env.glow_hdr_threshold=1.05;env.glow_blend_mode=Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Keep the playable foreground crisp; distant scenery still fades out.
-	env.fog_enabled=true;env.fog_mode=Environment.FOG_MODE_DEPTH;env.fog_light_color=sky_horizon;env.fog_density=1.0;env.fog_depth_begin=35;env.fog_depth_end=155;env.fog_sky_affect=0
+	# HD-pixel remake, user reference (stormy Destiny field art): thicker, closer
+	# depth fog so distant silhouettes melt into the biome light like the concept.
+	env.fog_enabled=true;env.fog_mode=Environment.FOG_MODE_DEPTH;env.fog_light_color=sky_horizon;env.fog_density=1.15;env.fog_depth_begin=28;env.fog_depth_end=125;env.fog_sky_affect=0
 	var world_env=WorldEnvironment.new();world_env.environment=env;add_child(world_env)
 	sky_paint=gradient;environment=env;active_biome=-1
 	weather=GPUParticles3D.new();weather.amount=180;weather.lifetime=4;weather.visibility_aabb=AABB(Vector3(-40,-55,-40),Vector3(80,85,80));add_child(weather)
