@@ -34,6 +34,13 @@ const POWERS = {
 }
 
 static func texture(key: String, weapon: bool=false) -> Texture2D:
+	# HD-pixel remake: weapon slots, offers and weapon rows use the authored
+	# pixel icon pack; the illustrated originals stay for anything without one.
+	if weapon:
+		var pd="res://assets/pixelicons/"+key+".png"
+		if ResourceLoader.exists(pd):
+			if not textures.has(pd): textures[pd]=load(pd)
+			return textures[pd]
 	var path="res://assets/illustrated/weapon-icons/"+key+".png" if weapon else "res://assets/illustrated/content/"+key+".svg"
 	if not ResourceLoader.exists(path): path="res://assets/illustrated/effects/"+key+".svg"
 	if not ResourceLoader.exists(path):
