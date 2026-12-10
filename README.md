@@ -4,7 +4,7 @@
 
 A cartoon survival roguelite where a duck, a white sports car and a pickle are perfectly reasonable heroes. Drop onto floating islands full of weird creatures, grab unpredictable upgrades and become outrageously overpowered before the monsters catch you. Solo or with up to three friends.
 
-**[Download Build 34 for Windows](https://github.com/rytiss78/wildforge/releases/tag/build-34)** · [Play with friends](native/docs/coop.md) · [Share an idea or report a bug](https://github.com/rytiss78/wildforge/issues)
+**[Download Build 35 for Windows](https://github.com/rytiss78/wildforge/releases/tag/build-35)** · [Play with friends](native/docs/coop.md) · [Share an idea or report a bug](https://github.com/rytiss78/wildforge/issues)
 
 ![The remade fight on the first island](docs/screenshots/hdpixel/fight.jpg)
 
@@ -66,10 +66,10 @@ For Windows packaging, place the console editor at `tools/godot/Godot_v4.7.2-sta
 ```powershell
 node scripts/agent-workflow.mjs build
 node scripts/agent-workflow.mjs test-build
-./scripts/package-release.ps1 -BuildNumber 34 -BuildDirectory <staged build directory>
+./scripts/package-release.ps1 -BuildNumber 35 -BuildDirectory <staged build directory>
 ```
 
-Published downloads use sequential build numbers. The current release is `Wildforge 1.15.2 — Build 34`, tag `build-34`, archive `Wildforge-1.15.2-Windows.zip` (with `godot_wry.dll` and its license, needed beside the executable for the video panel). Each package includes `build-info.json` with the source commit and artifact hashes, and a SHA-256 checksum file.
+Published downloads use sequential build numbers. The current release is `Wildforge 1.16.0 — Build 35`, tag `build-35`, archive `Wildforge-1.16.0-Windows.zip` (with `godot_wry.dll` and its license, needed beside the executable for the video panel). Each package includes `build-info.json` with the source commit and artifact hashes, and a SHA-256 checksum file.
 
 **Controls:** WASD / left stick moves; mouse / right stick looks; Space / A jumps; Shift / RT dashes; V / LT hero trick; C / L3 rope; Ctrl / B slams; E / X interacts; B / Y opens your build; Escape / Menu pauses. Weapons attack automatically. Walk over an island's edge to go underneath.
 
