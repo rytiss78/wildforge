@@ -64,7 +64,9 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 	var groups={}
 	if world.realm==RealmWorld.ARENA: return
 	var portal=world.portal_site()
-	for i in range(1100):
+	# HD-pixel remake, user reference (Destiny field art): the ground reads as a
+	# dense field, not sparse spikes - roughly double the samples per chunk.
+	for i in range(2400):
 		var p=Vector3(cell.x*world.CHUNK+rng.randf()*world.CHUNK,0,cell.y*world.CHUNK+rng.randf()*world.CHUNK)
 		if Vector2(p.x,p.z).length()>world.shore_radius(p)-20 or world.lava_at(p): continue
 		if absf(p.x+sin(p.z*.035)*9)<3.5 or Vector2(p.x-portal.x,p.z-portal.z).length()<10: continue
@@ -72,7 +74,7 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		# Broken islands, not a uniform carpet. Candy Hell keeps small ground
 		# fragments spread across open earth while lava and crossings stay clear.
 		var patch=sin(p.x*.14+sin(p.z*.09)*2)+cos(p.z*.18+p.x*.03)
-		if patch<(-.95 if biome==4 else -.25) or world.crossing_distance(p)<5: continue
+		if patch<(-.95 if biome==4 else -.55 if biome==0 else -.25) or world.crossing_distance(p)<5: continue
 		p.y=world.height_at(p.x,p.z)
 		if absf(world.height_at(p.x+.6,p.z)-p.y)>.55 or absf(world.height_at(p.x,p.z+.6)-p.y)>.55: continue
 		if biome==2 and i%2!=0: continue
@@ -80,7 +82,7 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		if biome==6 and i%3!=0: continue
 		# Junkyard: shards of scrap and bolts rather than grass.
 		var kind=3 if biome==6 else 2 if biome in [2,4,5] else 1 if biome in [1,3] else 0
-		var scale_value=rng.randf_range(.55,.95) if kind==3 else rng.randf_range(1.15,1.75) if kind==2 else rng.randf_range(.78,1.28)
+		var scale_value=rng.randf_range(.55,.95) if kind==3 else rng.randf_range(1.15,1.75) if kind==2 else rng.randf_range(.95,1.5)
 		var basis=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_value)
 		if not groups.has(kind): groups[kind]={"transforms":[],"colors":[]}
 		groups[kind].transforms.append(Transform3D(basis,p-root.position))

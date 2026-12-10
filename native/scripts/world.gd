@@ -259,9 +259,6 @@ func model(name: String,height: float) -> Node3D:
 	if name.begins_with("boss_"):
 		var rig=ActorRig.new();rig.setup(name);rig.scale=Vector3.ONE*(height/3.0);return rig
 	# Ordinary enemies are cartoon creatures (CartoonBook), built to their height.
-	# HD-pixel remake wave 2: the rigged pixel-Destiny enemies replace them.
-	if name.begins_with("creature_") and StyleModel.pd_model_file(name)!="":
-		var pd_rig=ActorRig.new();pd_rig.setup(name);pd_rig.scale=Vector3.ONE*(height/1.2);return pd_rig
 	# Creatures remade in Blender bypass this and take the glb path below.
 	if name.begins_with("creature_"):
 		var creature=CartoonCreatureRig.new();creature.setup(name);creature.scale=Vector3.ONE*(height/maxf(.1,creature.model_height));return creature

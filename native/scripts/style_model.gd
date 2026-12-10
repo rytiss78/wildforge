@@ -29,21 +29,11 @@ var was_grounded=true
 var land_squash=0.0
 static var core_data={}
 
-# HD-pixel remake wave 1: the rigged pixel-Destiny heroes (scripts/build-pixel-
-# destiny.py) replace the cartoon cast. The GLBs carry the StyleModel joint
-# contract (Body/Head/Leg*/Arm*/HandSocket1/GlassCore) so walk, weapons and the
-# glass health core keep working; old models stay only as fallback if a file is
-# missing. Creatures and bosses keep their models until later waves.
-const PD_REMAKE=true
-static func pd_model_file(asset: String) -> String:
-	if not PD_REMAKE: return ""
-	var file=""
-	if asset=="count_duck": file="pd_count_duck"
-	elif asset.begins_with("hero_"): file="pd_"+asset
-	elif asset.begins_with("creature_"): file="pd_enemy_"+asset.substr(9)
-	if file=="": return ""
-	var path="res://assets/pixeldestiny/models/"+file+".glb"
-	return path if ResourceLoader.exists(path) else ""
+# HD-pixel remake: heroes and creatures keep their own identity shapes (the
+# cartoon cast builders), remade by faceted low-poly templates in CartoonMesh -
+# a mole stays a mole. The generic humanoid pixel-Destiny GLB experiment was
+# removed: it flattened every hero into the same body. Only the portal gate
+# uses the pixeldestiny model pack.
 
 func setup_baked(asset: String, tank: bool):
 	identity=asset;is_tank=tank
@@ -57,17 +47,12 @@ func setup_baked(asset: String, tank: bool):
 	core_material=ShaderMaterial.new();core_material.shader=load("res://shaders/blood_core.gdshader");core_material.set_shader_parameter("radius",data.radius);orb.material_override=core_material;core_materials.append(core_material)
 
 func setup(asset: String, tank: bool = false):
-	var pd=pd_model_file(asset)
-	if asset.begins_with("creature_") and pd=="" and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
+	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
 	identity=asset;is_tank=tank
-	var cartoon: Node3D = null
-	if pd!="":
-		model=load(pd).instantiate()
-	else:
-		# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
-		cartoon=CartoonCast.scene(asset)
-		model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
+	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
+	var cartoon=CartoonCast.scene(asset)
+	model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
 	add_child(model)
 	body=model.find_child("Body",true,false)
 	if body==null: body=model

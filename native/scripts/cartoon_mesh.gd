@@ -38,14 +38,34 @@ static func template(kind: String) -> Array:
 	if templates.has(kind): return templates[kind]
 	var mesh: PrimitiveMesh
 	match kind:
-		"ball": mesh=SphereMesh.new();mesh.radius=.5;mesh.height=1.0;mesh.radial_segments=18;mesh.rings=9
+		"ball": mesh=SphereMesh.new();mesh.radius=.5;mesh.height=1.0;mesh.radial_segments=12;mesh.rings=6
 		"rod": mesh=CapsuleMesh.new();mesh.radius=.5;mesh.height=2.0;mesh.radial_segments=8;mesh.rings=2
 		"cone": mesh=CylinderMesh.new();mesh.top_radius=0.0;mesh.bottom_radius=.5;mesh.height=1.0;mesh.radial_segments=8;mesh.rings=1
-		"can": mesh=CylinderMesh.new();mesh.top_radius=.5;mesh.bottom_radius=.5;mesh.height=1.0;mesh.radial_segments=12;mesh.rings=1
+		"can": mesh=CylinderMesh.new();mesh.top_radius=.5;mesh.bottom_radius=.5;mesh.height=1.0;mesh.radial_segments=10;mesh.rings=1
 		"box": mesh=BoxMesh.new();mesh.size=Vector3.ONE
-		"ring": mesh=TorusMesh.new();mesh.inner_radius=.36;mesh.outer_radius=.5;mesh.rings=18;mesh.ring_segments=6
-	templates[kind]=mesh.get_mesh_arrays()
+		"ring": mesh=TorusMesh.new();mesh.inner_radius=.36;mesh.outer_radius=.5;mesh.rings=12;mesh.ring_segments=5
+	templates[kind]=facet(mesh.get_mesh_arrays()) if kind!="box" else mesh.get_mesh_arrays()
 	return templates[kind]
+
+# HD-pixel remake: same primitive silhouettes the cartoon cast is built from
+# (a mole stays a mole, a duck stays a duck), but verts duplicated per face with
+# flat face normals, so every lump shades as a hard pixel-Art facet instead of a
+# smooth blob. The merged-mesh pipeline and the creature shader are untouched.
+static func facet(arrays: Array) -> Array:
+	var verts:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var idx:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var nv=PackedVector3Array();var nn=PackedVector3Array();var ni=PackedInt32Array()
+	for i in range(0,idx.size(),3):
+		var a=verts[idx[i]];var b=verts[idx[i+1]];var c=verts[idx[i+2]]
+		var n=(b-a).cross(c-a)
+		if n.length()<1e-9: continue
+		n=n.normalized()
+		var base=nv.size()
+		for p in [a,b,c]: nv.append(p);nn.append(n)
+		ni.append_array([base,base+1,base+2])
+	var out=[];out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX]=nv;out[Mesh.ARRAY_NORMAL]=nn;out[Mesh.ARRAY_INDEX]=ni
+	return out
 
 # Adds a template under a transform, with its paint and animation data.
 func add(kind: String,xform: Transform3D,color: Color,part: int=BODY,phase: float=0.0,pivot: Vector2=Vector2(0,1),glow: bool=false):
