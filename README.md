@@ -8,6 +8,18 @@ A cartoon survival roguelite where a duck, a white sports car and a pickle are p
 
 ![A cartoon fight on the first island](docs/screenshots/build27/fight.jpg)
 
+## New: the HD-pixel remake
+
+The game is being remade in an HD-pixel look inspired by Destiny 2 — authored 3D assets, never a screen filter. Heroes, creatures, weapons and bosses keep their own shapes (the mole is still a mole) but are rebuilt with chunky faceted low-poly shading, pixel-grained terrain and palette-locked textures in every biome, dense grass fields, stormy biome fog and horizon silhouettes. The menus became a modern dark landing page with a cinematic backdrop, a display-type title and a character card grid, and the weapon icons are an authored 85-icon pixel pack.
+
+![The remade menu: landing-page hero, card grid, cinematic backdrop](docs/screenshots/hdpixel/menu.jpg)
+
+![Clover Woods remade: pixel ground, faceted trees, dense field](docs/screenshots/hdpixel/clover.jpg)
+
+![Candy Hell remade: stormy sky, ember field](docs/screenshots/hdpixel/candy.jpg)
+
+![The remade hero roster](docs/screenshots/hdpixel/heroes.jpg)
+
 ## New in Build 34
 
 - **Less health:** ordinary creatures about 31% less, bosses, wardens and the Grand Noggin 40% less.
@@ -117,7 +129,7 @@ For Windows packaging, place the console editor at `tools/godot/Godot_v4.7.2-sta
 ```powershell
 node scripts/agent-workflow.mjs build
 node scripts/agent-workflow.mjs test-build
-./scripts/package-release.ps1 -BuildNumber 33 -BuildDirectory <staged build directory>
+./scripts/package-release.ps1 -BuildNumber 34 -BuildDirectory <staged build directory>
 ```
 
 Published downloads use sequential build numbers. The current release is `Wildforge 1.15.2 — Build 34`, tag `build-34`, archive `Wildforge-1.15.2-Windows.zip` (with `godot_wry.dll` and its license, needed beside the executable for the video panel). Each package includes `build-info.json` with the source commit and artifact hashes, and a SHA-256 checksum file.
