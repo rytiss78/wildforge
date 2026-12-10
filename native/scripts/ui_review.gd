@@ -34,6 +34,26 @@ static func run(game):
 	game.hud.menu_controls().filter(func(c):return c is Button and c.text=="BACK")[0].pressed.emit()
 	game.hud.menu_controls().filter(func(c):return c is Button and c.text=="Settings")[0].pressed.emit()
 	game.hud.menu_controls().filter(func(c):return c is Button and c.text=="BACK")[0].pressed.emit()
+	# Pixel companion (task 5b): the Settings toggle wraps the camera into the
+	# low-res buffer and unwraps it again, back under the game node.
+	game.hud.menu_controls().filter(func(c):return c is Button and c.text=="Settings")[0].pressed.emit()
+	# The toggle is an On/Off pair beside its label (settings_toggle); pressing
+	# one pick rebuilds the page, so the row is re-found after each press.
+	var pixel_lbl=game.hud.modal.find_children("*","Label",true,false).filter(func(l):return l.text=="Pixel render")
+	okay=expect(pixel_lbl.size()>0,"pixel render row in settings") and okay
+	if pixel_lbl.size()>0:
+		var grid=pixel_lbl[0].get_parent()
+		var row=grid.get_children()[grid.get_children().find(pixel_lbl[0])+1]
+		row.get_child(0).pressed.emit()
+		okay=expect(game.pixel_view!=null and game.pixel_view.enabled() and game.camera.get_parent()!=game,"pixel wrap moves camera into buffer") and okay
+		var pixel_lbl2=game.hud.modal.find_children("*","Label",true,false).filter(func(l):return l.text=="Pixel render")
+		okay=expect(pixel_lbl2.size()>0,"settings page survives the toggle rebuild") and okay
+		if pixel_lbl2.size()>0:
+			var grid2=pixel_lbl2[0].get_parent()
+			var row2=grid2.get_children()[grid2.get_children().find(pixel_lbl2[0])+1]
+			row2.get_child(1).pressed.emit()
+			okay=expect(game.pixel_view==null or not game.pixel_view.enabled(),"pixel unwrap disables companion") and okay
+			okay=expect(game.camera.get_parent()==game,"camera returns under game after unwrap") and okay
 	await game.get_tree().process_frame
 	game.hud.coop_menu()
 	okay=expect(game.hud.lobby_ready.disabled and game.hud.lobby_start.disabled,"ui assertion 23") and okay

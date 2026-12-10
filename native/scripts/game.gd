@@ -23,6 +23,7 @@ var sound: RunSound
 var player: CharacterBody3D
 var avatar: Node3D
 var camera: Camera3D
+var pixel_view: PixelView
 var hero: Dictionary
 var stats: Dictionary
 var mode = "start"
@@ -316,6 +317,8 @@ func _ready():
 	camera.current = true
 	camera.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var listener=AudioListener3D.new();camera.add_child(listener);listener.make_current()
+	# Pixel companion opt-in: needs the camera in the tree (added just above).
+	if bool(career.data.settings.get("pixelRender",false)): set_pixel_render(true)
 	projectile_mesh.radius = .1
 	projectile_mesh.height = .2
 	projectile_mesh.radial_segments = 8
@@ -504,6 +507,27 @@ func clear_entities():
 		remove_meta("aura_node")
 	if is_instance_valid(blood_rain): blood_rain.visible=false
 
+# Opt-in companion (task 5/5b): wraps the live camera into a quarter-size
+# SubViewport and blits it crisp over the window. The Settings toggle owns
+# this; the shared Environment resource keeps sky/fog live across realm
+# rebuilds via _rebind_pixel_env().
+func set_pixel_render(value: bool) -> void:
+	if value:
+		if pixel_view == null:
+			pixel_view = PixelView.new()
+			pixel_view.name = "PixelView"
+			add_child(pixel_view)
+		if not pixel_view.enabled():
+			pixel_view.wrap(camera, world.environment if is_instance_valid(world) else null)
+	elif pixel_view != null and pixel_view.enabled():
+		pixel_view.unwrap()
+
+
+func _rebind_pixel_env() -> void:
+	if pixel_view != null and pixel_view.enabled() and is_instance_valid(world):
+		pixel_view.set_environment(world.environment)
+
+
 func start_run(shared_seed: int=-1):
 	hero_rolled=false
 	if coop.active and coop.hosting and not run_active and not coop.can_start(): hud.tell("Every player must be Ready before starting.");return
@@ -622,6 +646,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	tier = RealmWorld.tier(realm)
 	realm_difficulty = 1.08 + tier * 0.45
 	world.build(realm,seed_value)
+	_rebind_pixel_env()
 	# Per-map weather (December 8): one light roll per map, derived from the run
 	# seed so every co-op peer rolls the same weather. The world takes its looks.
 	weather = WeatherBook.roll(seed_value, index)
@@ -2995,6 +3020,7 @@ func golden_scene():
 	realm=0
 	realm_time=0
 	world.build(0,407)
+	_rebind_pixel_env()
 	player.position=Vector3(0,0,0)
 	player.velocity=Vector3.ZERO
 	# Hero faces right (camera looks from +Z towards -Z, hero looks right = PI)

@@ -70,9 +70,17 @@ var harvest_status: Label
 var biome_label: Label
 var level_plate: Label
 var offer_detail: VBoxContainer
+var chest_display
+var chest_label: Label
 var menu_start: Button
 var ink=ThemeTokens.INK_RUNTIME
 var paper=ThemeTokens.PAPER_RUNTIME
+# Menu console typography (task 5b): the theme always declared Baloo 2 and
+# Nunito but the files were never bundled, so every menu drew in the engine
+# fallback. Both OFL fonts now ship in assets/fonts and the modal layer sets
+# Nunito as the inherited body face; headings override with Baloo 2.
+const BODY_FONT: FontFile = preload("res://assets/fonts/Nunito.ttf")
+const DISPLAY_FONT: FontFile = preload("res://assets/fonts/Baloo2.ttf")
 var box_counter: Label
 var party_label: Label
 var party_list: VBoxContainer
@@ -192,22 +200,44 @@ func style(color: Color = ThemeTokens.PAPER_RUNTIME, border: Color = Color("a990
 	box.content_margin_bottom=ThemeTokens.MARGINS.bottom
 	return box
 
+# Menu console surface (task 5b): void panel, cool 1 px border, soft lift.
+# HUD clusters keep the old style() plate; only modal menus draw with this.
+func menu_style(color: Color = ThemeTokens.MENU_PANEL, border: Color = ThemeTokens.MENU_BORDER, radius: int = 14) -> StyleBoxFlat:
+	var box=StyleBoxFlat.new()
+	box.bg_color=color
+	box.border_color=border
+	box.set_border_width_all(1)
+	box.shadow_color=ThemeTokens.SHADOW.color;box.shadow_size=6;box.shadow_offset=Vector2(0,3)
+	box.set_corner_radius_all(radius)
+	box.content_margin_left=16;box.content_margin_right=16;box.content_margin_top=12;box.content_margin_bottom=12
+	return box
+
 func button(text: String, action: Callable, accent: bool = false, radius_key: String = "small") -> Button:
 	var item=Button.new()
 	item.text=text
-	item.custom_minimum_size.y=42
+	item.custom_minimum_size.y=44
 	item.add_theme_font_size_override("font_size",16)
-	var bg = Color("e3ba86") if accent else paper
-	var r = ThemeTokens.RADIUS[radius_key] if radius_key in ThemeTokens.RADIUS else ThemeTokens.RADIUS.small
-	item.add_theme_stylebox_override("normal",style(bg,Color("c8d9c23c"),r))
-	item.add_theme_stylebox_override("hover",style(Color("efd3a7"),Color("977657"),r))
-	item.add_theme_stylebox_override("pressed",style(Color("dcb48a"),Color("70543b"),r))
-	var focus=StyleBoxFlat.new();focus.bg_color=Color.TRANSPARENT;focus.border_color=ThemeTokens.STAR_GOLD;focus.set_border_width_all(3);focus.set_corner_radius_all(r)
+	var r = ThemeTokens.MENU_RADIUS_BUTTON if radius_key=="small" else (ThemeTokens.RADIUS[radius_key] if radius_key in ThemeTokens.RADIUS else ThemeTokens.MENU_RADIUS_BUTTON)
+	if accent:
+		item.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PRIMARY_BG,ThemeTokens.MENU_PRIMARY_HOVER,r))
+		item.add_theme_stylebox_override("hover",menu_style(ThemeTokens.MENU_PRIMARY_HOVER,ThemeTokens.MENU_PRIMARY_HOVER,r))
+		item.add_theme_stylebox_override("pressed",menu_style(ThemeTokens.MENU_PRIMARY_PRESSED,ThemeTokens.MENU_PRIMARY_PRESSED,r))
+		item.add_theme_color_override("font_color",ThemeTokens.MENU_PRIMARY_TEXT)
+		item.add_theme_color_override("font_hover_color",ThemeTokens.MENU_PRIMARY_TEXT)
+		item.add_theme_color_override("font_pressed_color",ThemeTokens.MENU_PRIMARY_TEXT)
+	else:
+		item.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,r))
+		item.add_theme_stylebox_override("hover",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,r))
+		item.add_theme_stylebox_override("pressed",menu_style(ThemeTokens.MENU_PANEL_PRESSED,ThemeTokens.MENU_GOLD,r))
+		item.add_theme_color_override("font_color",ThemeTokens.MENU_TEXT)
+		item.add_theme_color_override("font_hover_color",ThemeTokens.MENU_TEXT)
+		item.add_theme_color_override("font_pressed_color",ThemeTokens.MENU_TEXT)
+	var focus=StyleBoxFlat.new();focus.bg_color=ThemeTokens.MENU_PANEL_HOVER;focus.border_color=ThemeTokens.MENU_TEAL;focus.set_border_width_all(2);focus.set_corner_radius_all(r)
 	item.add_theme_stylebox_override("focus",focus)
-	item.add_theme_color_override("font_color",ink)
-	item.add_theme_color_override("font_hover_color",ink)
-	item.add_theme_color_override("font_focus_color",ink)
-	item.add_theme_color_override("font_pressed_color",ink)
+	item.add_theme_color_override("font_focus_color",ThemeTokens.MENU_TEXT)
+	var disabled=StyleBoxFlat.new();disabled.bg_color=ThemeTokens.MENU_PANEL;disabled.border_color=ThemeTokens.MENU_BORDER_SOFT;disabled.set_border_width_all(1);disabled.set_corner_radius_all(r)
+	item.add_theme_stylebox_override("disabled",disabled)
+	item.add_theme_color_override("font_disabled_color",ThemeTokens.MENU_DISABLED_TEXT)
 	item.pressed.connect(action)
 	return item
 
@@ -451,6 +481,7 @@ func setup(owner_game):
 	party_scroll.add_child(party_rows)
 	root.add_child(party_overlay)
 	party_overlay.visible=false
+	modal.add_theme_font_override("font", BODY_FONT)
 	modal.visible = false
 
 func open(title: String, subtitle: String = "") -> VBoxContainer:
@@ -466,18 +497,23 @@ func open(title: String, subtitle: String = "") -> VBoxContainer:
 	var panel_w := 1333.0; var panel_h := 853.0
 	panel.position = Vector2((vp_size.x-panel_w)/2,(vp_size.y-panel_h)/2)
 	panel.size = Vector2(panel_w,panel_h)
-	var shade=ColorRect.new();shade.color=Color(.025,.05,.08,.72);modal.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Content clears the gilt frame's corner ornaments (October 31).
-	var panel_style=style(paper,Color("a99070"),22);panel_style.content_margin_left=30;panel_style.content_margin_right=30;panel_style.content_margin_top=24;panel_style.content_margin_bottom=20
+	var shade=ColorRect.new();shade.color=Color(.02,.04,.055,.8);modal.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Menu console (task 5b): void panel with a cool border; the gilt forge
+	# frame stays on the in-run HUD clusters only.
+	var panel_style=menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL)
+	panel_style.content_margin_left=40;panel_style.content_margin_right=40;panel_style.content_margin_top=28;panel_style.content_margin_bottom=24
 	panel.add_theme_stylebox_override("panel",panel_style)
 	modal.add_child(panel)
-	var frame=preload("res://scripts/forge_frame.gd").new();frame.panel=panel;frame.position=panel.position;frame.size=panel.size;frame.z_index=2;modal.add_child(frame)
 	content = VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
 	panel.add_child(content)
-	var heading = label(title,28)
+	chest_display=null;chest_label=null
+	var heading = label(title,34,ThemeTokens.MENU_TEXT)
+	heading.add_theme_font_override("font",DISPLAY_FONT)
 	content.add_child(heading)
-	content.add_child(label(subtitle,17,ThemeTokens.BIOME_ACCENTS.verdant.pine))
+	var rule=ColorRect.new();rule.color=ThemeTokens.MENU_BORDER_SOFT;rule.custom_minimum_size.y=2;rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL;rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_child(rule)
+	content.add_child(label(subtitle,16,ThemeTokens.MENU_MUTED))
 	cards.clear()
 	return content
 
@@ -835,15 +871,17 @@ func start_menu(focus_hero: bool=false):
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title=label("WILDFORGE",64)
 	title.add_theme_color_override("font_color",Color("f4da9e"))
+	title.add_theme_font_override("font",DISPLAY_FONT)
 	title.position=Vector2(114,82)
 	modal.add_child(title)
 	var strap=label("Grow strange. Fight hard. Start again.",18)
 	strap.position=Vector2(120,188)
-	strap.add_theme_color_override("font_color",Color("d6e2d4"))
+	strap.add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
 	modal.add_child(strap)
-	# Menu panels share the in-game window treatment: ink panel plus gilt forge frame.
+	# Menu console (task 5b): void panels with cool borders; the gilt forge
+	# frame stays on the in-run HUD clusters only.
 	var nav_panel=PanelContainer.new()
-	nav_panel.add_theme_stylebox_override("panel",style(ThemeTokens.INK,Color("9b855e"),12))
+	nav_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
 	modal.add_child(nav_panel)
 	var nav=VBoxContainer.new()
 	nav.custom_minimum_size=Vector2(326,0)
@@ -869,16 +907,14 @@ func start_menu(focus_hero: bool=false):
 	var hero_panel=PanelContainer.new()
 	hero_panel.position=Vector2(533,277)
 	hero_panel.size=Vector2(1266,626)
-	hero_panel.add_theme_stylebox_override("panel",style(ThemeTokens.INK,Color("9b855e"),12))
+	hero_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
 	modal.add_child(hero_panel)
-	for framed in [nav_panel,hero_panel]:
-		var frame=preload("res://scripts/forge_frame.gd").new();frame.panel=framed;frame.position=framed.position;frame.size=framed.size;frame.z_index=2;frame.mouse_filter=Control.MOUSE_FILTER_IGNORE;modal.add_child(frame)
 	hero_inset=MarginContainer.new();hero_panel.add_child(hero_inset)
 	for side in ["left","right","top","bottom"]: hero_inset.add_theme_constant_override("margin_"+side,18)
 	# The pet has its own panel under the menu (user, November 2): it stays put
 	# while heroes are browsed; only picking a pet redraws it.
 	var pet_box=PanelContainer.new();pet_box.name="PetPanel"
-	pet_box.add_theme_stylebox_override("panel",style(ThemeTokens.INK,Color("9b855e"),12))
+	pet_box.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
 	pet_box.position=Vector2(96,700);pet_box.size=Vector2(374,203);modal.add_child(pet_box)
 	pet_inset=MarginContainer.new();pet_box.add_child(pet_inset)
 	for side in ["left","right","top","bottom"]: pet_inset.add_theme_constant_override("margin_"+side,12)
@@ -892,7 +928,7 @@ func start_menu(focus_hero: bool=false):
 	# The exact build ID (CoopSession.build_id) so players can check they match.
 	var version=label("v%s  ·  BUILD %d  ·  %s" % [ProjectSettings.get_setting("application/config/version"),ProjectSettings.get_setting("application/config/build_number",0),CoopSession.build_id().left(7)],14)
 	version.name="ReleaseVersion";version.position=Vector2(1280,1026);version.size=Vector2(570,28);version.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	version.add_theme_color_override("font_color",Color("b4c9bc"))
+	version.add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
 	modal.add_child(version)
 	if not focus_hero: menu_start.grab_focus()
 
@@ -916,7 +952,7 @@ func fill_hero_panel(focus_hero: bool=false):
 	for item in game.rules.data.heroes:
 		var pick=button(item.name,func():game.select_hero(item);fill_hero_panel(true))
 		if item.id==game.hero.id: selected_hero=pick
-		if item.id==game.hero.id: pick.add_theme_stylebox_override("normal",style(ThemeTokens.BIOME_ACCENTS.verdant.blossom,ThemeTokens.EARTH_TERRACOTTA))
+		if item.id==game.hero.id: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		hero_list.add_child(pick)
 	portrait = HeroPortrait.new()
 	portrait.custom_minimum_size=Vector2(426,560)
@@ -1074,11 +1110,13 @@ func pet_picker(icon_size: float,rebuild: Callable,locked: bool=false) -> GridCo
 	for kind in Pet.KINDS:
 		var pick=Button.new();pick.name="Pet_"+kind;pick.custom_minimum_size=Vector2(icon_size,icon_size)
 		pick.focus_mode=Control.FOCUS_ALL;pick.disabled=locked
-		pick.add_theme_stylebox_override("normal",style(Color(ThemeTokens.INK,.0) if kind!=current else Color("2a2440"),Color(0,0,0,0),10))
-		pick.add_theme_stylebox_override("hover",style(Color("2a2440"),Color("9b855e"),10))
-		pick.add_theme_stylebox_override("focus",style(Color(0,0,0,0),Color("f4da9e"),10))
-		pick.add_theme_stylebox_override("pressed",style(Color("2a2440"),Color("f4da9e"),10))
-		pick.add_theme_stylebox_override("disabled",style(Color(0,0,0,0),Color(0,0,0,0),10))
+		var chosen=kind==current
+		pick.add_theme_stylebox_override("normal",menu_style(Color("2A2440") if chosen else Color(0,0,0,0),ThemeTokens.MENU_GOLD if chosen else Color(0,0,0,0),ThemeTokens.MENU_RADIUS_BUTTON))
+		pick.add_theme_stylebox_override("hover",menu_style(Color("2A2440"),ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
+		var focus=menu_style(Color(0,0,0,0),ThemeTokens.MENU_TEAL,ThemeTokens.MENU_RADIUS_BUTTON);focus.set_border_width_all(2)
+		pick.add_theme_stylebox_override("focus",focus)
+		pick.add_theme_stylebox_override("pressed",menu_style(Color("352D52"),ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
+		pick.add_theme_stylebox_override("disabled",menu_style(Color(0,0,0,0),ThemeTokens.MENU_BORDER_SOFT,ThemeTokens.MENU_RADIUS_BUTTON))
 		pick.tooltip_text=Pet.NAMES[kind]+" · "+Pet.JOBS[kind]+" Treats from the final boss make it grow."
 		var icon=PetIcon.new();icon.kind=kind;icon.selected=kind==current
 		icon.stage=Pet.stage_for(Pet.saved_treats(game.career.data.settings,kind))
@@ -1251,16 +1289,16 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	var accent=RunRules.COLORS[item.tier]
 	card.custom_minimum_size=Vector2(0,390 if compact and get_viewport().get_visible_rect().size.y<850 else 440 if compact else 480)
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	# Rarity glow: inner shadow + colored top bar
-	var normal=style(paper.lerp(accent,.06),accent,12);normal.border_width_top=5
-	normal.shadow_color=Color(accent,.35);normal.shadow_size=6;normal.shadow_offset=Vector2i(0,3)
+	# Menu console rarity card (task 5b): dark plate, accent top rule + glow.
+	var normal=menu_style(ThemeTokens.MENU_PANEL_RAISE,accent.darkened(.25),12);normal.border_width_top=3
+	normal.shadow_color=Color(accent,.25);normal.shadow_size=6;normal.shadow_offset=Vector2i(0,3)
 	card.add_theme_stylebox_override("normal",normal)
-	var hover=style(paper.lerp(accent,.14),accent,12);hover.set_border_width_all(3);hover.border_width_top=5
-	hover.shadow_color=Color(accent,.5);hover.shadow_size=10;hover.shadow_offset=Vector2i(0,4)
+	var hover=menu_style(ThemeTokens.MENU_PANEL_HOVER,accent,12);hover.border_width_top=3
+	hover.shadow_color=Color(accent,.45);hover.shadow_size=10;hover.shadow_offset=Vector2i(0,4)
 	card.add_theme_stylebox_override("hover",hover)
 	card.add_theme_stylebox_override("pressed",hover)
-	var focus=StyleBoxFlat.new();focus.bg_color=Color(accent,.08);focus.border_color=accent;focus.set_border_width_all(4);focus.set_corner_radius_all(3)
-	focus.shadow_color=Color(accent,.6);focus.shadow_size=14;focus.shadow_offset=Vector2i(0,0)
+	var focus=menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_TEAL,12);focus.set_border_width_all(2)
+	focus.shadow_color=Color(accent,.5);focus.shadow_size=14;focus.shadow_offset=Vector2i(0,0)
 	card.add_theme_stylebox_override("focus",focus)
 	var column=VBoxContainer.new();card.add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1284,15 +1322,15 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	icon_bg.add_child(icon)
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	icon.offset_left=10;icon.offset_top=10;icon.offset_right=-10;icon.offset_bottom=-10
-	var title=label(item.name,16 if compact else 20);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.custom_minimum_size.y=44 if compact else 58
-	title.add_theme_color_override("font_outline_color",ink);title.add_theme_color_override("font_outline_color",ink)
+	var title=label(item.name,16 if compact else 20,ThemeTokens.MENU_TEXT);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.custom_minimum_size.y=44 if compact else 58
+	title.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(title)
 	var effect_desc=""
 	if item.kind!="weapon" and item.has("effects") and item.effects.size()>0: effect_desc=game.rules.describe(item.effects[0])
 	# Dare and Wild Card (big update MB) list everything a level does.
 	if item.kind=="card" and str(item.stat) in ["curse","chaos"]: effect_desc=" · ".join(item.effects.slice(1 if item.stat=="chaos" else 0).map(func(e):return game.rules.describe(e)))
 	var text=WeaponDetails.describe(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
-	var description=label(text,11 if compact else 14);description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var description=label(text,11 if compact else 14,ThemeTokens.MENU_MUTED);description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	column.add_child(description)
 	var note=item.kind.capitalize()+" · "+str(item.get("family","Weapon"))
 	if item.kind=="weapon":
@@ -1340,7 +1378,7 @@ func preview_offer(item: Dictionary):
 	if signature==preview_id: return
 	preview_id=signature
 	for child in offer_detail.get_children(): offer_detail.remove_child(child);child.queue_free()
-	offer_detail.add_child(label("SELECTED  ·  "+item.name,18))
+	var sel=label("SELECTED  ·  "+item.name,18,ThemeTokens.MENU_TEXT);sel.add_theme_font_override("font",DISPLAY_FONT);offer_detail.add_child(sel)
 	var comparison=""
 	if item.kind=="weapon":
 		var owned=game.equipped.filter(func(w):return w.id==item.id)
@@ -1360,7 +1398,7 @@ func preview_offer(item: Dictionary):
 		comparison+=" · "+UpgradeFit.describe(game,item).text
 		if effect and not str(effect.key).begins_with("augment-") and not str(effect.key).begins_with("mut:"): comparison+="  ·  Current %s → %s" % [snappedf(game.stats.get(effect.key,0),.01),snappedf(candidate.get(effect.key,0),.01)]
 		if not source.is_empty() and item.tier>0 and source.has("effects") and source.effects.size()>0: comparison+="  ·  Common version: "+game.rules.describe(source.effects[0])
-	var detail=label(comparison,15);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
+	var detail=label(comparison,15,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
 
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
@@ -1374,9 +1412,10 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 		for frame in modal.get_children():
 			if frame.get_script()!=null and str(frame.get_script().resource_path).ends_with("forge_frame.gd"): frame.position=panel.position;frame.size=panel.size
 		party_panel_open=true;party_split=true;show_party_panel(game.party_seen)
-	panel.add_theme_stylebox_override("panel",style(ThemeTokens.INK,Color("9b855e"),22))
-	box.get_child(0).add_theme_color_override("font_color",ThemeTokens.PAPER)
-	box.get_child(1).add_theme_color_override("font_color",Color("b5c5cf"))
+	panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
+	box.get_child(0).add_theme_color_override("font_color",ThemeTokens.MENU_TEXT)
+	box.get_child(0).add_theme_font_override("font",DISPLAY_FONT)
+	box.get_child(2).add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
 	box.add_theme_constant_override("separation",8 if coop_split else 16)
 	var choices=HBoxContainer.new();choices.add_theme_constant_override("separation",8 if coop_split else 16);box.add_child(choices)
 	for i in range(items.size()): choices.add_child(offer_card(items[i],i,func():if not card_rolling(i): game.choose_offer(i)))
@@ -1391,7 +1430,7 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 		game.sound.slot_spin(true,1.15)
 		offer_guard=maxf(offer_guard,OfferSpin.total_time(items))
 	var detail_panel=PanelContainer.new();detail_panel.custom_minimum_size.y=64 if coop_split else 95
-	detail_panel.add_theme_stylebox_override("panel",style(paper,Color("a99070"),12));box.add_child(detail_panel)
+	detail_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,12));box.add_child(detail_panel)
 	offer_detail=VBoxContainer.new();offer_detail.add_theme_constant_override("separation",6);detail_panel.add_child(offer_detail)
 	var actions=HBoxContainer.new();actions.add_theme_constant_override("separation",12);box.add_child(actions)
 	var reroll=button("Reroll · %d gold" % game.reroll_price(),func():game.reroll_offers(),true,"large")
@@ -1443,16 +1482,18 @@ func animate_offers():
 
 func chest_reveal(tier: int, progress_value: float):
 	if not modal.visible: open("TREASURE REELS", "Items from exploration · Choose one lasting bonus")
-	if content.get_child_count() <= 2:
+	if chest_display == null or not is_instance_valid(chest_display):
 		var display=ChestShow.new()
 		display.tier=tier;display.sound=game.sound
 		display.custom_minimum_size=Vector2(1226,453)
 		display.setup(game.offers,game.reveal_duration-.8)
 		content.add_child(display)
-		content.add_child(label("",28,RunRules.COLORS[tier]))
-	content.get_child(2).animate(progress_value)
+		chest_display=display
+		chest_label=label("",28,RunRules.COLORS[tier])
+		content.add_child(chest_label)
+	chest_display.animate(progress_value)
 	# The best rarity is named only once the reels have shown it.
-	content.get_child(3).text="●".repeat(tier+1)+"  "+RunRules.RARITIES[tier].to_upper() if content.get_child(2).finished else ""
+	chest_label.text="●".repeat(tier+1)+"  "+RunRules.RARITIES[tier].to_upper() if chest_display.finished else ""
 	blast.color=Color(0,0,0,0)
 
 func replace_menu(item: Dictionary):
@@ -1461,7 +1502,7 @@ func replace_menu(item: Dictionary):
 		var weapon = game.equipped[i]
 		box.add_child(button("%s ★%d   →   %s" % [weapon.name,weapon.rank,item.name],func(): game.replace_weapon(i,item),true))
 	box.add_child(button("←  CHOOSE ANOTHER",func(): game.mode="offer"; show_offers(game.offers,game.offer_source)))
-	box.get_child(2).grab_focus()
+	box.get_child(3).grab_focus()
 
 func report_scroll(box: VBoxContainer) -> VBoxContainer:
 	var scroll=ScrollContainer.new();scroll.custom_minimum_size.y=420;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;box.add_child(scroll)
@@ -1616,12 +1657,15 @@ func settings_menu():
 	var styles=HBoxContainer.new();styles.add_theme_constant_override("separation",8)
 	for genre in [["metal","Phonk"],["cyber","Soft"]]:
 		var pick=button(genre[1],func(): game.career.data.settings.genre=genre[0];game.career.dirty=true;game.sound.start(randi());settings_menu())
-		if str(game.career.data.settings.get("genre","metal"))==genre[0]: pick.add_theme_stylebox_override("normal",style(ThemeTokens.BIOME_ACCENTS.verdant.blossom,ThemeTokens.EARTH_TERRACOTTA))
+		if str(game.career.data.settings.get("genre","metal"))==genre[0]: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		styles.add_child(pick)
 	settings_row(sound,"Music style",styles)
 	var screen=settings_section(left,"SCREEN")
 	for setting in [["shake","Screen shake",0.0],["flashes","Flashes",0.0],["particles","Particles",.25]]:
 		settings_slider(screen,setting[1],float(game.career.data.settings.get(setting[0],1.0)),setting[2],1.0,func(value): game.career.data.settings[setting[0]]=value;game.career.dirty=true;EffectDetail.load_settings(game.career.data.settings))
+	# Opt-in companion from task 5: renders the world at quarter size and blits
+	# it crisp; the HUD stays sharp on top (HD-2D split).
+	settings_toggle(screen,"Pixel render",bool(game.career.data.settings.get("pixelRender",false)),func(value): game.career.data.settings.pixelRender=value;game.career.dirty=true;game.set_pixel_render(value))
 	var controls=settings_section(right,"CONTROLS")
 	settings_slider(controls,"Camera speed",float(game.career.data.settings.lookSensitivity),.3,2.0,func(value): game.career.data.settings.lookSensitivity=value;game.career.dirty=true)
 	settings_toggle(controls,"Invert camera",bool(game.career.data.settings.invertLook),func(value): game.career.data.settings.invertLook=value;game.career.dirty=true)
@@ -1678,7 +1722,7 @@ func settings_toggle(grid: GridContainer,name: String,value: bool,changed: Calla
 	var row=HBoxContainer.new();row.add_theme_constant_override("separation",8)
 	for state in [true,false]:
 		var pick=button("On" if state else "Off",func(): changed.call(state);settings_menu())
-		if state==value: pick.add_theme_stylebox_override("normal",style(ThemeTokens.BIOME_ACCENTS.verdant.blossom,ThemeTokens.EARTH_TERRACOTTA))
+		if state==value: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		row.add_child(pick)
 	settings_row(grid,name,row)
 

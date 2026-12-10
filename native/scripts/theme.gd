@@ -92,6 +92,29 @@ const SHADOW = {
 	"offset": Vector2(1, 2),
 }
 
+# ── Menu console tokens (task 5b, December 10) ──────────────────────
+# Menus read like a modern web console: void panels on a dark shade, one
+# gold primary action, teal focus rings, cool 1 px borders. The in-run HUD
+# keeps the parchment/ink plate language (hud.gd style()); only modal
+# menus draw with these.
+const MENU_PANEL = Color("#0B1418")
+const MENU_PANEL_RAISE = Color("#121E24")
+const MENU_PANEL_HOVER = Color("#1A2C34")
+const MENU_PANEL_PRESSED = Color("#0E181D")
+const MENU_BORDER = Color("#24343C")
+const MENU_BORDER_SOFT = Color("#1A282F")
+const MENU_GOLD = STAR_GOLD
+const MENU_TEAL = Color("#57D8C8")
+const MENU_TEXT = PAPER
+const MENU_MUTED = Color("#9DB4AC")
+const MENU_PRIMARY_BG = STAR_GOLD
+const MENU_PRIMARY_HOVER = Color("#E0C285")
+const MENU_PRIMARY_PRESSED = Color("#B99A55")
+const MENU_PRIMARY_TEXT = Color("#10202A")
+const MENU_DISABLED_TEXT = Color("#5E6F6B")
+const MENU_RADIUS_PANEL = 14
+const MENU_RADIUS_BUTTON = 10
+
 # ── Content margins (existing hud.gd defaults) ──────────────────────
 const MARGINS = {
 	"left": 12,
