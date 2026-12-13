@@ -30,6 +30,8 @@ class_name Relics
 #              Second Bell    once per run a lethal hit leaves you at 60% health
 
 const ITEMS=[
+	{"id":"relicMoss","title":"Mossheart","rarity":1,"family":"Recovery","effects":[{"key":"relicMoss","amount":12,"mode":"add"}]},
+	{"id":"relicDew","title":"Dewglass","rarity":2,"family":"Defense","effects":[{"key":"relicDew","amount":18,"mode":"add"}]},
 	{"id":"relicClose","title":"Knuckle Rings","rarity":1,"family":"Precision","effects":[{"key":"relicClose","amount":.25,"mode":"add"}]},
 	{"id":"relicPickle","title":"Hot Pickle","rarity":1,"family":"Precision","effects":[{"key":"relicPickle","amount":1,"mode":"add"},{"key":"damage","amount":.2,"mode":"multiply"},{"key":"maxHp","amount":-.05,"mode":"multiply"}]},
 	{"id":"relicStew","title":"Hearty Stew","rarity":1,"family":"Defense","effects":[{"key":"relicStew","amount":1,"mode":"add"}]},
@@ -50,6 +52,7 @@ const ITEMS=[
 	{"id":"relicBell","title":"Second Bell","rarity":3,"family":"Recovery","effects":[{"key":"revive","amount":1,"mode":"add"}]},
 ]
 const TEXT={
+	"relicMoss":"Heal %d HP when opening a chest","relicDew":"Gain %d shield when opening a chest",
 	"relicClose":"+%d%% damage within 6 m","relicPickle":"+20%% damage · -5%% max health","relicStew":"+0.5 max health per kill (up to +%d)",
 	"relicTwin":"%d%% chance of a second XP orb","relicReceipt":"+%.1f%% damage per chest opened","relicTrophy":"+0.1%% damage per kill (up to +%d%%)",
 	"relicBelt":"+%.1f%% damage per max health over 100","relicShell":"Hits bounce back at monsters (x%d)","relicHeels":"Attack speed from speed (up to +%d%%)",
@@ -57,7 +60,7 @@ const TEXT={
 	"relicPillow":"Overheal up to %d%% as a cushion","relicWisps":"Kills free %d seeking wisps","relicHourglass":"Below half health: slow time, x2 damage (x%d)",
 	"relicCrown":"+35% damage · -20% max health","relicGoldMagnet":"Dropped gold flies to you 2 s after the drop"}
 # stat -> [StatGlyphs category, glyph]
-const GLYPHS={"relicClose":["offense","fist"],"relicPickle":["offense","drop"],"relicStew":["recovery","heart"],"relicTwin":["arcane","xp"],
+const GLYPHS={"relicMoss":["recovery","heart"],"relicDew":["defense","bubble"],"relicClose":["offense","fist"],"relicPickle":["offense","drop"],"relicStew":["recovery","heart"],"relicTwin":["arcane","xp"],
 	"relicReceipt":["fortune","tag"],"relicTrophy":["offense","crown"],"relicBelt":["defense","ring"],"relicShell":["defense","shield"],
 	"relicHeels":["mobility","dash"],"relicRockets":["fire","burst"],"relicOvercrit":["offense","star"],"relicBonk":["offense","slam"],
 	"relicPillow":["recovery","bubble"],"relicWisps":["arcane","ghost"],"relicHourglass":["arcane","clock"],
@@ -82,7 +85,7 @@ static func describe(key: String,amount: float) -> String:
 		"relicStew": return text % roundi(100*amount)
 		"relicTrophy": return text % roundi(100*amount)
 		"relicReceipt","relicBelt": return text % (amount*100)
-		"relicShell","relicHourglass","relicWisps": return text % roundi(amount)
+		"relicMoss","relicDew","relicShell","relicHourglass","relicWisps": return text % roundi(amount)
 	return text % roundi(amount*100)
 
 static func s(g,key: String) -> float: return float(g.stats.get(key,0.0))

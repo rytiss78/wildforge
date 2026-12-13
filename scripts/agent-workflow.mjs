@@ -214,8 +214,11 @@ async function main(action) {
       report.capture=['ninja','smoker','alcoholic','white-supra','field','arena','silhouette','attack-0','attack-1','attack-2','attack-3','lance-impact','eclipse'].map(n=>assessPng(join(env.APPDATA,'Godot/app_userdata/Wildforge','red-moon-'+n+'.png'),started));
     }
     if (action === 'weapon-icons') {
-      const output=await step('weapon-icons',godot,['--path',join(root,'native'),'--script','res://scripts/render_weapon_icons.gd'],180000);
-      const weapons=JSON.parse(readFileSync(join(root,'native/data/catalog.json'),'utf8')).weapons;
+      const only=process.env.WILDFORGE_ICON_IDS?.split(',').filter(Boolean)??[];
+      const catalog=JSON.parse(readFileSync(join(root,'native/data/catalog.json'),'utf8')).weapons;
+      const weapons=only.length?catalog.filter(w=>only.includes(w.id)):catalog;
+      if(only.length!==0 && weapons.length!==only.length) throw new Error('Unknown or duplicate weapon icon ID');
+      const output=await step('weapon-icons',godot,['--path',join(root,'native'),'--script','res://scripts/render_weapon_icons.gd',...(only.length?['--','--only='+only.join(',')]:[])],180000);
       if(!output.includes('WEAPON_ICONS_COMPLETE '+weapons.length)) throw new Error('Missing weapon render completion.');
       report.icons=weapons.map(w=>assessPng(join(root,'native/assets/illustrated/weapon-icons',w.id+'.png'),started,128));
     }

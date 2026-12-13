@@ -272,6 +272,8 @@ const REVIEW_RUNS=[
 const TEST_PROFILE_FLAGS=["--coop-feedback","--eclipse-review","--feedback-review","--controls-review","--surface-review","--progression-review","--field-review","--smoke","--soak","--art","--style-roundtrip","--update-check","--big-update-check","--presentation-check","--melee-check","--pickup-check","--hero-check","--crowd-xp-check","--combat-check","--visual-update-check","--golden-scene","--ui-review","--journey-review","--scenery-review","--hunt-review","--playfeel-review","--red-moon-review","--biome-review","--style-review","--fx-review","--boss-review","--forge-review","--combat-review","--pace-review","--crowd-review","--coop-host-test","--coop-client-test"]
 
 func _ready():
+	if DisplayServer.get_name()=="Windows":
+		DisplayServer.set_icon(preload("res://aster-duck.png").get_image())
 	print("BUILD_IDENTITY "+JSON.stringify({"version":ProjectSettings.get_setting("application/config/version"),"build":ProjectSettings.get_setting("application/config/build_number")}))
 	if OS.get_cmdline_user_args().has("--style-check") or OS.get_cmdline_user_args().has("--style-inspect"):
 		set_physics_process(false);set_process(false);set_process_input(false)
@@ -767,6 +769,11 @@ func nearest_chest() -> Dictionary:
 	return nearest
 
 
+func chest_benefits():
+	heal(stats.chestHeal+stats.get("relicMoss",0))
+	var dew=float(stats.get("relicDew",0))
+	if dew>0: shield_hp=maxf(shield_hp,minf(shield_hp+dew,stats.shield+dew*2))
+
 func buy_chest(chest: Dictionary,payer: int=-1):
 	if mode!="playing" or chest.opened: return
 	if coop.active and not coop.hosting:
@@ -816,7 +823,7 @@ func buy_chest(chest: Dictionary,payer: int=-1):
 	offer_event=chest.get("event",false)
 	offers = WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers("item",float(payer_stats.get("luck",0))+float(payer_stats.get("chestBonus",0))*.2,chest.elite,stats,equipped,[],"",EventLoot.MIN_TIER if offer_event else -1),"chest",offer_event),"chest")
 	offer_kind="item";offer_elite=chest.elite;offer_rerolls=0
-	if local_payer: heal(stats.chestHeal)
+	if local_payer: chest_benefits()
 	offer_source = "chest"
 	reveal_tier = offers.map(func(item):return item.tier).max()
 	if reveal_tier == 3: achievement_event("LEGENDARY")
@@ -896,7 +903,7 @@ func choose_offer(index: int):
 		var item_effects=item.get("effects",[])
 		rules.apply_effects(stats,item_effects)
 		hp += maxf(0,stats.maxHp-previous_hp)
-		shield_hp = minf(stats.shield+stats.jumpShield,shield_hp+float(item_effects.filter(func(e):return e.key=="shield").reduce(func(sum,e):return sum+e.amount,0)))
+		shield_hp = maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+float(item_effects.filter(func(e):return e.key=="shield").reduce(func(sum,e):return sum+e.amount,0))))
 		owned.append(item)
 		if item.kind=="card": cards[str(item.stat)]=int(cards.get(str(item.stat),0))+1
 		career.bump("loot")
@@ -1014,7 +1021,7 @@ func heal(amount: float):
 	# No new stat/key is needed; shield cards are already in the reward catalog.
 	var overflow=maxf(0,amount-actual)
 	if overflow>0 and stats.shield>0:
-		shield_hp=minf(stats.shield+stats.jumpShield,shield_hp+overflow*.5)
+		shield_hp=maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+overflow*.5))
 	Relics.overheal(self,overflow)
 	if actual > 0:
 		if actual>=5: sound.effect("heal");CombatInk.burst(self,player.position+Vector3.UP,Color("65f8bd"),6)
@@ -3199,7 +3206,7 @@ func try_jump():
 	else: air_jumps+=1
 	slamming=false
 	player.velocity.y=8.5*sqrt(stat("jumpHeight"))
-	shield_hp=minf(stats.shield+stats.jumpShield,shield_hp+stats.jumpShield)
+	shield_hp=maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+stats.jumpShield))
 	if stats.jumpBlast>0: damage_area(player.position,3,stats.jumpBlast,"jump")
 	MutationBook.event(self,"jump",player.position)
 	sound.effect("jump")

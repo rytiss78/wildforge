@@ -3,9 +3,13 @@ extends RefCounted
 static func run(game) -> Dictionary:
 	var checks={};var data=game.rules.data
 	# October 22: four spell weapons (skill_book.gd) and their eight Power/Mastery cards.
-	# 747 since the Rift Dash card (October 26); 85 weapons since the twelve new
-	# attack patterns (November 5).
-	checks.content_count=data.loot.size()==747 and data.weapons.size()==85 and data.augments.size()==400
+	# Clover adds the two illustrated gun variants. Relics and cards use separate pools.
+	checks.content_count=data.loot.size()==747 and data.weapons.size()==87 and data.augments.size()==400
+	var stats=data.stats.duplicate(true)
+	var reach=stats.coinRadius;var damage=stats.bossDamage
+	for stat in ["coinRadius","bossDamage"]:
+		game.rules.apply_effects(stats,Loadout.card_offer(stat,0,0).effects)
+	checks.clover_cards=stats.coinRadius>reach and stats.bossDamage>damage
 	var ids={}
 	for i in data.loot+data.weapons: ids[i.id]=true
 	checks.unique_ids=ids.size()==data.loot.size()+data.weapons.size()
@@ -45,7 +49,7 @@ static func run(game) -> Dictionary:
 	game.condition_times.dash=game.elapsed-4;ContentExpansion.refresh(game)
 	checks.conditional_expiry=is_equal_approx(fast,initial.rate*1.22) and is_equal_approx(game.stat("rate"),initial.rate)
 	game.stats=initial;game.hp=hp;game.gold=gold;game.condition_times.clear();ContentExpansion.refresh(game)
-	# All 40 behavioral variants create their actual held model and exercise their firing branch.
+	# All 42 behavioral variants create their actual held model and exercise their firing branch.
 	var originals=game.equipped.duplicate(true);var variants=data.weapons.filter(func(w):return w.has("archetype"))
 	var exercised=0
 	game.clear_entities();game.player.position=Vector3(0,game.world.height_at(0,0)+.2,0)

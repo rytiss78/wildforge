@@ -32,6 +32,13 @@ func _draw():
 	draw_circle(center,r*.2,color.lerp(Color.WHITE,.4))
 	var ink=Color("1b1530")
 	match kind:
+		"fairy":
+			for side in [-1,1]:
+				for pair in [-1,1]:
+					var tip=center+Vector2(side*.55,pair*.39)*r
+					draw_line(center,tip,Color("ffe597") if pair>0 else color,.18*r,true)
+					draw_circle(tip,.09*r,Color.WHITE)
+			draw_circle(center-Vector2.UP*r*.05,.16*r,Color.WHITE)
 		"blip":
 			draw_circle(center+Vector2(0,-r*.02),r*.09,Color.WHITE);draw_circle(center+Vector2(r*.015,-r*.01),r*.055,ink)
 		"fuzzbat":

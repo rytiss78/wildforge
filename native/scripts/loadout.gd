@@ -30,6 +30,8 @@ const CARD_SLOTS=4
 # Card per level at common rarity; rarer offers give bigger levels
 # (RunRules.roll strength). Names are this game's own.
 const CARDS={
+	"bossDamage":{"name":"Bellbreaker","amount":.18,"mode":"multiply","family":"Precision"},
+	"coinRadius":{"name":"Gilded Orbit","amount":.32,"mode":"multiply","family":"Scavenging"},
 	"damage":{"name":"Might","amount":.1,"mode":"multiply","family":"Precision"},
 	"rate":{"name":"Haste","amount":.1,"mode":"multiply","family":"Ballistics"},
 	"crit":{"name":"Keen Eye","amount":.08,"mode":"add","family":"Precision"},

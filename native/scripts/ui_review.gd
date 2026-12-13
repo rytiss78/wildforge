@@ -83,11 +83,27 @@ static func run(game):
 	hero_pets.filter(func(b):return b.name=="Pet_fuzzbat")[0].pressed.emit()
 	await game.get_tree().process_frame
 	okay=expect(game.career.data.settings.pet=="fuzzbat","picking a pet on the hero screen saves it") and okay
-	game.career.data.settings.pet=saved_pet;game.career.save()
+	var prior_treats=game.career.data.settings.get("pet_treats",{}).duplicate()
+	var all_max={}
+	for id in Pet.KINDS: all_max[id]=12
+	game.career.data.settings.pet_treats=all_max
+	game.hud.fill_pet_panel()
+	await game.get_tree().process_frame
+	var fairy_button=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")
+	if not fairy_button.is_empty(): fairy_button[0].pressed.emit()
+	await game.get_tree().process_frame
+	okay=expect(Pet.chosen(game.career.data.settings)=="fairy" and await capture(game,"fairy"),"select unlocked fairy") and okay
+	game.hud.coop_menu()
+	await game.get_tree().process_frame
+	var coop_fairy=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")
+	okay=expect(coop_fairy.size()==1 and coop_fairy[0].get_child(0).selected and await capture(game,"fairy-coop"),"reopen with Aster selected in co-op") and okay
 	game.select_hero(game.rules.data.heroes.filter(func(h):return h.weapon=="ice")[0]);game.hud.start_menu()
 	okay=expect(await capture(game,"ice-match"),"ui assertion 46") and okay
 	game.select_hero(original_hero)
 	game.start_run(407);game.set_physics_process(false);game.spawn_clock=99999
+	okay=expect(game.pet.kind==Pet.FAIRY and game.pet.stage==2 and game.pet.model.has_node("Wing1_1"),"Aster spawned with wings at max level") and okay
+	game.career.data.settings.pet_treats=prior_treats
+	game.career.data.settings.pet=saved_pet;game.career.save()
 	game.player.position=Vector3(0,.2,0);game.camera.position=Vector3(0,10,15)
 	game.camera.look_at(Vector3(0,0,-5));game.gold=75;game.hp=game.stats.maxHp*.7
 	okay=expect(game.coop.local_nameplate==null,"solo runs do not show a co-op nameplate") and okay
@@ -127,7 +143,11 @@ static func run(game):
 	game.buffs.clear();game.hud.update(0)
 	game.make_chest(Vector3(1,game.world.height_at(1,0),0),false)
 	game.gold=1000;game.camera.position=Vector3(5,4,6);game.camera.look_at(Vector3(1,.7,0))
+	var old_hp=game.hp;var old_shield=game.shield_hp
+	game.stats.relicMoss=12;game.stats.relicDew=18;game.hp=30;game.shield_hp=0
 	game.buy_chest(game.chests[-1])
+	okay=expect(game.hp>=42 and game.shield_hp>=18,"Mossheart and Dewglass on purchase") and okay
+	game.stats.relicMoss=0;game.stats.relicDew=0;game.hp=old_hp;game.shield_hp=old_shield
 	await game.get_tree().create_timer(.35).timeout
 	okay=expect(await capture(game,"chest-opening"),"ui assertion 67") and okay
 	game.reveal_clock=.8+(game.reveal_duration-.8)*.72

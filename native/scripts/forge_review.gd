@@ -42,6 +42,12 @@ static func run(g):
 	var harvest=g.harvestables.filter(func(h):return h.biome==0)[0]
 	harvest.node.position=Vector3(-3,g.world.height_at(-3,-3),-3)
 	checks.scene=await capture(g,"scene")
+	# A second camera inspects the actual joints and glass without moving the play camera.
+	var detail=Camera3D.new();g.add_child(detail);detail.current=true;detail.fov=53
+	detail.position=Vector3(-3.5,g.world.height_at(-3,-8)+2.35,-4.2)
+	detail.look_at(Vector3(-2,g.world.height_at(-2,-12)+1.96,-12))
+	checks.detail=await capture(g,"detail")
+	g.camera.current=true
 	checks.orb_states=true
 	for entry in [[.5,"half"],[.15,"low"],[0.0,"empty"]]:
 		g.hp=g.stats.maxHp*entry[0];g.update_hero_vitals()
@@ -53,6 +59,11 @@ static func run(g):
 			else: rig.solid.set_health(entry[0],true)
 		checks.orb_states=checks.orb_states and is_equal_approx(float(g.avatar.solid.core_material.get_shader_parameter("fill")),entry[0])
 		checks[entry[1]]=await capture(g,entry[1])
+		if entry[1]=="half":
+			detail.current=true
+			checks.detail_half=await capture(g,"detail-half")
+			g.camera.current=true
+	detail.queue_free()
 	g.hp=g.stats.maxHp;g.update_hero_vitals();g.avatar.set_defense(6,2,2)
 	checks.hero_shield=not g.avatar.solid.armour_shells.is_empty() and g.avatar.solid.armour_shells[0].visible
 	# Serialize the host snapshot, apply it as a different client, then exercise avatar ticking.
@@ -85,5 +96,12 @@ static func run(g):
 	checks.reward=await capture(g,"reward")
 	g.hud.controller_move(Vector2.RIGHT)
 	checks.reward_focus=g.hud.cards[1].has_focus()
+	var collection=[]
+	for id in ["relicMoss","relicDew"]:
+		var relic=g.rules.loot_by_id[id].duplicate(true);relic.tier=relic.rarity;relic.strength=1
+		collection.append(relic)
+	for stat in ["bossDamage","coinRadius"]: collection.append(Loadout.card_offer(stat,1,0))
+	g.hud.close();g.offers=collection;g.hud.show_offers(collection,"level",false)
+	checks.collection=await capture(g,"collection")
 	var result={"checks":checks,"camera":camera_state,"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"nodes":g.get_tree().get_node_count(),"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}
 	print("FORGE_REVIEW "+JSON.stringify(result));g.get_tree().quit(0 if not checks.values().has(false) else 1)

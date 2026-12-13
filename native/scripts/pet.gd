@@ -18,9 +18,11 @@ const KINDS=["blip","fuzzbat","zorbo","ward","mote","rime"]
 # chills enemies near you.
 # Wisp names (October 31): Glint grabs shiny things, Sting bites, Halo heals.
 # The ids stay blip/fuzzbat/zorbo so saved choices and treats carry over.
-const NAMES={"blip":"Glint","fuzzbat":"Sting","zorbo":"Halo","ward":"Ward","mote":"Mote","rime":"Rime"}
-const ROLES={"blip":"FETCHER","fuzzbat":"BITER","zorbo":"MEDIC","ward":"GUARD","mote":"MAGNET","rime":"FROST"}
+const FAIRY="fairy"
+const NAMES={"fairy":"Aster","blip":"Glint","fuzzbat":"Sting","zorbo":"Halo","ward":"Ward","mote":"Mote","rime":"Rime"}
+const ROLES={"fairy":"FAIRY","blip":"FETCHER","fuzzbat":"BITER","zorbo":"MEDIC","ward":"GUARD","mote":"MAGNET","rime":"FROST"}
 const JOBS={
+	"fairy":"Fetch, sting, heal, shield, XP pull and frost at max level.",
 	"blip":"Fetches coins and Pet Treats lying beyond your pickup reach.",
 	"fuzzbat":"Darts at the nearest enemy and stings it, over and over.",
 	"zorbo":"Pulses a healing ring when you are hurt.",
@@ -68,6 +70,7 @@ var target={}
 var scan=0.0
 var clock=0.0
 var work=0.0
+var ready_at={}
 var model: Node3D
 
 static func pick(seed_value: int) -> String: return KINDS[absi(seed_value*7919+13)%KINDS.size()]
@@ -75,10 +78,16 @@ static func pick(seed_value: int) -> String: return KINDS[absi(seed_value*7919+1
 # The pet chosen on the hero screen (career settings), Glint if none yet.
 static func chosen(settings: Dictionary) -> String:
 	var value=str(settings.get("pet",""))
-	return value if KINDS.has(value) else "blip"
+	return value if choices(settings).has(value) else "blip"
+
+static func choices(settings: Dictionary) -> Array:
+	for id in KINDS:
+		if stage_for(saved_treats(settings,id))<2: return KINDS
+	return KINDS+[FAIRY]
 
 # Treats a pet has eaten over all runs, and the stage that makes.
 static func saved_treats(settings: Dictionary,pet_kind: String) -> int:
+	if pet_kind==FAIRY: return TREATS_AT[2]
 	return int(settings.get("pet_treats",{}).get(pet_kind,0))
 
 static func stage_for(eaten: int) -> int:
@@ -98,7 +107,7 @@ func rebuild():
 # its own colour and a small mark: Glint one big eye, Sting two flickering flame
 # wings, Halo an orbiting ring. Growing a stage adds orbiting motes (two, then
 # four) and a brighter, larger glow.
-const COLORS={"blip":Color("b6ff5a"),"fuzzbat":Color("ff7ac8"),"zorbo":Color("6fd2ff"),"ward":Color("ffd23f"),"mote":Color("c69bff"),"rime":Color("dff8ff")}
+const COLORS={"fairy":Color("9effdd"),"blip":Color("b6ff5a"),"fuzzbat":Color("ff7ac8"),"zorbo":Color("6fd2ff"),"ward":Color("ffd23f"),"mote":Color("c69bff"),"rime":Color("dff8ff")}
 static var halo_texture: Texture2D
 
 static func glow_paint(color: Color,alpha: float,additive: bool=true) -> StandardMaterial3D:
@@ -132,6 +141,29 @@ static func build(pet_kind: String,pet_stage: int) -> Node3D:
 	var glow=halo(color,.7+grown*.22,.5+grown*.1);glow.name="Halo";root.add_child(glow)
 	var eye_paint=StandardMaterial3D.new();eye_paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;eye_paint.albedo_color=Color("1b1530")
 	match pet_kind:
+		"fairy":
+			# A miniature adult woodland spirit sculpted from unadorned light.
+			root.get_child(0).visible=false
+			var skin=CartoonMesh.new()
+			var pearl=Color("fff0ca")
+			skin.ball(Vector3(0,.177,0),Vector3(.09,.11,.09),pearl)
+			skin.ball(Vector3(0,.035,0),Vector3(.087,.205,.07),pearl)
+			skin.ball(Vector3(0,.207,.018),Vector3(.106,.098,.108),Color("ffc454"))
+			for side in [-1,1]:
+				skin.rod(Vector3(side*.04,.108,0),Vector3(side*.146,-.014,.028),.014,pearl)
+				var knee=Vector3(side*.041,-.146,-.038)
+				skin.rod(Vector3(side*.021,-.04,0),knee,.021,pearl)
+				skin.rod(knee,Vector3(side*.067,-.25,.079+side*.04),.015,pearl)
+				for pair in [-1,1]:
+					var wing=ball(.16,glow_paint(Color("82ffdd") if pair>0 else Color("ffc5ef"),.76))
+					wing.name="Wing"+str(side)+"_"+str(pair)
+					wing.position=Vector3(side*.149,.085+pair*.073,.06)
+					wing.rotation.z=-side*pair*.92
+					wing.scale=Vector3(.33,1,.1);root.add_child(wing)
+			var body=MeshInstance3D.new();body.mesh=skin.commit()
+			var material=StandardMaterial3D.new();material.vertex_color_use_as_albedo=true
+			material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			body.material_override=material;root.add_child(body)
 		"blip":
 			var eye=ball(.035,eye_paint);eye.position=Vector3(0,.015,-.07);root.add_child(eye)
 		"fuzzbat":
@@ -188,7 +220,8 @@ func animate_wisp(delta: float):
 	var ring=model.get_node_or_null("Ring")
 	if ring!=null: ring.rotation.y+=delta*3.0
 	for wing in model.get_children():
-		if wing.name.begins_with("Wing"): wing.scale.y=.4+absf(sin(clock*14.0))*.35
+		if kind==FAIRY and wing.name.begins_with("Wing"): wing.rotation.y=signf(wing.position.x)*sin(clock*18)*.9
+		elif wing.name.begins_with("Wing"): wing.scale.y=.4+absf(sin(clock*14.0))*.35
 
 func flies() -> bool: return true
 
@@ -198,6 +231,9 @@ func _process(delta: float):
 	animate_wisp(delta)
 	# The hero went under the island: the pet waits on top.
 	if leader==game.player and game.underside.active(): return
+	if fetching and kind==FAIRY:
+		scan-=delta
+		if scan<=0: scan=.15;duty()
 	var goal: Vector3
 	match state:
 		"fetch":
@@ -219,8 +255,9 @@ func _process(delta: float):
 				elif position.distance_to(leader.position)>REACH[stage]+6: target={};state="follow"
 		_:
 			goal=home()
-			scan-=delta
-			if fetching and scan<=0: scan=.3;duty()
+			if kind!=FAIRY:
+				scan-=delta
+				if fetching and scan<=0: scan=.3;duty()
 	if position.distance_to(leader.position)>45: position=leader.position+Vector3.UP  # left behind (new island)
 	var speed=SPEED[stage]*(1.6 if state!="follow" else 1.0)
 	var to=goal-position
@@ -234,7 +271,27 @@ func _process(delta: float):
 
 # What the pet does when it is free, by species.
 func duty():
-	match kind:
+	if kind!=FAIRY:
+		perform(kind)
+		return
+	if game.mode!="playing" or game.hp<=0: return
+	# Independent timers keep healing and guarding active during a sting.
+	var sting_clock=work
+	for job in ["zorbo","ward","mote","rime"]:
+		work=float(ready_at.get(job,0.0))-clock
+		if work<=0:
+			perform(job)
+			ready_at[job]=clock+maxf(work,.15)
+	work=sting_clock
+	if state=="follow": perform("fuzzbat")
+	# Pull treasure directly so one travelling body never abandons a carried coin.
+	look_for_coin()
+	if not coin.is_empty():
+		coin.attracted=true;coin={};fetched+=1
+		state="bite" if not target.is_empty() else "follow"
+
+func perform(job: String):
+	match job:
 		"blip": look_for_coin()
 		"fuzzbat":
 			if work>0 or game.mode!="playing": return
@@ -254,7 +311,7 @@ func duty():
 			if work>0 or game.mode!="playing" or game.hp<=0: return
 			work=WARD_EVERY[stage]
 			var bonus=WARD_SHIELD[stage]
-			game.shield_hp=minf(game.shield_hp+bonus,maxf(float(game.stats.shield),bonus*2.0))
+			game.shield_hp=maxf(game.shield_hp,minf(game.shield_hp+bonus,maxf(float(game.stats.shield),bonus*2.0)))
 			game.burst(leader.position+Vector3.UP*1.0,Color("ffe27a"),8)
 		"mote":
 			var reach=PULL_REACH[stage]
@@ -303,6 +360,7 @@ func deliver():
 
 # Pet Treats were collected: count them (kept between runs) and evolve.
 func feed(amount: int=1):
+	if kind==FAIRY: return
 	treats+=maxi(1,amount)
 	var store: Dictionary=game.career.data.settings.get("pet_treats",{})
 	store[kind]=treats;game.career.data.settings.pet_treats=store;game.career.dirty=true;game.career.save()
@@ -319,6 +377,8 @@ func evolve():
 	game.burst(position,Color("fff38a"),16);game.burst(position,Color.WHITE,8)
 	game.sound.effect("level",position)
 	game.Journey.announce(game,"%s EVOLVED!" % NAMES[kind].to_upper(),"★".repeat(stage+1))
+	if stage==2 and choices(game.career.data.settings).has(FAIRY):
+		game.Journey.announce(game,"ASTER UNLOCKED","Choose the fairy in the pet picker")
 	# A pet that just grew a stage may already have the treats for the next.
 	if stage<2 and treats>=TREATS_AT[stage+1]: evolve()
 

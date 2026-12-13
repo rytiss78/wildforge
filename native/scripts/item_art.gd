@@ -43,14 +43,31 @@ static func draw_card(ci: CanvasItem,stat: String,c: Vector2,r: float,tier_color
 	ci.draw_style_box(face,rect)
 	var inner=rect.grow(-r*.2);var plate=StyleBoxFlat.new();plate.bg_color=tone.darkened(.45);plate.set_corner_radius_all(int(r*.1))
 	ci.draw_style_box(plate,inner)
+	for i in range(12):
+		var direction=Vector2.from_angle(i*TAU/12)
+		ci.draw_line(c+direction*r*.31,c+direction*r*(.61 if i%3==0 else .49),Color("b0763f"),maxf(1,r*.035))
+	ci.draw_circle(c,r*.465,Color("dca857"))
+	ci.draw_circle(c,r*.415,tone.darkened(.59))
+	ci.draw_arc(c,r*.385,PI,PI*1.6,14,Color("ffe7aa"),maxf(1,r*.026),true)
 	var entry=StatGlyphs.STATS.get(stat,["arcane","star"])
-	StatGlyphs.glyph(ci,entry[1],c,r*.42,Color("fff4dc"))
+	StatGlyphs.glyph(ci,entry[1],c,r*.32,Color("fff4dc"))
 	# Corner pips like a playing card.
 	for corner in [rect.position+Vector2(r*.2,r*.2),rect.end-Vector2(r*.2,r*.2)]:
 		ci.draw_colored_polygon(PackedVector2Array([corner+Vector2(0,-r*.11),corner+Vector2(r*.08,0),corner+Vector2(0,r*.11),corner+Vector2(-r*.08,0)]),frame)
 
 # --- items -----------------------------------------------------------------
 static func draw_item(ci: CanvasItem,key: String,c: Vector2,r: float) -> bool:
+	if key in ["relicMoss","relicDew"]:
+		var glass=Color("79dc97") if key=="relicMoss" else Color("79dcff")
+		for i in range(8):
+			var a=Vector2.from_angle(i*PI/4)
+			var b=a.orthogonal()
+			ci.draw_colored_polygon(PackedVector2Array([c+a*r*.33,c+(a*.64+b*.24)*r,c+a*r*.99,c+(a*.64-b*.24)*r]),Color("d89b46") if i%2 else Color("83552e"))
+		ci.draw_circle(c,r*.68,INK);ci.draw_circle(c,r*.58,glass.darkened(.47))
+		ci.draw_circle(c+Vector2.DOWN*r*.12,r*.43,glass)
+		StatGlyphs.glyph(ci,"heart" if key=="relicMoss" else "shield",c,r*.32,INK)
+		ci.draw_circle(c+Vector2(-.26,-.32)*r,r*.115,Color.WHITE)
+		return true
 	var info=StatGlyphs.resolve(key)
 	if info.is_empty(): return false
 	if not str(info.weapon).is_empty(): return StatGlyphs.draw_medallion(ci,key,c,r)

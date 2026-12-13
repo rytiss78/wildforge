@@ -1,5 +1,13 @@
 ﻿# Clover Woods art sources
 
+## Count Duck application icon
+
+The built-in imagegen tool created [the transparent PNG](../aster-duck.png). The Windows [ICO](../aster-duck.ico) packages the same artwork at 16, 24, 32, 48, 64, 96, 128 and 256 pixels. The previous SVG and its conversion script belong to the older icon.
+
+Create a single square high contrast Windows game icon isolated on transparent background. An original painted gouache heroic golden yellow duck head, three-quarter facing right, swept feather tuft, determined black eye and orange beak, dramatic flowing crimson scarf fastened with one large brilliant ruby orb in brass setting. Dark storm teal ink outline and shadows, bright cream rim light. Strong very simple silhouette legible at 16 pixels. Occupy almost entire canvas, no frame, no text, no scenery, no detached objects.
+
+## Meadow
+
 Both textures were created with built-in imagegen from the approved original Clover Woods concept. No reference screenshot is drawn over gameplay. The scene uses the game camera, geometry, animated rigs and existing lighting.
 
 ## native/assets/illustrated/clover-storm.png

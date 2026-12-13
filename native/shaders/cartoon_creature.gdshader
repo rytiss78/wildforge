@@ -20,6 +20,8 @@ uniform vec3 rim_color = vec3(1.0, 0.85, 0.6);
 uniform float rim_strength = 0.38;
 uniform float self_light = 0.25;
 uniform int pattern = 0;
+uniform bool woodland = false;
+uniform sampler2D brush : source_color, repeat_enable, filter_linear_mipmap;
 uniform float pattern_scale = 1.0;
 uniform float gloss = 0.5;
 varying vec3 local_position;
@@ -63,7 +65,12 @@ void fragment() {
 	float low = min(COLOR.r, min(COLOR.g, COLOR.b));
 	float saturation = (high - low) / max(high, 0.001);
 	float skin = smoothstep(0.16, 0.32, saturation) * smoothstep(0.12, 0.25, high) * float(!glowing) * float(part < 1.5 || (part > 4.5 && part < 5.5));
-	if (skin > 0.0) {
+	if (woodland) {
+		vec2 p = vec2(local_position.x + local_position.z * .62, local_position.y - local_position.z * .51);
+		float grain = texture(brush, p * .85).r;
+		paint *= clamp(.72 + grain * 4.8, .68, 1.37);
+		paint *= .72 + .28 * smoothstep(.0,.48,local_position.y / size);
+	} else if (skin > 0.0) {
 		vec3 q = local_position / max(size, 0.01) * 3.0 * pattern_scale;
 		float mark = skin_mark(q) * skin;
 		float bright = dot(paint, vec3(0.299, 0.587, 0.114));

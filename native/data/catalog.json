@@ -1896,6 +1896,47 @@
         "payload": "ice"
       },
       "description": "Adds a brief freeze on hit."
+    },
+    {
+      "id": "mothlight",
+      "name": "Mothlight",
+      "family": "Shots",
+      "damage": 0.9,
+      "rate": 1.1,
+      "range": 24,
+      "turret": false,
+      "archetype": "gun",
+      "icon": "mothlight",
+      "art": {
+        "shape": 20,
+        "condition": 18
+      },
+      "modifiers": {
+        "payload": "fire",
+        "extraBounce": 1
+      },
+      "description": "Bounces to 1 extra targets. Adds burning damage on hit."
+    },
+    {
+      "id": "belltide",
+      "name": "Belltide",
+      "family": "Shots",
+      "damage": 1.12,
+      "rate": 0.88,
+      "range": 24,
+      "turret": false,
+      "archetype": "gun",
+      "icon": "belltide",
+      "art": {
+        "shape": 20,
+        "condition": 19
+      },
+      "modifiers": {
+        "payload": "ice",
+        "extraPierce": 2,
+        "shotScale": 1.35
+      },
+      "description": "Pierces 2 extra targets. Adds a brief freeze on hit. Projectiles are 1.35× larger."
     }
   ],
   "weaponCap": 3,

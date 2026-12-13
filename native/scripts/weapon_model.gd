@@ -41,7 +41,28 @@ func setup(weapon_id: String):
 		var recipe=definition.art;var variant=int(recipe.condition)-18
 		var palette=[Color("ff3b6b"),Color("ffd23f"),Color("3bd6ff"),Color("8fff5a"),Color("c97aff"),Color("ff8a2b"),Color("ff6bd5"),Color("2fe0c8"),Color("6b7bff"),Color("ffef5a")]
 		var own: Color=palette[absi(hash(id))%palette.size()];var accent=palette[(absi(hash(id))/palette.size())%palette.size()]
-		if variant==0:
+		if id in ["mothlight","belltide"]:
+			var brass=Color("dfac56");var enamel=Color("652c34")
+			var ornament=CartoonMesh.new()
+			for side in [-1,1]:
+				var centre=Vector3(side*.16,.12,-.19)
+				ornament.ball(centre,Vector3(.11,.25,.25),brass)
+				ornament.ball(centre+Vector3.RIGHT*side*.043,Vector3(.1,.18,.18),Color("e32b29") if id=="mothlight" else Color("4deaff"))
+				if id=="mothlight":
+					for k in range(3):
+						var tip=centre+Vector3(side*(.18+.07*k),.28-.06*k,.18+.12*k)
+						ornament.spike(centre,tip,.084,brass if k==1 else enamel)
+				else:
+					ornament.rod(centre,centre+Vector3(0,.14,.27),.054,enamel)
+			if id=="belltide":
+				for i in range(4):
+					var z=-.34-i*.07
+					ornament.can(Vector3(0,.09,z),Vector3(0,.09,z-.076),.13+i*.027,brass if i%2 else enamel)
+				ornament.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(.24,.26,.24)),Vector3(0,.32,0)),brass)
+			var node=MeshInstance3D.new();node.mesh=ornament.commit()
+			var paint=StandardMaterial3D.new();paint.vertex_color_use_as_albedo=true
+			node.material_override=paint;base.add_child(node)
+		elif variant==0:
 			for i in range(2+int(recipe.shape)%3):
 				var fin=CylinderMesh.new();fin.top_radius=0;fin.bottom_radius=.05;fin.height=.2;fin.radial_segments=8
 				var part=ToonArt.part(base,fin,accent,Vector3(.15+i*.04,.2+i*.05,-.1-i*.08));part.rotation=Vector3(-.6,0,-.5)

@@ -31,40 +31,67 @@ static func scene(asset: String) -> Node3D:
 		1:  # Walking bronze bell, open frame over the glass heart.
 			var bronze=c("87522b");var patina=c("382727");var gold=c("dca447")
 			var h=s.make_head(Vector3(0,2.1,0))
-			h.ball(Vector3(0,.29,0),Vector3(1.13,.93,1.13),bronze)
-			h.can(Vector3(0,-.12,0),Vector3(0,.37,0),.562,bronze)
+			# Turned brass, rolled lip and recessed underside around the clapper.
+			var profile=[Vector2(.11,.76),Vector2(.32,.68),Vector2(.49,.53),Vector2(.55,.36),Vector2(.62,-.04),Vector2(.69,-.18),Vector2(.87,-.31),Vector2(.92,-.34),Vector2(.91,-.40),Vector2(.82,-.38),Vector2(.52,-.16)]
+			for i in range(24):
+				var a=i*TAU/24
+				var n=Vector3(sin(a),0,cos(a))
+				var next=Vector3(sin(a+TAU/24),0,cos(a+TAU/24))
+				for j in range(profile.size()-1):
+					var p=profile[j];var q=profile[j+1]
+					var paint=gold if j in [0,5,7] else patina if j>=8 else bronze.lightened(.045*(i%4))
+					h.panel(n*p.x+Vector3.UP*p.y,next*p.x+Vector3.UP*p.y,next*q.x+Vector3.UP*q.y,n*q.x+Vector3.UP*q.y,paint)
+				if i%2==0:
+					h.ball(n*.696-Vector3.UP*.153,Vector3.ONE*.064,gold)
+					h.spike(n*.668-Vector3.UP*.125,n*.641-Vector3.UP*.025,.039,patina)
+			h.can(Vector3(0,.68,0),Vector3(0,.81,0),.15,gold)
+			h.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(.63,.59,.63)),Vector3(0,1.02,0)),gold)
 			for k in range(4):
-				var y=-.06-k*.077
-				h.can(Vector3(0,y-.08,0),Vector3(0,y,0),.58+k*.077,gold if k==3 else patina if k==2 else bronze)
-			h.can(Vector3(0,.4,0),Vector3(0,.46,0),.57,gold)
-			h.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(.46,.45,.46)),Vector3(0,.87,0)),gold)
-			for k in range(10):
-				var normal=Vector3(sin(k*TAU/10),0,cos(k*TAU/10))
-				h.rod(normal*.56+Vector3.UP*.34,normal*.62-Vector3.UP*.13,.018,gold)
-				h.ball(normal*.73-Vector3.UP*.25,Vector3.ONE*.065,gold)
-			h.ball(Vector3(0,.235,-.56),Vector3(.15,.16,.07),patina)
+				var a=k*PI*.5
+				h.ball(Vector3(.144*cos(a),.22+.144*sin(a),-.57+.021*sin(a)),Vector3(.182,.192,.076),c("241919"))
 			for side in [-1.0,1.0]:
-				h.ball(Vector3(.11*side,.12,-.55),Vector3(.15,.16,.07),patina)
-				h.rod(Vector3(side*.1,.85,0),Vector3(-.69,.99,.1),.065,c("992336"))
-				h.spike(Vector3(-.69,.99,.1),Vector3(-1.27,.78+side*.11,.3),.09,c("d93826"))
-				b.rod(Vector3(side*.45,1.84,0),Vector3(side*.35,.98,0),.086,patina)
-			b.can(Vector3(0,.85,0),Vector3(0,1.04,0),.42,bronze)
-			b.ball(Vector3(0,.71,0),Vector3.ONE*.35,gold)
-			s.make_arms(Vector3(.74,1.8,0),1.08,.067,patina,bronze,1.6)
-			s.make_legs(Vector3(.32,.92,0),.8,.087,patina,gold)
+				var last=Vector3(-.2,1.06,0)
+				for k in range(1,11):
+					var p=Vector3(-.2-.19*k,1.06-.083*k+.12*sin(k*.95)+side*k*.028,.045*k)
+					var w=Vector3.UP*(.077+.035*sin(k*1.6))
+					h.panel(last+w,p+w,p-w,last-w,c("b3212b").darkened(.13*(k%3)),CartoonMesh.BODY,Vector2(0,1),true)
+					last=p
+				b.rod(Vector3(side*.45,1.84,0),Vector3(side*.35,.98,0),.064,patina)
+			b.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(1,.74,1)),Vector3(0,1.37,-.13)),bronze)
+			b.can(Vector3(0,.78,0),Vector3(0,1.03,0),.11,gold)
+			b.ball(Vector3(0,.71,0),Vector3.ONE*.41,bronze)
+			b.ring(Vector3(0,.71,0),.22,.034,gold)
 			for i in range(2):
 				var side=-1 if i==0 else 1
-				var leg=s.paint(s.legs[i],"Greave"+str(i))
-				leg.ball(Vector3(0,-.38,0),Vector3(.32,.27,.32),bronze)
-				leg.can(Vector3(0,-.48,0),Vector3(0,-.72,0),.118,gold)
-				var hand=s.paint(s.arms[i],"Claw"+str(i))
-				var joint=Vector3(.05*side,-1.08,-.06)
-				hand.ball(joint,Vector3.ONE*.32,bronze)
+				var hip=s.joint("LegL" if i==0 else "LegR",s.root,Vector3(side*.43,1.62,0))
+				s.legs.append(hip)
+				var leg=s.paint(hip,"Greave"+str(i))
+				var knee=Vector3(side*.51,-.72,-.09)
+				var ankle=Vector3(side*.32,-1.47,.07)
+				leg.rod(Vector3.ZERO,knee,.078,patina)
+				leg.rod(Vector3(0,0,-.055),knee-Vector3.BACK*.057,.037,bronze)
+				leg.ball(knee,Vector3.ONE*.24,gold)
+				leg.ball(knee+Vector3.FORWARD*.085,Vector3.ONE*.133,patina)
+				leg.rod(knee,ankle,.079,bronze)
+				leg.spike(ankle,knee,.154,gold)
+				leg.ball(ankle,Vector3.ONE*.276,patina)
+				for toe in [-1,0,1]:
+					leg.spike(ankle,ankle+Vector3(toe*.19,-.137,-.31+.092*abs(toe)),.096,bronze)
+				var shoulder=s.joint("ArmL" if i==0 else "ArmR",s.body,Vector3(side*.67,1.84,0))
+				s.arms.append(shoulder)
+				var hand=s.paint(shoulder,"Claw"+str(i))
+				var elbow=Vector3(side*.49,-.27,.05)
+				var joint=Vector3(side*.78,-.91,-.21)
+				hand.rod(Vector3.ZERO,elbow,.052,bronze)
+				hand.ball(elbow,Vector3.ONE*.166,gold)
+				hand.rod(elbow,joint,.065,patina)
+				hand.spike(elbow,joint,.082,gold)
+				hand.ball(joint,Vector3.ONE*.235,bronze)
 				for finger in [-1,1]:
-					var knuckle=joint+Vector3(finger*.23,-.16,-.11)
-					hand.rod(joint,knuckle,.056,patina)
-					hand.spike(knuckle,knuckle+Vector3(-finger*.06,-.22,-.1),.065,gold)
-			s.orb(Vector3(0,1.41,0),.39,null,true)
+					var knuckle=joint+Vector3(finger*.181,-.185,-.11)
+					hand.rod(joint,knuckle,.054,patina)
+					hand.spike(knuckle,knuckle+Vector3(-finger*.113,-.23,-.063),.073,bronze)
+			s.orb(Vector3(0,1.37,-.09),.407,null,true)
 		2:  # Lantern Ossuary: a bony giant with a big glass orb inside its ribcage.
 			var bone=c("fff3d2")
 			for k in range(5): b.ring(Vector3(0,.95+k*.2,0),.5-absf(k-2)*.05,.06,bone)

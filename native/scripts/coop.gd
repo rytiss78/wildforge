@@ -1164,7 +1164,7 @@ func receive(sender: int,message):
 			game.chest_achievements(price,game.gold,message.get("free",false)==true,message.get("elite",false)==true,message.get("high",false)==true)
 			game.gold=maxi(0,game.gold-price)
 			if price>0: game.paid_chests+=1
-			game.run_chests+=1;game.career.bump("chests");game.heal(game.stats.chestHeal)
+			game.run_chests+=1;game.career.bump("chests");game.chest_benefits()
 		elif kind=="chest_rejected": game.pending_chest=false;game.hud.tell("Chest unavailable or not enough coins")
 		elif kind=="chest_open" and (int(message.get("realm",-1))==game.realm or message.get("replay",false)):
 			shared_offer(message.get("offers",[]),str(message.get("kind","item")),bool(message.get("elite",false)),"chest",str(message.get("reward_id","")),bool(message.get("event",false)))
@@ -1177,7 +1177,7 @@ func receive(sender: int,message):
 # Another player's pet follows their avatar (it does not fetch here).
 func sync_pet(avatar: Node3D,label: String):
 	var parts=label.split(":")
-	if parts.size()!=2 or not Pet.KINDS.has(parts[0]): return
+	if parts.size()!=2 or (parts[0]!=Pet.FAIRY and not Pet.KINDS.has(parts[0])): return
 	var stage=clampi(int(parts[1]),0,2);var pet=avatar.get_meta("pet") if avatar.has_meta("pet") else null
 	if pet==null or not is_instance_valid(pet): avatar.set_meta("pet",Pet.create(game,avatar,parts[0],stage,false))
 	elif pet.kind!=parts[0] or pet.stage!=stage: pet.kind=parts[0];pet.stage=stage;pet.rebuild()

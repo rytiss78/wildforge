@@ -191,6 +191,16 @@ func spots(center: Vector3,radii: Vector3,color: Color,count: int,size: float,se
 		var patch=Basis.looking_at(d,Vector3.UP if absf(d.y)<.95 else Vector3.FORWARD).scaled(Vector3(size,size,size*.35))
 		add("ball",Transform3D(patch,p),color,BODY,0.0,Vector2(0,1),glow)
 
+# A coloured surface patch carrying the same joint data as the primitive meshes.
+func panel(a: Vector3,b: Vector3,c: Vector3,d: Vector3,color: Color,part: int=BODY,pivot: Vector2=Vector2(0,1),two_sided: bool=false):
+	var normal=(c-a).cross(b-a).normalized()
+	for face in range(2 if two_sided else 1):
+		var start=verts.size()
+		for p in [a,b,c,d] if face==0 else [d,c,b,a]:
+			verts.append(p);normals.append(normal if face==0 else -normal)
+			colors.append(color);uvs.append(pivot);uv2s.append(Vector2(part,0))
+		for i in [0,1,2,0,2,3]: indices.append(start+i)
+
 func commit() -> ArrayMesh:
 	var arrays=[];arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=verts;arrays[Mesh.ARRAY_NORMAL]=normals;arrays[Mesh.ARRAY_COLOR]=colors

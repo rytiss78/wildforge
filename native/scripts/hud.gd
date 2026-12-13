@@ -1118,7 +1118,11 @@ func pet_picker(icon_size: float,rebuild: Callable,locked: bool=false) -> GridCo
 	var row=GridContainer.new();row.name="PetPicker";row.columns=6 if icon_size<=52.0 else 3
 	row.add_theme_constant_override("h_separation",6);row.add_theme_constant_override("v_separation",6)
 	var current=Pet.chosen(game.career.data.settings)
-	for kind in Pet.KINDS:
+	var choices=Pet.choices(game.career.data.settings)
+	if choices.has(Pet.FAIRY):
+		row.columns=7 if icon_size<=52 else 4
+		icon_size=42 if icon_size<=52 else 43
+	for kind in choices:
 		var pick=Button.new();pick.name="Pet_"+kind;pick.custom_minimum_size=Vector2(icon_size,icon_size)
 		pick.focus_mode=Control.FOCUS_ALL;pick.disabled=locked
 		var chosen=kind==current

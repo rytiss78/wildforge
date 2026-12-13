@@ -98,11 +98,19 @@ func prepare_meshes(node: Node):
 					var prepared=original.duplicate() as StandardMaterial3D
 					prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
 					prepared.metallic_specular=.14;prepared.roughness=.75;prepared.next_pass=outline
+					if CartoonHeroes.has(identity):
+						prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
+						prepared.roughness=.69
+						prepared.metallic_specular=.48
 					# Closely overlapping facial folds need soft shading, not ink seams.
 					if identity=="boss_8_baron":
 						prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
 						prepared.next_pass=null;prepared.roughness=.88
 					prepared_materials[key]=preload("res://scripts/hero_surfaces.gd").material(original,surface_kind,outline) if surface_kind>0 else prepared
+					if identity=="boss_1" and original.vertex_color_use_as_albedo:
+						var brass=ShaderMaterial.new();brass.shader=preload("res://shaders/hammered_brass.gdshader")
+						brass.set_shader_parameter("patina",preload("res://assets/illustrated/clover-earth.png"))
+						brass.next_pass=outline;prepared_materials[key]=brass
 				var material=prepared_materials[key]
 				node.set_surface_override_material(surface,material)
 	for child in node.get_children(): prepare_meshes(child)

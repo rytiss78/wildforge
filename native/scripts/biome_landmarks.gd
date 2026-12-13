@@ -28,22 +28,34 @@ static func broken_gate(g,gate: Node3D):
 	var rock=CartoonMesh.new()
 	var light=CartoonMesh.new()
 	var centre=Vector3.UP*4.68
-	for i in range(32):
-		if i in [5,7,8,9,10,12,17,29]: continue
-		var angle=i*TAU/32
-		var out=Vector3(cos(angle),sin(angle),0)
+	# Concentric courses of dark basalt, hammered brass and a sunlit inner edge.
+	for i in range(40):
+		if i in [11,12,13,18,37]: continue
+		var angle=i*TAU/40
 		var rot=Basis(Vector3.BACK,angle)
-		var p=centre+out*(4.82+(.48 if i in [6,11] else .06*sin(i*3.1)))
-		var size=Vector3(1.05+.31*cos(i*2.7),.90,1.52)
-		var dark=Color("4e4141").lightened(.025*(i%4))
-		rock.add("box",Transform3D(rot*Basis.from_scale(size),p),dark)
-		rock.add("box",Transform3D(rot*Basis.from_scale(Vector3(.29,.83,1.57)),p-out*.23),Color("b57b36"))
-		light.add("box",Transform3D(rot*Basis.from_scale(Vector3(.11,.84,1.61)),p-out*.43),Color("ffb64b"))
-		if i%3==0:
-			light.add("box",Transform3D(rot*Basis.from_scale(Vector3(.42,.074,1.59)),p),Color("ffd785"))
+		var out=rot.x
+		var shift=.28 if i in [10,14,17,38] else .055*cos(7*i)
+		var dark=Color("3a3435").lightened(.044*(i%4))
+		for j in range(4):
+			var radius=[4.12,4.36,4.71,5.13][j]+shift
+			var width=[.14,.36,.38,.54+.21*sin(i*2.7)][j]
+			var depth=[1.54,1.67,1.81,1.56][j]
+			var batch=light if j==0 else rock
+			var shade=[Color("ffda72"),Color("c68a38"),dark, dark.lightened(.09)][j]
+			if j==3 and i%7==0: continue
+			batch.add("box",Transform3D(rot*Basis.from_scale(Vector3(width,radius*.151,depth)),centre+out*radius),shade)
+		for face in [-1,1]:
+			var p=centre+out*(4.71+shift)+Vector3.BACK*face*.916
+			rock.add("box",Transform3D(rot*Basis.from_scale(Vector3(.28,.49,.063)),p),Color("765333"))
+			light.add("box",Transform3D(rot*Basis(Vector3.BACK,PI/4)*Basis.from_scale(Vector3(.145,.145,.09)),p),Color("ffce66"))
 	for side in [-1,1]:
-		for i in range(3):
-			rock.box(Vector3(side*(3.25+i*.95),.39,0),Vector3(.88,2.1+i*.7,2.1-i*.3),Color("41343b"))
+		for i in range(9):
+			var height=.85+fmod(i*1.72,3.8)*(.55 if side<0 else 1.0)
+			var p=Vector3(side*(3.28+i*.54),height*.5-.38,1.17*sin(i*3.6))
+			var rot=Basis(Vector3.BACK,-side*(.04+i*.019))
+			rock.add("box",Transform3D(rot*Basis.from_scale(Vector3(.59,height,.89)),p),Color("41343b").lightened(.04*(i%3)))
+			light.add("box",Transform3D(rot*Basis.from_scale(Vector3(.062,height*.42,.91)),p),Color("ffaf32"))
+			rock.ball(Vector3(side*(2+i*.68),.16,1.6*cos(i)),Vector3(1.13,.84,.82),Color("564543"))
 	for batch in [rock,light]:
 		var node=MeshInstance3D.new();node.mesh=batch.commit()
 		var paint=StandardMaterial3D.new();paint.vertex_color_use_as_albedo=true
@@ -52,8 +64,11 @@ static func broken_gate(g,gate: Node3D):
 			paint.emission_enabled=true;paint.emission=Color("ff9f31");paint.emission_energy_multiplier=1.4
 		node.material_override=paint;gate.add_child(node)
 		node.name="SunInlay" if batch==light else "BrokenArch"
-	var pool=CylinderMesh.new();pool.top_radius=3.0;pool.bottom_radius=3.3;pool.height=.16
-	g.shape(pool,Color("ffc65d"),gate,Vector3.UP*.13,1.5)
+	var pool=CylinderMesh.new();pool.top_radius=2.9;pool.bottom_radius=3.1;pool.height=.08
+	g.shape(pool,Color("573c34"),gate,Vector3.UP*.08,.1)
+	for radius in [1.73,2.77]:
+		var band=TorusMesh.new();band.inner_radius=radius-.055;band.outer_radius=radius+.055
+		g.shape(band,Color("ffbc50"),gate,Vector3.UP*.14,1.5)
 
 # The gate grove's centre trunk becomes a watchtower on the same footprint.
 static func observatory(root: Node3D):

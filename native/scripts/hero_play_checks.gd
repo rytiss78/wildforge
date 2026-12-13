@@ -134,6 +134,19 @@ static func run(game: Node3D) -> Dictionary:
 	pet.kind="rime";pet.rebuild();pet.work=0.0
 	game.spawn_enemy(6);var chilly=game.enemies[-1];chilly.boss=false;chilly.node.position=game.player.position+Vector3(2,0,0);chilly.slow=0.0
 	pet.duty();checks.pet_rime=chilly.slow>=Pet.RIME_SLOW[0]-.01
+	var profile={"pet":"fairy","pet_treats":{}}
+	for id in Pet.KINDS: profile.pet_treats[id]=12
+	profile.pet_treats.rime=11
+	checks.fairy_locked=Pet.chosen(profile)=="blip"
+	profile.pet_treats.rime=12
+	pet.kind=Pet.chosen(profile);pet.stage=Pet.stage_for(Pet.saved_treats(profile,pet.kind));pet.rebuild()
+	orb.attracted=false;chilly.slow=0;game.shield_hp=0;game.hp=game.stats.maxHp*.5
+	game.spawn_pickup(game.player.position+Vector3(10,.3,0),"gold",2)
+	var gold=game.pickups[-1];gold.settled=true;gold.attracted=false
+	pet.state="follow";pet.work=0;pet.duty()
+	checks.fairy_six=pet.kind=="fairy" and pet.stage==2 and pet.state=="bite" and orb.attracted and gold.attracted and chilly.slow>=.44 and game.shield_hp>=16 and game.hp>game.stats.maxHp*.57
+	var after=game.hp;game.shield_hp=0;pet.duty()
+	checks.fairy_cooldowns=game.hp==after and game.shield_hp==0
 	# Wrench tunes a placed turret with arrows: twice as fast while he keeps it up.
 	use(game,"wrench")
 	var tool=game.equipped.filter(func(w):return w.turret)

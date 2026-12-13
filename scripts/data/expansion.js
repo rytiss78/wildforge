@@ -1,4 +1,4 @@
-// 400 distinct condition/bonus combinations plus 40 behavioral weapon variants.
+// 400 distinct condition/bonus combinations plus 42 behavioral weapon variants.
 // One positive effect per card. IDs and artwork recipes are stable across exports.
 export const CONDITIONS=[
  ['air','Skybound','while airborne','Mobility'],['ground','Trail','while grounded','Mobility'],
@@ -44,7 +44,8 @@ const pairs=[
  ['meteor','Comet Cracker',{areaScale:1.7},'Marble Rain',{extraMeteors:3}],
  ['bomb','Pumpkin Fuse',{fuse:1.8,areaScale:1.6},'Marble Mine',{fuse:.35}],
  ['turret','Staple Sentry',{extraShots:2,spread:.12},'Toaster Sentry',{payload:'fire'}],
- ['fire-turret','Pepper Sentry',{payload:'poison'},'Steam Sentry',{payload:'ice'}]
+ ['fire-turret','Pepper Sentry',{payload:'poison'},'Steam Sentry',{payload:'ice'}],
+ ['gun','Mothlight',{payload:'fire',extraBounce:1},'Belltide',{payload:'ice',extraPierce:2,shotScale:1.35}]
 ];
 export function expandContent(loot,weapons,stats,labels){
  const augments={};

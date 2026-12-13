@@ -34,6 +34,9 @@ func setup(model_name: String):
 	# Skin pattern per species (October 31): spots, stripes, scales or freckles,
 	# spread so neighbours in a biome differ; about one in eight stays plain.
 	var index=int(parts[0])*10+int(parts[1])
+	if int(parts[0])==0:
+		batched.set_shader_parameter("woodland",true)
+		batched.set_shader_parameter("brush",preload("res://assets/illustrated/clover-earth.png"))
 	var look=(index*5+int(parts[0])*3)%8
 	batched.set_shader_parameter("pattern",[1,2,3,4,1,3,0,2][look])
 	batched.set_shader_parameter("pattern_scale",[.8,1.0,1.25][(index/3)%3])

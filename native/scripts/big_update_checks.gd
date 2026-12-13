@@ -247,8 +247,13 @@ static func run(game: Node3D):
 		for offer in game.rules.offers("item",0.3,false,game.stats,hand):
 			if offer.kind!="weapon" and (offer.get("slot","item")!="item" or Loadout.CARDS.has(str(offer.effects[0].key))): mb_chest=false
 	var sorted_all=game.rules.data.loot.all(func(i):return i.slot in ["card","item","weapon_up"] and (i.slot!="card" or Loadout.CARDS.has(str(i.effects[0].key))))
+	var saved_shield=game.shield_hp
+	game.shield_hp=game.stats.shield+game.stats.jumpShield+18
+	var dew_total=game.shield_hp
 	var card_before=game.cards.duplicate();var mb_hp=game.stats.maxHp
 	game.mode="offer";game.offers=[Loadout.card_offer("maxHp",0,int(game.cards.get("maxHp",0)))];game.offer_source="level";game.choose_offer(0)
+	checks.dew_survives_reward=game.shield_hp>=dew_total
+	game.shield_hp=saved_shield
 	var counted=int(game.cards.get("maxHp",0))==int(card_before.get("maxHp",0))+1 and game.stats.maxHp>mb_hp
 	game.cards=card_before
 	checks.mb_slots=RunRules.WEAPON_CAP==4 and Loadout.CARD_SLOTS==4 and mb_weapons and mb_cards and mb_fresh_card and mb_fresh_weapon and mb_chest and sorted_all and counted
@@ -368,6 +373,14 @@ static func run(game: Node3D):
 	# Wisps (October 31): a glowing core, halo and trail, floating over the shoulder.
 	checks.pet_wisp=is_instance_valid(pet.model) and pet.model.get_node_or_null("Halo")!=null and pet.model.get_node_or_null("Trail")!=null and pet.home().y>game.player.position.y+1.2
 	pet.stage=0;pet.treats=0;pet.rebuild()
+	# Start the delivery with one settled coin outside the hero's pickup range.
+	# Loot from previous combat can otherwise award gold before Glint returns.
+	pet.drop();pet.fetched=0;pet.position=pet.home()
+	for pickup in game.pickups:
+		if is_instance_valid(pickup.node): pickup.node.queue_free()
+	game.pickups.clear()
+	var original_radius=game.stats.coinRadius
+	game.stats.coinRadius=game.rules.data.stats.coinRadius
 	pet.kind="blip";pet.rebuild()
 	var coin_at=game.player.position+Vector3(9,0,0);coin_at.y=game.world.height_at(coin_at.x,coin_at.z)+.27
 	game.spawn_pickup(coin_at,"gold",5.0);var fetch=game.pickups[-1];fetch.node.position=coin_at;fetch.settled=true;fetch.velocity=Vector3.ZERO
@@ -375,7 +388,10 @@ static func run(game: Node3D):
 	for i in range(400):
 		pet._process(1.0/60.0);game.update_pickups(1.0/60.0)
 		if game.gold>gold_before: break
-	checks.pet_fetch=pet_ok and game.gold>gold_before and pet.fetched==1
+	checks.pet_fetch=pet_ok and game.gold>gold_before and pet.fetched==1 and not game.pickups.has(fetch)
+	if not checks.pet_fetch:
+		print("GLINT ",[pet_ok,game.gold-gold_before,pet.fetched,pet.state,pet.position,game.player.position,coin_at])
+	game.stats.coinRadius=original_radius
 	# A treat pickup walked over feeds the pet; enough treats evolve it.
 	var treat_at=game.player.position+Vector3(.4,.4,0)
 	game.spawn_pickup(treat_at,"treat",float(Pet.TREATS_AT[1]));var treat=game.pickups[-1];treat.node.position=treat_at;treat.velocity=Vector3.ZERO

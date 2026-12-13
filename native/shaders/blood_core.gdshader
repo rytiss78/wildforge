@@ -28,7 +28,7 @@ void fragment() {
 	float surface=fill+sin(TIME*3.0+world_position.x*8.0)*0.009*step(0.02,fill)*step(fill,0.98);
 	float blood=(1.0-smoothstep(surface-0.008,surface+0.008,height))*step(0.002,fill);
 	float rim=pow(1.0-clamp(abs(dot(normalize(NORMAL),normalize(VIEW))),0.0,1.0),2.3);
-	vec3 red=mix(liquid_color*vec3(0.204,0.24,0.325),liquid_color,floor(height*5.0)/4.0);
+	vec3 red=mix(liquid_color*vec3(0.204,0.24,0.325),liquid_color,smoothstep(0.0,0.93,height));
 	if (!FRONT_FACING) {
 		// The far inside wall: liquid seen through the glass, a little darker.
 		if (!clear_glass) discard;
@@ -51,7 +51,11 @@ void fragment() {
 		float reflection=(1.0-smoothstep(0.019,0.037,abs(UV.x-0.18)))*smoothstep(0.30,0.48,UV.y)*(1.0-smoothstep(0.69,0.77,UV.y));
 		vec3 n=normalize(NORMAL);
 		float glass_arc=(1.0-smoothstep(0.04,0.10,abs(n.x+0.47)))*smoothstep(0.05,0.25,n.y)*(1.0-smoothstep(0.55,0.80,n.y));
-		reflection=max(reflection,glass_arc*0.85);
+		vec2 highlight=n.xy-vec2(-0.25,0.38);
+		float spark=1.0-smoothstep(0.055,0.146,length(highlight));
+		float bounce=1.0-smoothstep(0.055,0.21,length(n.xy-vec2(0.36,-0.46)));
+		color+=vec3(0.65,0.12,0.025)*bounce*blood;
+		reflection=max(spark,max(reflection,glass_arc*0.85));
 		color=mix(color,vec3(0.97,0.96,0.82),reflection*0.8);
 		// Broken bronze bezel and ink edge frame the liquid without covering its level.
 		float bezel=smoothstep(.55,.73,rim)*(1.0-smoothstep(.9,.99,rim));
@@ -64,6 +68,6 @@ void fragment() {
 		float glass=clear_glass ? 0.14+rim*0.5 : 1.0;
 		ALPHA=clamp(max(max(glass,blood*0.96),max(max(reflection*0.8,bezel*0.9),max(edge,max(meniscus*0.8,max(cracks*0.7,hit*0.5))))),0.0,1.0);
 		ROUGHNESS=clear_glass ? 0.25 : 0.85;
-		EMISSION=color*(0.025+fill*0.10)+vec3(0.96,0.77,0.5)*rim*0.16;
+		EMISSION=color*(0.025+fill*0.28)+vec3(0.96,0.77,0.5)*rim*0.16;
 	}
 }

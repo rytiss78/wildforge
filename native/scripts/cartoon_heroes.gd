@@ -43,9 +43,13 @@ static func scene(asset: String) -> Node3D:
 			b.ball(Vector3(0,.97,0),Vector3(.81,.23,.66),cape)
 			# The mantle frames the real HP shader. Split tails trail behind.
 			var cloth=s.paint(s.joint("Cape",s.body,Vector3(0,.97,.20)),"CloakPaint")
-			for i in range(7):
-				var x=(i-3)*.10
-				cloth.rod(Vector3(x,0,0),Vector3(x*1.18-.38,-.50+.06*sin(i*3.1),.36+.07*cos(i*2.0)),.078,cape.darkened(.10*(i%3)))
+			for i in range(6):
+				var last=Vector3(-.16,-i*.053,.065)
+				for k in range(1,9):
+					var t=k/8.0
+					var p=Vector3(-.16-t*(1.12+.14*cos(i*3)),.062*sin(k*.9)-i*.053*(1+t*.48)-.16*t,.065+.38*t+.04*cos(i*2))
+					cloth.panel(last,p,p-Vector3.UP*.087,last-Vector3.UP*.087,cape.darkened(.075*(i%3)+.045*(k%3)),CartoonMesh.BODY,Vector2(0,1),true)
+					last=p
 			for i in range(16):
 				var a=i*TAU/16
 				b.ball(Vector3(.27*cos(a),.73+.27*sin(a),.47),Vector3(.13,.13,.09),c("ce9146"))
@@ -54,6 +58,8 @@ static func scene(asset: String) -> Node3D:
 			h.eye(Vector3(-.1,.07,-.2),.08);h.eye(Vector3(.11,.06,-.2),.07,Vector3(.3,0,-1))
 			for x in [-.1,.11]: h.ball(Vector3(x,.12,-.21),Vector3(.2,.07,.12),c("e8b81f"))
 			h.ball(Vector3(0,.18,.02),Vector3(.45,.17,.42),duck)
+			for i in range(3):
+				h.spike(Vector3(0,.16,.03),Vector3(.13*(i-1),.29-.03*i,.24+i*.044),.081,duck)
 			h.spike(Vector3(0,.22,.02),Vector3(-.12,.34,.12),.085,duck)
 			for x in [-.05,.05]: h.spike(Vector3(x,-.08,-.32),Vector3(x,-.17,-.33),.02,TOOTH)
 			s.make_arms(Vector3(.38,.82,0),.26,.07,duck,duck,1.1);s.make_legs(Vector3(.13,.3,0),.18,.06,c("ff8a2b"),c("ff8a2b"))
