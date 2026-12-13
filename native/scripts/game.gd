@@ -23,7 +23,6 @@ var sound: RunSound
 var player: CharacterBody3D
 var avatar: Node3D
 var camera: Camera3D
-var pixel_view: PixelView
 var hero: Dictionary
 var stats: Dictionary
 var mode = "start"
@@ -317,9 +316,6 @@ func _ready():
 	camera.current = true
 	camera.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var listener=AudioListener3D.new();camera.add_child(listener);listener.make_current()
-	# Pixel-Destiny look lives in the authored assets, not a screen filter:
-	# the 4x blit stays an opt-in companion (Settings > Pixel render).
-	if bool(career.data.settings.get("pixelRender",false)): set_pixel_render(true)
 	projectile_mesh.radius = .1
 	projectile_mesh.height = .2
 	projectile_mesh.radial_segments = 8
@@ -508,27 +504,6 @@ func clear_entities():
 		remove_meta("aura_node")
 	if is_instance_valid(blood_rain): blood_rain.visible=false
 
-# Opt-in companion (task 5/5b): wraps the live camera into a quarter-size
-# SubViewport and blits it crisp over the window. The Settings toggle owns
-# this; the shared Environment resource keeps sky/fog live across realm
-# rebuilds via _rebind_pixel_env().
-func set_pixel_render(value: bool) -> void:
-	if value:
-		if pixel_view == null:
-			pixel_view = PixelView.new()
-			pixel_view.name = "PixelView"
-			add_child(pixel_view)
-		if not pixel_view.enabled():
-			pixel_view.wrap(camera, world.environment if is_instance_valid(world) else null)
-	elif pixel_view != null and pixel_view.enabled():
-		pixel_view.unwrap()
-
-
-func _rebind_pixel_env() -> void:
-	if pixel_view != null and pixel_view.enabled() and is_instance_valid(world):
-		pixel_view.set_environment(world.environment)
-
-
 func start_run(shared_seed: int=-1):
 	hero_rolled=false
 	if coop.active and coop.hosting and not run_active and not coop.can_start(): hud.tell("Every player must be Ready before starting.");return
@@ -647,7 +622,6 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	tier = RealmWorld.tier(realm)
 	realm_difficulty = 1.08 + tier * 0.45
 	world.build(realm,seed_value)
-	_rebind_pixel_env()
 	# Per-map weather (December 8): one light roll per map, derived from the run
 	# seed so every co-op peer rolls the same weather. The world takes its looks.
 	weather = WeatherBook.roll(seed_value, index)
@@ -1213,7 +1187,7 @@ func random_spawn(radius: float,anchor: Vector3=Vector3.INF) -> Vector3:
 	p.y = world.height_at(p.x,p.z)
 	return p
 
-func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1):
+func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1,pack_species: int=-1):
 	if coop.active and not coop.hosting: return
 	if not boss and not make_spawn_room(): return
 	var p=random_spawn(radius,anchor)
@@ -1224,7 +1198,7 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 		p.x=-sin(p.z*.035)*9;p.y=world.height_at(p.x,p.z)
 	world.ensure_ground(p)
 	var biome=world.biome_at(p)
-	var species=CreatureBook.pick(biome,rules.rng)
+	var species=CreatureBook.entry(biome,pack_species) if pack_species>=0 else CreatureBook.pick(biome,rules.rng)
 	# Elites ramp in: none in the first island's opening 90 seconds, then 4% rising to 8%.
 	var elite_chance=0.0 if realm==0 and realm_time<90 else lerpf(.04,.08,clampf(realm_time/300.0,0,1))
 	var elite=not boss and not structure and rules.rng.randf()<elite_chance
@@ -1657,6 +1631,7 @@ func fire(weapon: Dictionary, origin: Vector3):
 		var damage = base_damage*rage*(stat("critPower") if critical else 1.0)
 		projectiles.append({"node":node,"velocity":aim.rotated(Vector3.UP,spread)*stat("projectileSpeed"),"damage":damage,"critical":critical,"life":2.0 if kind=="boomerang" else float(mods.get("fuse",1)) if kind=="bomb" else effective_range/stat("projectileSpeed")+0.25,"kind":kind,"weapon_id":weapon.id,"payload":mods.get("payload",""),"area_scale":mods.get("areaScale",1),"hit":[],"hit_radius":.1*minf(2.5,stat("size"))*float(mods.get("shotScale",1)),"pierce":int(stats.pierce)+int(mods.get("extraPierce",0))+(8 if kind=="rail" else 3 if kind=="harpoon" else 2+int(stats.boomerangPierce) if kind=="boomerang" else 0),"bounce":int(stats.ricochet)+int(mods.get("extraBounce",0))+(3+int(stats.discBounces) if kind=="disc" else 0),"return":stats.boomerang>0 or kind=="boomerang" or mods.get("returning",false),"return_clock":.55})
 		projectiles[-1].evolved=weapon.get("evolved",false)
+		projectiles[-1].rank=int(weapon.get("rank",1))
 		ShotFx.launch(projectiles[-1],kind,critical)
 	if projectiles.size() > 140:
 		for i in range(projectiles.size()-140): projectiles[0].node.queue_free();projectiles.pop_front()
@@ -2328,7 +2303,10 @@ func update_combat(delta: float):
 	update_melee(delta)
 	WeaponActs.tick(self,delta)
 	spawn_clock -= delta
-	if spawn_clock <= 0 and (realm<RealmWorld.ARENA or events.get("eclipse",false) and not events.get("final_ceremony",false)):
+	var overtime=events.get("eclipse",false)
+	if spawn_clock<=0 and overtime and not events.get("final_ceremony",false) and update.beacon_state!="defending":
+		Journey.spawn_tide(self)
+	elif spawn_clock<=0 and realm<RealmWorld.ARENA and (not overtime or update.beacon_state=="defending"):
 		var swarm = events.get("swarm_until",0.0)>realm_time or update.beacon_state=="defending"
 		# The opening 90 seconds of an island ramp up before the full spawn rate.
 		# Post-90s count 3 -> 2 (December 6, difficulty tuning): the spawn ramp
@@ -2341,13 +2319,17 @@ func update_combat(delta: float):
 		var budget=int(update.beacon_budget) if update.beacon_state=="defending" else int(events.get("wave_budget",0))
 		if swarm: count=mini(count,budget)
 		# Further out than the old 18-25 m, so the hero sees them coming.
-		for i in range(count): spawn_enemy(randf_range(28,38))
+		for i in range(count):
+			var pick=-1
+			if swarm and realm>=3 and update.beacon_state!="defending":
+				pick=Journey.PACKS[realm][(budget-i)%4]
+			spawn_enemy(randf_range(28,38),false,Vector3.INF,false,false,-1,pick)
 		if update.beacon_state=="defending": update.beacon_budget=maxi(0,update.beacon_budget-count)
 		elif swarm: events.wave_budget=maxi(0,budget-count)
 		spawn_clock = maxf(.4,.95-realm_time*.0005)*(1.0/1.35 if swarm else 1.7)/(1.0+dare())
 	if realm<RealmWorld.ARENA and (not coop.active or coop.hosting):
-		formation_clock-=delta
-		if formation_clock<=0:
+		if not overtime: formation_clock-=delta
+		if not overtime and formation_clock<=0:
 			spawn_formation();formation_clock=105.0
 	crowd_build()
 	update_garden(delta)
@@ -2722,7 +2704,7 @@ func update_events():
 	Journey.tick(self)
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return
-	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("WAVE CLEARED",3)
+	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("REGROUP" if events.get("eclipse",false) else "WAVE CLEARED",3)
 	# Six-minute maps (big update MB): two wardens and two waves per map.
 	for item in EVENT_SCHEDULE:
 		if realm_time>=item[0] and not events.has(item[1]):
@@ -3021,7 +3003,6 @@ func golden_scene():
 	realm=0
 	realm_time=0
 	world.build(0,407)
-	_rebind_pixel_env()
 	player.position=Vector3(0,0,0)
 	player.velocity=Vector3.ZERO
 	# Hero faces right (camera looks from +Z towards -Z, hero looks right = PI)

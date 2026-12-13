@@ -1,10 +1,9 @@
 extends Node
 class_name RunSound
 
-const BAR_LOOP = 16.0 * 60.0 / 144.0
-# Main music (October 24, user request for new phonk): the drift-phonk set made by
-# scripts/make-phonk-music.py. The earlier set (phonk_*) stays on disk.
-const MUSIC="phonk2_"
+# Four bars of Glass Horizon (scripts/glass-score.mjs).
+const BAR_LOOP=8.0
+const MUSIC="glass_"
 var settings: Dictionary
 var voice = AudioStreamPlayer3D.new()
 var drums = AudioStreamPlayer.new()
@@ -92,7 +91,7 @@ func setup(options: Dictionary):
 		AudioServer.add_bus_effect(sky_bus,reverb)
 	voice.bus="SkyVoice";voice.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED;voice.max_distance=120;voice.panning_strength=.65
 	for player in [voice,drums,rhythm,lead,synth,boss_melody,atmosphere,eclipse_music,hunt_player]: add_child(player)
-	boss_melody.stream=make_boss_motif()
+	boss_melody.stream=stream(MUSIC+"boss")
 	for channel in [step_player,engine_player]:
 		channel.unit_size=5;channel.max_distance=32;add_child(channel)
 	engine_player.stream=make_supra_engine()
@@ -102,11 +101,6 @@ func setup(options: Dictionary):
 	for i in range(2):
 		var channel=AudioStreamPlayer3D.new();channel.unit_size=5;channel.max_distance=40;channel.max_db=0;add_child(channel);creature_pool.append(channel)
 	noggin_voice.unit_size=12;noggin_voice.max_distance=140;noggin_voice.max_db=0;add_child(noggin_voice)
-
-# This map's own music stems ("" in the Red Moon arena: the main set).
-func map_music() -> String:
-	var realm=int(get_parent().realm) if get_parent()!=null and "realm" in get_parent() else 0
-	return "map%d_" % realm if realm<RealmWorld.ARENA else ""
 
 func stream(name: String) -> AudioStream:
 	if not cache.has(name): cache[name] = load("res://assets/music/" + name + ".wav")
@@ -152,14 +146,13 @@ func play_phrase():
 	var riff = arrangement[phrase % arrangement.size()]
 	var volume = 0.0 if eclipse_active else float(settings.music)
 	for player in [drums,rhythm,lead,synth]: player.volume_db = linear_to_db(maxf(.0001, volume))-MUSIC_TRIM
-	drums.stream = stream(MUSIC+("boss_drums" if boss else "drums"))
-	# Each biome map has its own key, lead, bass and pad (make-map-music.py,
-	# user November 3); the Red Moon keeps the main set. A little quieter.
-	var own=map_music()
-	rhythm.stream = stream(own+"bass_"+str(riff) if own!="" else MUSIC+"bass_"+str(riff))
-	lead.stream = stream(own+"lead_"+str(riff) if own!="" else MUSIC+"bell_"+str(riff))
-	synth.stream = stream(own+"air" if own!="" else MUSIC+"air_0")
-	if own!="": rhythm.volume_db-=2;lead.volume_db-=2
+	var island=clampi(int(get_parent().realm),0,7)
+	drums.stream=stream(MUSIC+("beat1" if boss or riff>=2 else "beat0"))
+	rhythm.stream=stream(MUSIC+("bass1" if riff>=2 else "bass0"))
+	lead.stream=stream(MUSIC+"line"+str(island))
+	lead.volume_db-=5 if riff in [1,5] else 0
+	synth.stream=stream(MUSIC+"air")
+	rhythm.volume_db-=2;lead.volume_db-=2
 	drums.volume_db-=7 if genre=="cyber" else 3
 	rhythm.volume_db-=5
 	lead.volume_db-=12 if genre=="cyber" else 7
@@ -183,55 +176,15 @@ func hunt_music(remaining: float):
 	if wanted!=hunt_active:
 		hunt_active=wanted
 		if hunt_active:
-			if hunt_player.stream==null: hunt_player.stream=make_hunt_loop()
+			if hunt_player.stream==null:
+				var loop=stream(MUSIC+"hunt").duplicate() as AudioStreamWAV
+				loop.loop_mode=AudioStreamWAV.LOOP_FORWARD;loop.loop_end=roundi(loop.get_length()*loop.mix_rate)
+				hunt_player.stream=loop
 			hunt_player.pitch_scale=1.0;hunt_player.play()
 		else: hunt_player.stop()
 	if not hunt_active: return
 	hunt_player.volume_db=linear_to_db(maxf(.0001,float(settings.music)))-4-MUSIC_TRIM
 	hunt_player.pitch_scale=1.0+clampf((20.0-remaining)/20.0,0.0,1.0)*.3
-
-# Two bars at 140 BPM: low toms and a kick on a tribal pattern, a shaker, and a
-# brass horn call in E minor over the second bar.
-static func make_hunt_loop() -> AudioStreamWAV:
-	var audio=AudioStreamWAV.new();audio.mix_rate=22050;audio.format=AudioStreamWAV.FORMAT_16_BITS
-	var beat=60.0/140.0;var duration=beat*8.0;var samples=int(duration*audio.mix_rate)
-	var bytes=PackedByteArray();bytes.resize(samples*2)
-	var noise=RandomNumberGenerator.new();noise.seed=4141
-	var drums=[[0.0,55.0,1.0],[1.5,82.0,.7],[2.0,55.0,1.0],[3.0,98.0,.8],[3.5,82.0,.6],[4.0,55.0,1.0],[5.5,82.0,.7],[6.0,55.0,1.0],[6.5,98.0,.7],[7.0,110.0,.8],[7.5,123.0,.8]]
-	var horn=[[4.0,164.81,1.0],[5.0,196.0,.5],[5.5,246.94,1.0],[6.5,220.0,.5],[7.0,164.81,1.0]]
-	for i in range(samples):
-		var t=float(i)/audio.mix_rate;var sample=0.0
-		for hit in drums:
-			var age=t-hit[0]*beat
-			if age>=0 and age<.45: sample+=sin(TAU*hit[1]*age*(1.0-age*.8))*exp(-age*9.0)*.42*hit[2]
-		var shake=fposmod(t,beat*.5)
-		sample+=noise.randf_range(-1,1)*exp(-shake*38.0)*.05
-		for note in horn:
-			var age=t-note[0]*beat;var length=note[2]*beat
-			if age>=0 and age<length:
-				var swell=minf(1.0,age*18.0)*pow(maxf(0.0,1.0-age/length),.6)
-				var f: float=note[1]
-				sample+=(sin(TAU*f*age)+.5*sin(TAU*f*2.0*age)+.3*sin(TAU*f*3.0*age)+.15*sin(TAU*f*4.0*age))*.07*swell
-		bytes.encode_s16(i*2,int(clampf(sample,-.9,.9)*32767))
-	audio.data=bytes;audio.loop_mode=AudioStreamWAV.LOOP_FORWARD;audio.loop_begin=0;audio.loop_end=samples
-	return audio
-
-static func make_boss_motif() -> AudioStreamWAV:
-	var audio=AudioStreamWAV.new();audio.mix_rate=22050;audio.format=AudioStreamWAV.FORMAT_16_BITS
-	var duration=BAR_LOOP;var samples=int(duration*audio.mix_rate)
-	var bytes=PackedByteArray();bytes.resize(samples*2)
-	# D minor motif, 16 notes across one phrase. Each note fades before the next.
-	var notes=[293.66,349.23,440.0,293.66,261.63,220.0,261.63,174.61,293.66,349.23,440.0,523.25,466.16,349.23,293.66,220.0]
-	var beat=duration/16.0
-	for i in range(samples):
-		var t=float(i)/audio.mix_rate
-		var index=mini(notes.size()-1,int(t/beat))
-		var phase=fposmod(t,beat);var envelope=minf(1,phase*85.0)*pow(maxf(0,1-phase/beat),1.9)
-		var frequency=notes[index]
-		var sample=(sin(TAU*frequency*t)+.24*sin(TAU*frequency*2*t)+.08*sin(TAU*frequency*3*t))*.19*envelope
-		bytes.encode_s16(i*2,int(clampf(sample,-.9,.9)*32767))
-	audio.data=bytes
-	return audio
 
 func tick(delta: float, playing: bool, has_boss: bool):
 	achievement_voice.volume_db=linear_to_db(maxf(.0001,float(settings.sfx)))-3
@@ -240,7 +193,7 @@ func tick(delta: float, playing: bool, has_boss: bool):
 	if eclipse_wanted!=eclipse_active:
 		eclipse_active=eclipse_wanted
 		if eclipse_active:
-			if not is_instance_valid(eclipse_music.stream): eclipse_music.stream=load("res://assets/music/eclipse_game_mix.wav") as AudioStreamWAV
+			if not is_instance_valid(eclipse_music.stream): eclipse_music.stream=stream(MUSIC+"eclipse") as AudioStreamWAV
 			if is_instance_valid(eclipse_music.stream):
 				eclipse_music.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD;eclipse_music.stream.loop_begin=0;eclipse_music.stream.loop_end=roundi(eclipse_music.stream.get_length()*eclipse_music.stream.mix_rate)
 				eclipse_music.play()
@@ -268,7 +221,7 @@ func tick(delta: float, playing: bool, has_boss: bool):
 	var realm_index=int(get_parent().realm)
 	if active and theme_realm!=realm_index:
 		theme_realm=realm_index
-		var theme=stream(map_music()+"air" if map_music()!="" else MUSIC+"air_2").duplicate() as AudioStreamWAV
+		var theme=stream(MUSIC+"air").duplicate() as AudioStreamWAV
 		theme.loop_mode=AudioStreamWAV.LOOP_FORWARD;theme.loop_begin=0;theme.loop_end=roundi(theme.get_length()*theme.mix_rate)
 		atmosphere.stream=theme;atmosphere.play();atmosphere.stream_paused=not playing
 	atmosphere.volume_db=-80 if eclipse_active or boss or hunt_active else linear_to_db(maxf(.0001,float(settings.music)))-(24 if boss else 18)-MUSIC_TRIM

@@ -1666,17 +1666,14 @@ func settings_menu():
 	for channel in [["music","Music"],["sfx","Effects"],["voice","Voice"]]:
 		settings_slider(sound,channel[1],float(game.career.data.settings[channel[0]]),0.0,1.0,func(value): game.career.data.settings[channel[0]]=value;game.career.dirty=true)
 	var styles=HBoxContainer.new();styles.add_theme_constant_override("separation",8)
-	for genre in [["metal","Phonk"],["cyber","Soft"]]:
+	for genre in [["metal","Full"],["cyber","Soft"]]:
 		var pick=button(genre[1],func(): game.career.data.settings.genre=genre[0];game.career.dirty=true;game.sound.start(randi());settings_menu())
 		if str(game.career.data.settings.get("genre","metal"))==genre[0]: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		styles.add_child(pick)
-	settings_row(sound,"Music style",styles)
+	settings_row(sound,"Music mix",styles)
 	var screen=settings_section(left,"SCREEN")
 	for setting in [["shake","Screen shake",0.0],["flashes","Flashes",0.0],["particles","Particles",.25]]:
 		settings_slider(screen,setting[1],float(game.career.data.settings.get(setting[0],1.0)),setting[2],1.0,func(value): game.career.data.settings[setting[0]]=value;game.career.dirty=true;EffectDetail.load_settings(game.career.data.settings))
-	# Opt-in companion: the pixel look is authored into models and textures;
-	# this toggle only adds the 4x blit on top for players who want it.
-	settings_toggle(screen,"Pixel render",bool(game.career.data.settings.get("pixelRender",false)),func(value): game.career.data.settings.pixelRender=value;game.career.dirty=true;game.set_pixel_render(value))
 	var controls=settings_section(right,"CONTROLS")
 	settings_slider(controls,"Camera speed",float(game.career.data.settings.lookSensitivity),.3,2.0,func(value): game.career.data.settings.lookSensitivity=value;game.career.dirty=true)
 	settings_toggle(controls,"Invert camera",bool(game.career.data.settings.invertLook),func(value): game.career.data.settings.invertLook=value;game.career.dirty=true)

@@ -63,8 +63,34 @@ static func get_model(biome: int,index: int) -> Dictionary:
 	if cache.has(key): return cache[key]
 	var m=CartoonMesh.new()
 	var skin=build(m,biome,index)
+	crest(m,index,skin)
 	cache[key]={"mesh":m.commit(),"height":m.height(),"orb":m.orb,"orb_radius":m.orb_radius,"orb_body":m.orb_body,"skin":skin}
 	return cache[key]
+
+# Block silhouettes are baked into the species mesh. Keep the centre open for HP.
+static func crest(m: CartoonMesh,index: int,skin: Color):
+	var h=m.height()
+	var trim=skin.darkened(.58)
+	for side in [-1,1]:
+		match index:
+			1,4: # Swept flight feathers, narrow for the tiny skitterers.
+				var width=.15 if index==4 else .22
+				for k in range(4):
+					var pos=Vector3(side*(.24+k*width),.54+.09*k,.12+.07*k)
+					m.box(pos*h,Vector3(width,.13,.36-.06*k)*h,trim)
+					m.box((pos+UP*.07)*h,Vector3(width,.05,.33-.06*k)*h,c("79f6fc"))
+			2,8: # Battlements on the outer edges of the shell.
+				for k in range(3):
+					var pos=Vector3(side*(.23+.085*k),.73-.09*k,.04)
+					m.box(pos*h,Vector3(.14,.26,.42)*h,trim)
+					m.box((pos+UP*.13)*h,Vector3(.14,.045,.42)*h,c("ffd96c"))
+			3,9: # Twin poison reservoirs with square stoppers.
+				m.box(Vector3(side*.24,.65,.16)*h,Vector3(.15,.43,.15)*h,trim)
+				m.box(Vector3(side*.24,.85,.16)*h,Vector3(.12,.15,.12)*h,c("cbff51"))
+				m.box(Vector3(side*.24,.94,.16)*h,Vector3(.09,.04,.09)*h,INK)
+			5: # Forward hooked tines.
+				for k in range(4):
+					m.box(Vector3(side*(.21+k*.045),.6+k*k*.018,-.12-k*.105)*h,Vector3(.09,.10,.14)*h,c("ff784c") if k<3 else TOOTH)
 
 static func build(m: CartoonMesh,biome: int,index: int) -> Color:
 	match biome*10+index:

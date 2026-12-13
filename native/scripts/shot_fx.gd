@@ -46,9 +46,15 @@ static func launch(shot: Dictionary,kind: String,critical: bool=false):
 	var trail=MeshInstance3D.new();trail.mesh=tracer_quad;trail.top_level=true
 	trail.material_override=tracer_paint(Color("ffd35a") if critical else look.color)
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;trail.visible=false
+	var steps=clampi(int(shot.get("rank",1))-1,0,8)
+	if steps>0 and kind in ["gun","shotgun","rail","harpoon","turret"]:
+		shot.node.scale.z*=1.0+.18*steps
+	if steps>0 and not critical:
+		var accent=[Color("67edff"),Color("ffbe42"),Color("ff76dd")][int((steps-1)/3)]
+		trail.material_override=tracer_paint(look.color.lerp(accent,.65))
 	# Evolved weapons fire gilded shots: a wider trail tinted toward gold.
 	if shot.get("evolved",false): trail.material_override=tracer_paint((Color("ffd35a") if critical else look.color).lerp(Color("ffe9a0"),.55))
-	shot.node.add_child(trail);shot.trail=trail;shot.trail_width=look.width*(1.5 if critical else 1.0)*(2.0 if shot.get("evolved",false) else 1.0)
+	shot.node.add_child(trail);shot.trail=trail;shot.trail_width=look.width*(1.0+.08*steps)*(1.5 if critical else 1.0)*(2.0 if shot.get("evolved",false) else 1.0)
 
 # Called every frame after the shot moved.
 static func follow(g: Node3D,shot: Dictionary,velocity: Vector3,delta: float):

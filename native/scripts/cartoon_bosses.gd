@@ -110,4 +110,41 @@ static func scene(asset: String) -> Node3D:
 					var at=base.lerp(tip,.35+k*.25);h.rod(at,at+Vector3(side*.25,.3,-.1+k*.05),.04,c("c9a06a"))
 			s.make_arms(Vector3(.75,1.95,0),.95,.12,c("8a6a3a"),moss,1.2);s.make_legs(Vector3(.35,.62,0),.55,.15,c("8a6a3a"),c("5a4a2a"))
 			s.orb(Vector3(0,1.35,0),.62,null,true)
+	mantle(b,int(asset.right(1)))
 	return s.finish()
+
+# Each warden carries a different stepped silhouette behind its glass core.
+static func mantle(b: CartoonMesh,id: int):
+	var palettes=["66ffff","ffd866","ff7942","b9ff8a","d6ff3d","79aaff","ff465c","caffbf"]
+	var light=c(palettes[id])
+	var dark=light.darkened(.72)
+	for side in [-1,1]:
+		match id:
+			0: # Signal bars
+				for i in range(4):
+					var x=side*(.66+i*.18)
+					b.box(Vector3(x,1.95+i*.12,.24),Vector3(.16,.42+i*.24,.24),dark)
+					b.box(Vector3(x,2.17+i*.24,.24),Vector3(.16,.12,.24),light)
+			1: # Bell skirt
+				for i in range(5):
+					b.box(Vector3(side*(.64+i*.15),1.25-i*.13,.12),Vector3(.22,.24,.64),light if i==4 else dark)
+			2: # Hanging lanterns
+				b.box(Vector3(side*.76,1.92,.22),Vector3(1.12,.13,.2),dark)
+				for i in range(2):
+					var x=side*(.88+i*.39)
+					b.box(Vector3(x,1.6-i*.2,.22),Vector3(.07,.65+i*.4,.07),dark)
+					b.box(Vector3(x,1.23-i*.4,.22),Vector3(.26,.41,.26),light)
+			3: # Processional banners
+				b.box(Vector3(side*.89,1.72,.35),Vector3(.1,2.42,.12),dark)
+				for i in range(4):
+					b.box(Vector3(side*(.99+.15*i),2.29+.12*i,.35),Vector3(.15,1.04-.24*i,.12),light if i%2 else dark)
+			4,5,6,7:
+				for i in range(6):
+					var p=Vector3(side*(.48+i*.16),1.7,.32)
+					match id:
+						4: p.y+=sin(i*1.35)*.48
+						5: p.y+=i*.26
+						6: p.y-=i*.16;p.z-=i*.21
+						7: p.y+=floor(i*.5)*.4
+					b.box(p,Vector3(.23,.58,.24),dark)
+					b.box(p+Vector3.UP*.32,Vector3(.17,.18 if id!=6 else .45,.17),light)

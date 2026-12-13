@@ -215,6 +215,7 @@ static func shot(g,weapon: Dictionary,kind: String,node: Node3D,origin: Vector3,
 	g.add_child(node);node.position=origin;node.scale*=grow
 	node.look_at(origin+velocity)
 	var entry={"node":node,"velocity":velocity,"damage":damage*rage*(g.stat("critPower") if critical else 1.0),"critical":critical,"life":reach/g.stat("projectileSpeed")+.25,"kind":kind,"weapon_id":str(weapon.id),"payload":m.get("payload",""),"area_scale":m.get("areaScale",1),"hit":[],"hit_radius":radius*grow,"pierce":int(g.stats.pierce)+int(m.get("extraPierce",0))+pierce_bonus,"bounce":int(g.stats.ricochet)+int(m.get("extraBounce",0)),"return":g.stats.boomerang>0 or m.get("returning",false),"return_clock":.55,"evolved":weapon.get("evolved",false)}
+	entry.rank=int(weapon.get("rank",1))
 	g.projectiles.append(entry)
 	ShotFx.launch(entry,kind,critical)
 	return entry

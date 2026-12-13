@@ -9,7 +9,15 @@ func _draw():
 		draw_string(font,Vector2(48,435),str(game.events.get("announcement_detail","")),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("fff8de"))
 	if game.events.get("eclipse",false):
 		draw_style_box(game.hud.style(Color("592e47"),Color("e38d6c"),5),Rect2(32,332,310,30))
-		draw_string(font,Vector2(42,354),"ECLIPSE · threat %d" % (int(game.events.get("eclipse_stage",1))),HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("ffdf9a"))
+		var stage=maxi(1,int(game.events.get("eclipse_stage",1)))
+		var caption="ECLIPSE %d" % stage
+		if game.events.has("swarm_until") and not game.events.get("final_ceremony",false):
+			var remaining=float(game.events.swarm_until)-game.realm_time
+			var regroup=remaining<=0 or int(game.events.get("wave_budget",1))<=0
+			var label="REGROUP" if regroup else game.Journey.TITLES[(stage-1)%3]
+			if regroup: remaining+=6 if game.realm==RealmWorld.ARENA else 14
+			caption+="  /  %s  %ds" % [label,maxi(0,ceili(remaining))]
+		draw_string(font,Vector2(42,354),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("ffdf9a"))
 	if game.Hunt.state(game)=="active":
 		draw_style_box(game.hud.style(Color("362742"),Color("c094d9"),5),Rect2(32,278,310,44))
 		draw_string(font,Vector2(42,298),"HUNT  %d / 3    ·    %ds" % [game.events.get("hunt_kills",[]).size(),maxi(0,ceili(float(game.events.get("hunt_deadline",0))-game.realm_time))],HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("efcaff"))

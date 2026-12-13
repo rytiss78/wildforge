@@ -57,7 +57,9 @@ static func facet(arrays: Array) -> Array:
 	var nv=PackedVector3Array();var nn=PackedVector3Array();var ni=PackedInt32Array()
 	for i in range(0,idx.size(),3):
 		var a=verts[idx[i]];var b=verts[idx[i+1]];var c=verts[idx[i+2]]
-		var n=(b-a).cross(c-a)
+		# Godot's front faces wind clockwise. Inward normals turn the
+		# entire visible surface into a rim highlight and shrink the ink.
+		var n=(c-a).cross(b-a)
 		if n.length()<1e-9: continue
 		n=n.normalized()
 		var base=nv.size()

@@ -45,7 +45,10 @@ static func run(g):
 	preload("res://scripts/combat_tactics.gd").ranged_attack(g,enemy,g.player.position)
 	# One mark per shot since October 25 (three filled the ground).
 	checks.readable_ranged=g.hazards.size()==1 and g.hazards[0].life>=1.0
+	# The December balance pass lengthened the fuse to 1.2 s.
 	var hp=g.hp;g.invulnerable=0;g.update_combat(1.1)
+	checks.ranged_warning=is_equal_approx(g.hp,hp) and g.hazards.size()==1
+	g.update_combat(.11)
 	checks.ranged_damage=g.hp<=hp-23
 	clear(g.hazards);g.invulnerable=0;hp=g.hp
 	preload("res://scripts/combat_tactics.gd").ranged_attack(g,enemy,g.player.position)

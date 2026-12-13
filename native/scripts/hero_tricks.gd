@@ -182,6 +182,9 @@ static func shout(g) -> bool:
 
 # A big comic word over the hero's head.
 static func word(g,text: String,color: Color=Color("ffe14d")):
+	# Additional concentric bursts mark perk milestones on every successful cast.
+	for tier in range(mini(3,int(g.level/5))):
+		CombatInk.wave(g,g.player.position,1.4+tier*.85,[Color("67edff"),Color("ffbf43"),Color("f879ed")][tier])
 	var label=Label3D.new();label.text=text;label.font_size=72;label.pixel_size=.012;label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate=color;label.outline_modulate=Color("1b1a24");label.outline_size=14;label.no_depth_test=true
 	g.add_child(label);label.position=g.player.position+Vector3.UP*2.6

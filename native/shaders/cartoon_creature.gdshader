@@ -17,7 +17,7 @@ uniform vec3 tint = vec3(1.0);
 uniform float corruption = 0.0;
 uniform float dissolve = 0.0;
 uniform vec3 rim_color = vec3(1.0, 0.85, 0.6);
-uniform float rim_strength = 0.9;
+uniform float rim_strength = 0.38;
 uniform float self_light = 0.25;
 uniform int pattern = 0;
 uniform float pattern_scale = 1.0;
@@ -31,55 +31,17 @@ void vertex() {
 	VERTEX = creature_deform(VERTEX, UV2, UV);
 }
 
-vec3 hash3(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-	return fract(sin(p) * 43758.5453);
-}
-
-float value_noise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash3(i).x, b = hash3(i + vec3(1, 0, 0)).x, c = hash3(i + vec3(0, 1, 0)).x, d = hash3(i + vec3(1, 1, 0)).x;
-	float e = hash3(i + vec3(0, 0, 1)).x, g = hash3(i + vec3(1, 0, 1)).x, h = hash3(i + vec3(0, 1, 1)).x, k = hash3(i + vec3(1, 1, 1)).x;
-	return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), mix(mix(e, g, f.x), mix(h, k, f.x), f.y), f.z);
-}
-
-// Distances to the nearest and second-nearest jittered cell point.
-vec2 cells(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	float d1 = 8.0;
-	float d2 = 8.0;
-	for (int x = -1; x <= 1; x++) {
-		for (int y = -1; y <= 1; y++) {
-			for (int z = -1; z <= 1; z++) {
-				vec3 o = vec3(float(x), float(y), float(z));
-				vec3 r = o + hash3(i + o) * 0.8 + 0.1 - f;
-				float d = dot(r, r);
-				if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
-			}
-		}
-	}
-	return sqrt(vec2(d1, d2));
-}
-
-// 0..1: how strongly the pattern marks this point.
+// Object-space pixels keep their place through animation. Integer motifs
+// replace the 27-neighbour search and interpolated noise on each fragment.
 float skin_mark(vec3 q) {
-	if (pattern == 1) {
-		vec2 c = cells(q * 3.6);
-		return 1.0 - smoothstep(0.36, 0.44, c.x);
-	} else if (pattern == 2) {
-		float wave = sin(q.y * 11.0 + value_noise(q * 2.0) * 4.0 + q.x * 1.6);
-		return smoothstep(0.35, 0.55, wave);
-	} else if (pattern == 3) {
-		vec2 c = cells(q * 5.0);
-		return 1.0 - smoothstep(0.06, 0.14, c.y - c.x);
-	} else if (pattern == 4) {
-		vec2 c = cells(q * 8.0);
-		float freckle = 1.0 - smoothstep(0.22, 0.3, c.x);
-		return max(freckle, smoothstep(0.62, 0.8, value_noise(q * 1.8)) * 0.6);
-	}
+	vec3 tile = floor(q * 10.0);
+	float row = tile.y;
+	float column = tile.x + tile.z;
+	vec2 cell = mod(vec2(column, row), 6.0) - 2.5;
+	if (pattern == 1) return 1.0 - step(2.1, abs(cell.x) + abs(cell.y));
+	if (pattern == 2) return step(4.0, mod(row + floor(column * 0.5), 6.0));
+	if (pattern == 3) return step(4.5, mod(row + abs(cell.x), 6.0));
+	if (pattern == 4) return step(10.0, mod(column * 3.0 + row * 7.0, 11.0));
 	return 0.0;
 }
 
@@ -107,9 +69,7 @@ void fragment() {
 		float bright = dot(paint, vec3(0.299, 0.587, 0.114));
 		// Dark marks on light skin, light marks on dark skin; hue-shifted toward violet.
 		vec3 marked = bright > 0.08 ? paint * vec3(0.52, 0.46, 0.62) : paint * 2.2 + vec3(0.04, 0.03, 0.06);
-		paint = mix(paint, marked, mark * 0.85);
-		// Soft mottling everywhere on skin so no surface is perfectly flat.
-		paint *= mix(1.0, 0.8 + 0.36 * value_noise(q * 3.5), skin);
+		paint = mix(paint, marked, mark * 0.68);
 		// Countershading: belly up to 22% lighter, back darker, feet in shade.
 		vec3 n = normalize(local_normal);
 		paint *= mix(1.0, 1.0 + 0.22 * clamp(-n.y, 0.0, 1.0) - 0.14 * clamp(n.y, 0.0, 1.0), skin);

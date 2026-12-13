@@ -138,9 +138,7 @@ static func tick(g):
 		if not g.events.get("final_ceremony",false):
 			var stage=1+int((g.realm_time-float(g.events.get("eclipse_started",g.realm_time)))/30)
 			if stage>int(g.events.get("eclipse_stage",0)):
-				g.events.eclipse_stage=stage
-				for enemy in g.enemies:EclipseCorruption.apply(enemy,stage)
-				g.events.swarm_until=g.realm_time+30;g.events.wave_active=true;g.events.wave_budget=60+stage*10
+				g.Journey.tide(g,stage,float(g.events.eclipse_started)+(stage-1)*30,true)
 		return
 	if not titan.is_empty() and not g.events.get("final_intro",false): ColossusFight.tick(g,titan)
 	if g.events.get("final_intro",false) or not titan.is_empty():return

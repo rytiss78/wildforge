@@ -25,6 +25,13 @@ static func play(g,rigs: Array,seconds: float,movement: Vector3=Vector3.ZERO):
 static func run(g):
 	AudioServer.set_bus_volume_db(0,-80)
 	var checks={"species":true,"orbs":true,"materials":true}
+	# A sphere's outward normals point away from its centre on every facet.
+	var sphere=CartoonMesh.template("ball")
+	checks.outward_normals=true
+	for i in range(sphere[Mesh.ARRAY_VERTEX].size()):
+		if sphere[Mesh.ARRAY_VERTEX][i].dot(sphere[Mesh.ARRAY_NORMAL][i])<=0:
+			checks.outward_normals=false
+			break
 	g.start_run(151);g.set_physics_process(false);g.camera_locked=true;g.clear_entities();g.spawn_clock=1e9
 	await play(g,[],.4)
 	g.hud.visible=false;g.player.visible=false

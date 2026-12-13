@@ -78,6 +78,11 @@ func transform_rank():
 	if rank_parts.get_parent()==null: base.add_child(rank_parts)
 	for child in rank_parts.get_children(): child.queue_free()
 	var stage=mini(3,int(rank/3))
+	# Stepped radiator fins stay visible from behind the player.
+	for side in [-1,1]:
+		for i in range(mini(4,int(rank/2))):
+			var fin=block(rank_parts,Color("65ecff") if i<2 else Color("ffbe42"),Vector3(side*(.14+i*.055),.09+i*.055,.12-i*.09),Vector3(.09,.16+i*.06,.085))
+			fin.rotation.z=-side*.38
 	for i in range(stage):
 		var plate=block(rank_parts,PowerIcon.color_for(id).lightened(.15*i),Vector3(.15,.12+i*.07,-.12),Vector3(.08,.05,.3))
 		var material=plate.material_override.duplicate();material.albedo_texture=load("res://assets/illustrated/stone.png");plate.material_override=material

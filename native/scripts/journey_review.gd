@@ -26,7 +26,10 @@ static func run(game):
 	game.realm_time=RealmWorld.MAP_SECONDS;game.update_events()
 	checks.corruption_existing=specimen.get("corruption",0)==1 and rig.scale.y>base_scale.y
 	checks.corruption_new=game.enemies[-1].get("corruption",0)==1
-	game.realm_time=RealmWorld.MAP_SECONDS+150;game.Journey.tick(game)
+	# Island stages are 40 s apart. Red Moon alone uses 30 s.
+	game.realm_time=RealmWorld.MAP_SECONDS+199;game.Journey.tick(game)
+	checks.before_sixth=specimen.get("corruption",0)==5
+	game.realm_time=RealmWorld.MAP_SECONDS+200;game.Journey.tick(game)
 	checks.corruption_scales=specimen.get("corruption",0)==6 and rig.scale.y>base_scale.y*1.1 and collider.height==original_height
 	var size=rig.scale;var children=rig.get_child_count();EclipseCorruption.apply(specimen,6)
 	checks.corruption_idempotent=rig.scale==size and rig.get_child_count()==children
@@ -39,7 +42,14 @@ static func run(game):
 	remote.node.queue_free();game.enemies.erase(remote)
 	game.realm_time=RealmWorld.MAP_SECONDS;game.events.eclipse_stage=0;game.Journey.tick(game)
 	checks.eclipse=game.events.get("eclipse",false) and game.Journey.state(game)=="ready" and game.events.eclipse_stage==1
-	game.realm_time=RealmWorld.MAP_SECONDS+30;game.Journey.tick(game);checks.escalation=game.events.eclipse_stage==2
+	var before=game.enemies.size()
+	game.spawn_clock=0;game.update_combat(.01)
+	checks.scouts=game.enemies.size()>before and game.enemies.slice(before).all(func(e):return e.behavior!="spit")
+	game.realm_time=RealmWorld.MAP_SECONDS+30;game.Journey.tick(game)
+	var remaining=game.events.wave_budget
+	game.spawn_clock=0;game.update_combat(.01)
+	checks.regroup=game.events.eclipse_stage==1 and game.events.wave_budget==remaining
+	game.realm_time=RealmWorld.MAP_SECONDS+40;game.Journey.tick(game);checks.escalation=game.events.eclipse_stage==2
 	game.Journey.activate(game)
 	var guardians=game.enemies.filter(func(e):return e.get("guardian",false) and not e.dead)
 	checks.guardian=guardians.size()==1 and game.Journey.state(game)=="fighting"
@@ -52,5 +62,30 @@ static func run(game):
 	game.kill_enemy(guardian,"diagnostic");checks.guardian_unlocks=game.Journey.state(game)=="cleared"
 	game.Journey.activate(game);checks.travel=game.realm==1 and game.Journey.state(game)=="sealed"
 	# Since the Red Moon (Build 12) a cleared third map leads to the final arena, not the end screen.
-	game.enter_realm(RealmWorld.ARENA-1);game.events.guardian_defeated=true;game.Journey.activate(game);checks.final_portal=game.realm==RealmWorld.ARENA and game.events.get("final_arena",false) and game.mode!="ended"
+	for island in range(3,7):
+		game.enter_realm(island)
+		game.realm_time=170;game.update_events()
+		var start=game.enemies.size()
+		game.spawn_clock=0;game.update_combat(.01)
+		var pack=game.enemies.slice(start)
+		match island:
+			3: checks.sky_raiders=pack.any(func(e):return e.flying)
+			4: checks.scrap_armour=pack.any(func(e):return e.behavior=="armored")
+			5: checks.candy_rush=pack.any(func(e):return e.behavior=="skitter")
+			6: checks.star_crossfire=pack.any(func(e):return e.behavior=="spit")
+	game.level=15
+	game.mode="playing"
+	var gun=game.rules.data.weapons.filter(func(w):return w.id=="gun")[0].duplicate(true)
+	gun.kind="weapon";gun.strength=1.0
+	for i in range(5): game.equip_weapon(gun)
+	var held=game.equipped.filter(func(w):return w.id=="gun")[0]
+	game.spawn_enemy(6)
+	var first=game.projectiles.size()
+	game.fire(held,game.player.position+Vector3.UP)
+	checks.ranked_tracer=game.projectiles.size()>first and game.projectiles[-1].get("rank",0)==held.rank and game.projectiles[-1].trail_width>ShotFx.STYLE.gun.width*(1.5 if game.projectiles[-1].critical else 1.0)
+	checks.trick=HeroTricks.use(game)
+	game.camera.position=game.player.position+Vector3(4,4,6)
+	game.camera.look_at(game.player.position+Vector3.UP)
+	checks.rank_capture=await capture(game,"rank")
+	game.events.guardian_defeated=true;game.Journey.activate(game);checks.final_portal=game.realm==RealmWorld.ARENA and game.events.get("final_arena",false) and game.mode!="ended"
 	print("JOURNEY_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
