@@ -77,7 +77,17 @@ void fragment(){
  float index=min(floor(angle),6.0);float fraction=fract(angle);
  if(map_biome>=0.0){index=map_biome;fraction=.5;}
  float width=clamp(12.0/max(length(p.xz),1.0),.004,.20);
- vec3 paint=biome_paint(index,uv);
+ vec3 paint;
+ if (map_biome == 0.0) {
+  // Keep the winding path bare. Match the meadow mask in GroundCover.
+  vec3 earth=texture(t0,p.xz*.105).rgb;
+  vec3 grain=texture(t0,vec2(p.z,-p.x)*.036).rgb;
+  float bank=sin(p.x*.14+sin(p.z*.09)*2.0)+cos(p.z*.18+p.x*.03);
+  float meadow=smoothstep(-.75,.6,bank+grain.r*2.0)*smoothstep(2.4,5.0,abs(p.x+sin(p.z*.035)*9.0));
+  paint=mix(earth*vec3(.97,1.10,1.42)+grain*.29,earth*vec3(1.48,.46,.70)+grain*vec3(.48,.22,.3),meadow);
+ } else {
+  paint=biome_paint(index,uv);
+ }
  if(fraction<width){paint=mix(biome_paint(mod(index+6.0,7.0),uv),paint,smoothstep(-width,width,fraction));}
  else if(fraction>1.0-width){paint=mix(paint,biome_paint(mod(index+1.0,7.0),uv),smoothstep(1.0-width,1.0+width,fraction));}
  if(map_biome<0.0 && length(p.xz)<69.0) paint=mix(biome_paint(0.0,uv),paint,smoothstep(61.0,69.0,length(p.xz)));

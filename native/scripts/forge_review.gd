@@ -25,13 +25,14 @@ static func run(g):
 	for enemy in g.enemies: enemy.node.queue_free()
 	g.enemies.clear()
 	for i in range(6):
-		g.spawn_enemy(12+i*2)
+		g.spawn_enemy(12+i*2,false,Vector3.INF,false,false,-1,[1,0,2,0,3,4][i])
 		if not g.enemies.is_empty():
 			var enemy=g.enemies[-1];enemy.node.position=Vector3((i-2.5)*2.3,0,-9-absf(i-2.5)*2)
-			enemy.node.position.y=g.world.height_at(enemy.node.position.x,enemy.node.position.z)
+			enemy.node.position.y=g.world.height_at(enemy.node.position.x,enemy.node.position.z)+(enemy.altitude if enemy.flying else 0.0)
 			enemy.node.look_at(Vector3(g.player.position.x,enemy.node.position.y,g.player.position.z))
 	g.spawn_enemy(29,true)
 	var boss=g.enemies.filter(func(e):return e.boss)
+	checks.bell_opener=not boss.is_empty() and boss[0].boss_id==1
 	checks.boss_orb=not boss.is_empty() and boss[0].node.get_meta("rig").solid.core_material!=null and not boss[0].node.has_meta("boss_hp_bar")
 	if not boss.is_empty():
 		boss[0].node.position=Vector3(0,g.world.height_at(0,-29),-29)

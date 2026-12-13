@@ -28,19 +28,43 @@ static func scene(asset: String) -> Node3D:
 			for side in [-1.0,1.0]: h.antenna(Vector3(side*.2,.45,0),Vector3(side*.55,1.05,.1),.08,c("8a94b0"),c("ff4fd8"),.5+side*.2)
 			s.make_arms(Vector3(.6,1.72,0),.95,.1,c("8a94b0"),c("ffd23f"),1.3);s.make_legs(Vector3(.22,.82,0),.72,.14,suit,c("2a2340"))
 			s.orb(Vector3(0,1.28,0),.52,null,true)
-		1:  # Mourning Bell: a crying glass bell, brass rims, a clapper for a tongue.
-			var brass=c("ffc23f")
-			b.ring(Vector3(0,.95,0),.72,.18,brass);b.ring(Vector3(0,1.7,0),.74,.08,brass)
-			b.ball(Vector3(0,2.38,0),Vector3(.6,.22,.6),brass);b.can(Vector3(0,2.45,0),Vector3(0,2.68,0),.14,c("a86a3a"));b.ring(Vector3(0,2.78,0),.16,.06,c("a86a3a"),Vector3(PI*.5,0,0))
-			var h=s.make_head(Vector3(0,1.9,-.6))
+		1:  # Walking bronze bell, open frame over the glass heart.
+			var bronze=c("87522b");var patina=c("382727");var gold=c("dca447")
+			var h=s.make_head(Vector3(0,2.1,0))
+			h.ball(Vector3(0,.29,0),Vector3(1.13,.93,1.13),bronze)
+			h.can(Vector3(0,-.12,0),Vector3(0,.37,0),.562,bronze)
+			for k in range(4):
+				var y=-.06-k*.077
+				h.can(Vector3(0,y-.08,0),Vector3(0,y,0),.58+k*.077,gold if k==3 else patina if k==2 else bronze)
+			h.can(Vector3(0,.4,0),Vector3(0,.46,0),.57,gold)
+			h.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(.46,.45,.46)),Vector3(0,.87,0)),gold)
+			for k in range(10):
+				var normal=Vector3(sin(k*TAU/10),0,cos(k*TAU/10))
+				h.rod(normal*.56+Vector3.UP*.34,normal*.62-Vector3.UP*.13,.018,gold)
+				h.ball(normal*.73-Vector3.UP*.25,Vector3.ONE*.065,gold)
+			h.ball(Vector3(0,.235,-.56),Vector3(.15,.16,.07),patina)
 			for side in [-1.0,1.0]:
-				h.eye(Vector3(side*.22,.1,0),.14,Vector3(side*.1,-.4,-1),c("3b7dff"));h.box(Vector3(side*.22,.3,-.02),Vector3(.32,.06,.06),INK,CartoonMesh.BODY,Vector3(0,0,-side*.35))
-				for k in range(3): h.ball(Vector3(side*.26,-.08-k*.16,-.02),Vector3(.07,.11,.05),c("7dd6ff"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
-			h.grin(Vector3(0,-.25,0),.4,.1,0,false)
-			var clapper=s.joint("TailClapper",s.body,Vector3(0,.95,0));var cm=s.paint(clapper,"ClapperPaint")
-			cm.rod(Vector3.ZERO,Vector3(0,-.5,0),.06,c("8a6a3a"));cm.ball(Vector3(0,-.6,0),Vector3.ONE*.3,c("ff7aa0"))
-			s.make_arms(Vector3(.8,1.5,0),.6,.08,brass,c("ffffff"));s.make_legs(Vector3(.35,.8,0),.6,.1,c("a86a3a"),INK)
-			s.orb(Vector3(0,1.6,0),.72,null,true)
+				h.ball(Vector3(.11*side,.12,-.55),Vector3(.15,.16,.07),patina)
+				h.rod(Vector3(side*.1,.85,0),Vector3(-.69,.99,.1),.065,c("992336"))
+				h.spike(Vector3(-.69,.99,.1),Vector3(-1.27,.78+side*.11,.3),.09,c("d93826"))
+				b.rod(Vector3(side*.45,1.84,0),Vector3(side*.35,.98,0),.086,patina)
+			b.can(Vector3(0,.85,0),Vector3(0,1.04,0),.42,bronze)
+			b.ball(Vector3(0,.71,0),Vector3.ONE*.35,gold)
+			s.make_arms(Vector3(.74,1.8,0),1.08,.067,patina,bronze,1.6)
+			s.make_legs(Vector3(.32,.92,0),.8,.087,patina,gold)
+			for i in range(2):
+				var side=-1 if i==0 else 1
+				var leg=s.paint(s.legs[i],"Greave"+str(i))
+				leg.ball(Vector3(0,-.38,0),Vector3(.32,.27,.32),bronze)
+				leg.can(Vector3(0,-.48,0),Vector3(0,-.72,0),.118,gold)
+				var hand=s.paint(s.arms[i],"Claw"+str(i))
+				var joint=Vector3(.05*side,-1.08,-.06)
+				hand.ball(joint,Vector3.ONE*.32,bronze)
+				for finger in [-1,1]:
+					var knuckle=joint+Vector3(finger*.23,-.16,-.11)
+					hand.rod(joint,knuckle,.056,patina)
+					hand.spike(knuckle,knuckle+Vector3(-finger*.06,-.22,-.1),.065,gold)
+			s.orb(Vector3(0,1.41,0),.39,null,true)
 		2:  # Lantern Ossuary: a bony giant with a big glass orb inside its ribcage.
 			var bone=c("fff3d2")
 			for k in range(5): b.ring(Vector3(0,.95+k*.2,0),.5-absf(k-2)*.05,.06,bone)
@@ -125,9 +149,6 @@ static func mantle(b: CartoonMesh,id: int):
 					var x=side*(.66+i*.18)
 					b.box(Vector3(x,1.95+i*.12,.24),Vector3(.16,.42+i*.24,.24),dark)
 					b.box(Vector3(x,2.17+i*.24,.24),Vector3(.16,.12,.24),light)
-			1: # Bell skirt
-				for i in range(5):
-					b.box(Vector3(side*(.64+i*.15),1.25-i*.13,.12),Vector3(.22,.24,.64),light if i==4 else dark)
 			2: # Hanging lanterns
 				b.box(Vector3(side*.76,1.92,.22),Vector3(1.12,.13,.2),dark)
 				for i in range(2):

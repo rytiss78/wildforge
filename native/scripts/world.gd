@@ -151,7 +151,13 @@ func weather_tick(delta: float,p: Vector3):
 			material.gravity=look.get("gravity",material.gravity)
 			paint.albedo_color=Color(str(look.get("color","a0c681")))
 			mesh.radius=float(look.get("radius",mesh.radius));mesh.height=float(look.get("height",mesh.height))
-	weather.emitting=not eclipse and biome in [0,1,3,4,5,6] and str(weather_state.get("id",""))!="clear"
+		if realm==0 and biome==0 and str(weather_state.get("id",""))=="clear":
+			paint.albedo_color=Color("f6913b")
+			mesh.radial_segments=5;mesh.rings=2;mesh.radius=.044;mesh.height=.17
+			material.angular_velocity_min=40;material.angular_velocity_max=130
+			material.gravity=Vector3(3,-2.2,.6)
+			weather.amount=96
+	weather.emitting=not eclipse and biome in [0,1,3,4,5,6] and (realm==0 or str(weather_state.get("id",""))!="clear")
 	weather.position=p+Vector3.UP*8
 	for i in range(low_mist.size()):
 		var mist=low_mist[i];mist.visible=biome in [1,3] and not eclipse
@@ -168,6 +174,9 @@ func weather_tick(delta: float,p: Vector3):
 	sky_paint.set_shader_parameter("top_color",scaled(sky_top,SKY_TOP_LIFT));sky_paint.set_shader_parameter("horizon_color",scaled(sky_horizon,SKY_HORIZON_LIFT))
 	for pair in [["moon_strength",biome==2],["space_strength",biome==5],["fire_strength",biome==4]]:
 		var parameter=sky_paint.get_shader_parameter(pair[0]);var previous=float(parameter) if parameter!=null else 0.0;sky_paint.set_shader_parameter(pair[0],lerpf(previous,1.0 if pair[1] else 0.0,1-exp(-delta*.6)))
+	if realm==0:
+		var dusk=float(sky_paint.get_shader_parameter("eclipse_mix"))
+		sky_paint.set_shader_parameter("eclipse_mix",lerpf(dusk,1.0 if eclipse else 0.0,1-exp(-delta*.75)))
 	environment.fog_light_color=sky_horizon
 	BiomeLook.apply(self,biome,grade,1-exp(-delta*.6))
 	if is_instance_valid(island_air):
@@ -311,6 +320,7 @@ func make_material():
 	terrain_material.set_shader_parameter("shape",grade.shape);terrain_material.set_shader_parameter("corruption",grade.corruption)
 	if grade.has("vein"): terrain_material.set_shader_parameter("vein_color",grade.vein);terrain_material.set_shader_parameter("blight_tint",grade.tint)
 	for i in range(BIOME_COUNT): terrain_material.set_shader_parameter("t"+str(i),load("res://assets/illustrated/forge-basalt-moss.png" if i==0 else "res://assets/illustrated/terrain-moss-v2.png" if i==1 else "res://assets/illustrated/terrain-stone-v2.png"))
+	if realm==0: terrain_material.set_shader_parameter("t0",load("res://assets/illustrated/clover-earth.png"))
 	scenery_material=PaintedBatch.material()
 	if GRADE[grade_of(realm)].has("scenery"): scenery_material.set_shader_parameter("tint",GRADE[grade_of(realm)].scenery)
 	scenery_material.set_shader_parameter("fade_near",true)
@@ -366,7 +376,7 @@ func make_chunk(cell: Vector2i):
 		if Vector2(p.x,p.z).length()>shore_radius(p)-25: continue
 		if realm==RealmWorld.ARENA and Vector2(p.x,p.z).length()<38: continue
 		var portal=portal_site()
-		if Vector2(p.x-portal.x,p.z-portal.z).length()<14: continue
+		if Vector2(p.x-portal.x,p.z-portal.z).length()<(32 if realm==0 else 14): continue
 		if Vector2(p.x-60,p.z+35).length()<7: continue
 		if Vector2(p.x,p.z).length()<13 or absf(p.x+sin(p.z*.035)*9)<6: continue
 		if lava_at(p): continue  # Keep the molten channels legible and traversable.
@@ -550,6 +560,10 @@ func make_boundaries():
 func make_environment():
 	var env=Environment.new();env.background_mode=Environment.BG_SKY
 	var sky=Sky.new();var gradient=ShaderMaterial.new();gradient.shader=load("res://shaders/biome_sky.gdshader");gradient.set_shader_parameter("paint",load("res://assets/illustrated/terrain-2.png"));sky.sky_material=gradient;sky.process_mode=Sky.PROCESS_MODE_REALTIME;env.sky=sky
+	gradient.set_shader_parameter("clover",realm==0)
+	gradient.set_shader_parameter("eclipse_mix",0.0)
+	if realm==0:
+		gradient.set_shader_parameter("storm",load("res://assets/illustrated/clover-storm.png"))
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("e6efff");env.ambient_light_energy=.36
 	# Painterly grade: rich saturated midtones, firmer contrast, glowing hot accents.
 	env.adjustment_enabled=true;env.adjustment_saturation=1.22;env.adjustment_contrast=1.1
@@ -558,6 +572,11 @@ func make_environment():
 	# HD-pixel remake, user reference (stormy Destiny field art): thicker, closer
 	# depth fog so distant silhouettes melt into the biome light like the concept.
 	env.fog_enabled=true;env.fog_mode=Environment.FOG_MODE_DEPTH;env.fog_light_color=sky_horizon;env.fog_density=1.15;env.fog_depth_begin=28;env.fog_depth_end=125;env.fog_sky_affect=0
+	if realm==0:
+		env.adjustment_saturation=1.02
+		env.adjustment_contrast=1.04
+		env.fog_depth_begin=20
+		env.fog_depth_end=110
 	var world_env=WorldEnvironment.new();world_env.environment=env;add_child(world_env)
 	sky_paint=gradient;environment=env;active_biome=-1
 	weather=GPUParticles3D.new();weather.amount=180;weather.lifetime=4;weather.visibility_aabb=AABB(Vector3(-40,-55,-40),Vector3(80,85,80));add_child(weather)
@@ -565,6 +584,7 @@ func make_environment():
 	make_low_mist()
 	var sun=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-42,-35,0);sun.light_energy=1.2;sun.light_color=Color("ffe0ad");sun.shadow_enabled=true;sun.directional_shadow_max_distance=38;add_child(sun);sun_light=sun
 	var grade: Dictionary=GRADE[grade_of(realm)]
+	if realm==0: sun.rotation_degrees.y=145
 	if grade.has("sun"): sun.light_color=grade.sun;sun.light_energy=float(grade.sun_energy);sun.rotation_degrees.x=-30.0 if realm==1 else -24.0
 	if grade.has("air"): make_island_air(grade)
 	for i in range(16):

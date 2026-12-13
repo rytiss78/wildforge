@@ -11,7 +11,7 @@ class_name CartoonBook
 # ground: warm bodies on Clover green, cool bodies on Candy Hell red.
 
 const NAMES=[
-	["Gloop Gazer","Flapjack Flutterface","Shellby Grunk","Spitzle Sprout","Buzzlord Mini","Hornbelly Brute","Tall Gerald","Melty Mel","Two-Torso Terry","Gob Mother"],
+	["Daisyback","Lantern Moth","Cairn Keeper","Spore Chimney","Ember Skipper","Briar Ram","Watchroot","Bell Tender","Tomb Carrier","Hollow Piper"],
 	["Mushmouth","Slurp Frog","Snailbert","Puffboy","Gnatquito","Tusk Hog","Mire Mouthpole","Fungus Phil","Toadman Todd","Spore Sneezer"],
 	["Crater Clod","Moonray","Gorbo Block","Saucer Sam","Glowworm Zip","Ram Moonbeast","The Watcher Stack","Crab Hands Craig","Moonhead Morris","Eyeball Eddie"],
 	["Sunpuff","Beakface","Snowslug Gus","Jellyfloat","Kitebat","Wurmo","Stilt Strider","Leggy Lou","Puffer Pete","Beakmouth Bea"],
@@ -63,7 +63,7 @@ static func get_model(biome: int,index: int) -> Dictionary:
 	if cache.has(key): return cache[key]
 	var m=CartoonMesh.new()
 	var skin=build(m,biome,index)
-	crest(m,index,skin)
+	if biome!=0: crest(m,index,skin)
 	cache[key]={"mesh":m.commit(),"height":m.height(),"orb":m.orb,"orb_radius":m.orb_radius,"orb_body":m.orb_body,"skin":skin}
 	return cache[key]
 
@@ -92,86 +92,90 @@ static func crest(m: CartoonMesh,index: int,skin: Color):
 				for k in range(4):
 					m.box(Vector3(side*(.21+k*.045),.6+k*k*.018,-.12-k*.105)*h,Vector3(.09,.10,.14)*h,c("ff784c") if k<3 else TOOTH)
 
+# Clover Woods shares a brass bezel, dark wood and a visible glass heart.
+# The opening through the shell leaves the same orb visible from either side.
+static func woodland(m: CartoonMesh,index: int) -> Color:
+	var wood=c("493338");var brass=c("d59a50");var stone=c("897360")
+	var moss=c("838331") if index!=3 else c("c14a22")
+	var flyer=index in [1,4]
+	var tall=index in [6,7,8,9]
+	var y=.42 if flyer else 1.14 if tall else .52
+	var r=.22 if flyer else .29 if tall else .265
+	var heart=Vector3.UP*y
+	m.core(heart+FRONT*(.14 if flyer else .19),r)
+	for side in [-1.0,1.0]:
+		var edge=heart+Vector3(side*r,0,0)
+		m.rod(edge-UP*r*.6,edge+UP*r*.65,.075,wood)
+		m.rod(edge+UP*r*.4,edge+UP*r*.68,.079,brass)
+	if flyer:
+		var silk=c("f3bb68") if index==1 else c("db5331")
+		var span=1.22 if index==1 else .85
+		var pivot=Vector2(.16,.88)
+		m.ball(heart+UP*.19,Vector3(.32,.23,.62),wood)
+		for side in [-1.0,1.0]:
+			var root=heart+Vector3(side*.14,.16,0)
+			var tip=root+Vector3(side*span,.32,-.32)
+			m.rod(root,tip,.036,wood,CartoonMesh.WING,0,pivot)
+			for k in range(5):
+				var t=(k+.5)/5.0
+				var at=root.lerp(tip,t)
+				var length=(.31+.46*sin(t*PI))*(1.0 if index==1 else .72)
+				var end=at+Vector3(side*.18,-.16,length)
+				m.rod(at,end,span*.115,silk if k!=3 else wood,CartoonMesh.WING,0,pivot)
+				m.ball(end,Vector3.ONE*.15,brass,CartoonMesh.WING,0,pivot)
+			m.spike(root,root+Vector3(side*.28,.39,-.32),.036,brass)
+			m.spike(root,root+Vector3(side*.5,-.4,.95),.075,silk,CartoonMesh.WING,0,pivot)
+		return silk
+	var width=.68 if index in [2,5,8] else .39 if tall else .55
+	var crown=y+r
+	var shell=Vector3(0,crown,0)
+	m.ball(shell+Vector3.BACK*.07,Vector3(width*2,.36,.83),stone)
+	for k in range(5):
+		var angle=k*TAU/5.0
+		m.ball(shell+Vector3(cos(angle)*width*.61,.18,sin(angle)*.32),Vector3(.36,.26,.35),moss.darkened(.08*k))
+	m.ball(shell+UP*.18,Vector3(width*1.82,.34,.9),moss)
+	for side in [-1.0,1.0]:
+		for z in [-.27,.27]:
+			var hip=Vector3(side*width*.66,y+.13,z)
+			var knee=Vector3(side*width*1.17,y*.73,z*1.44)
+			var foot=Vector3(side*width*1.32,.08,z*1.75)
+			var phase=.5 if side*z>0 else 0.0
+			var pivot=Vector2(hip.y,.52)
+			var thick=.065 if tall else .116
+			m.rod(hip,knee,thick,wood,CartoonMesh.LEG,phase,pivot)
+			m.rod(knee,foot,thick*.84,stone,CartoonMesh.LEG,phase,pivot)
+			m.ball(knee,Vector3.ONE*thick*2.35,brass,CartoonMesh.LEG,phase,pivot)
+		if index in [2,8]:
+			for k in range(3):
+				m.ball(shell+Vector3(side*(width-.14),.12-k*.18,0),Vector3(.48,.35,1.1-k*.06),stone.darkened(.13*k))
+		if index in [5,6]:
+			var base=shell+Vector3(side*.3,.08,-.24)
+			var fork=base+Vector3(side*.29,.44,-.22)
+			m.rod(base,fork,.09,wood)
+			m.spike(fork,fork+Vector3(side*.12,.34,-.42),.095,brass)
+			m.spike(fork,fork+Vector3(-side*.16,.41,0),.06,TOOTH)
+	if index in [3,9]:
+		for k in range(3):
+			var base=shell+Vector3((k-1)*.22,.19,0)
+			var tip=base+Vector3((k-1)*.13,.34+.21*(k%2),-.23)
+			m.can(base,tip,.11,wood)
+			m.ball(tip,Vector3(.29,.19,.28),c("ff8133") if index==3 else c("cd92ef"))
+	elif index in [7,8]:
+		m.can(shell,shell+UP*.7,.26,wood)
+		m.spike(shell+UP*.67,shell+UP*1.02,.41,brass)
+		m.box(shell+UP*.48,Vector3(.13,.25,.56),c("ffc84b"))
+	else:
+		for k in range(4):
+			var base=shell+Vector3(sin(k*2.4)*.31,.25,cos(k*2.4)*.24)
+			var tip=base+UP*(.14+.09*(k%2))
+			m.rod(base,tip,.019,moss)
+			m.ball(tip,Vector3(.16,.095,.16),TOOTH if index==0 else brass)
+			if index==0: m.ball(tip+UP*.046,Vector3.ONE*.066,c("ffba31"))
+	return moss
+
 static func build(m: CartoonMesh,biome: int,index: int) -> Color:
 	match biome*10+index:
-		0:  # Gloop Gazer: a lime blob whose belly is a big glass orb held in a fleshy frame.
-			var body=c("a6e04a");var dark=c("6aa338")
-			m.core(Vector3(0,.66,0),.42)
-			m.ball(Vector3(0,1.1,0),Vector3(1.05,.5,.95),body);m.spots(Vector3(0,1.1,0),Vector3(.52,.25,.47),dark,6,.14,1)
-			m.ball(Vector3(0,.26,0),Vector3(.86,.26,.8),body)
-			for side in [-1.0,1.0]: m.rod(Vector3(side*.43,.28,0),Vector3(side*.43,1.0,0),.06,body)
-			m.ring(Vector3(0,.66,0),.43,.05,dark)
-			m.grin(Vector3(0,1.06,-.45),.58,.22,6)
-			m.stalk_eye(Vector3(0,1.3,-.1),Vector3(-.05,1.55,-.14),.17,body,FRONT,Color(0,0,0,0),.1)
-			m.stalk_eye(Vector3(-.3,1.25,0),Vector3(-.48,1.45,0),.12,body,Vector3(-.4,.1,-1),Color(0,0,0,0),.5)
-			m.stalk_eye(Vector3(.3,1.26,.04),Vector3(.5,1.44,.06),.1,body,Vector3(.5,-.2,-1),Color(0,0,0,0),.8)
-			m.legs([Vector3(-.3,.2,-.2),Vector3(.3,.2,-.2),Vector3(-.3,.2,.22),Vector3(.3,.2,.22)],.13,.09,c("8fd14f"),c("4c8a2b"))
-			return body
-		1:  # Flapjack Flutterface: a glass orb in a pancake brim, one huge eye on top, bat wings.
-			var body=c("ff9a3c")
-			m.core(Vector3(0,.72,0),.32)
-			m.ring(Vector3(0,.72,0),.42,.12,body);m.ball(Vector3(0,1.02,-.02),Vector3(.42,.16,.4),body)
-			m.eye(Vector3(0,1.12,-.08),.2,Vector3(0,.2,-1),c("5a2bd6"))
-			m.grin(Vector3(0,.62,-.4),.36,.12,4,false)
-			m.wings(Vector3(0,.76,.05),.9,.7,c("ff6fb5"),c("b23a7a"))
-			m.tentacles(2,Vector3(0,.42,0),.12,.3,.06,c("e07a2c"))
-			return body
-		2:  # Shellby Grunk: its shell is a big glass orb ringed with spikes; a big-nosed head pokes out.
-			var shell=c("8a4fd6");var skin=c("ffc27a")
-			m.core(Vector3(0,.98,.15),.62)
-			m.ring(Vector3(0,.6,.15),.62,.2,c("5b2a9e"));m.ring(Vector3(0,.98,.15),.63,.06,shell,Vector3(PI*.5,0,0))
-			for a in range(6): var d=Vector3(cos(a*TAU/6),0,sin(a*TAU/6));m.spike(Vector3(0,.62,.15)+d*.6,Vector3(0,.75,.15)+d*.85,.1,c("ffd84a"))
-			m.ball(Vector3(0,.6,-.72),Vector3(.7,.6,.7),skin);m.ball(Vector3(0,.58,-1.1),Vector3(.34,.28,.38),c("ff8a6a"))
-			m.eye(Vector3(-.12,.82,-.96),.1);m.eye(Vector3(.12,.82,-.96),.1,Vector3(.3,0,-1))
-			m.grin(Vector3(0,.42,-.98),.34,.12,4,false)
-			m.legs([Vector3(-.55,.38,-.3),Vector3(.55,.38,-.3),Vector3(-.6,.38,.2),Vector3(.6,.38,.2),Vector3(-.5,.38,.6),Vector3(.5,.38,.6)],.24,.11,skin,c("c4875a"))
-			return shell
-		3:  # Spitzle Sprout: a glass orb belly under a yellow bean head with a petal-ringed snout.
-			var body=c("ffd23f")
-			m.core(Vector3(0,.55,0),.32)
-			m.rod(Vector3(0,.92,0),Vector3(0,1.12,0),.3,body);m.ring(Vector3(0,.82,0),.27,.07,body)
-			m.can(Vector3(0,1.0,-.22),Vector3(0,1.0,-.58),.13,c("e0b52f"));m.ball(Vector3(0,1.0,-.58),Vector3(.2,.2,.06),MOUTH)
-			for i in range(6): m.ball(Vector3(0,1.0,-.58)+Vector3(cos(i*TAU/6),sin(i*TAU/6),0)*.19,Vector3(.17,.17,.08),c("ff5f9e"))
-			m.stalk_eye(Vector3(-.15,1.36,0),Vector3(-.25,1.6,0),.12,body,FRONT,c("2b8a3a"),.2)
-			m.stalk_eye(Vector3(.15,1.36,0),Vector3(.27,1.56,0),.14,body,Vector3(.3,0,-1),c("2b8a3a"),.7)
-			m.legs([Vector3(-.18,.26,-.05),Vector3(.18,.26,-.05),Vector3(0,.26,.2)],.16,.08,c("d9a82a"),c("8a6a1a"))
-			return body
-		4:  # Buzzlord Mini: a striped glass orb with four eyes, wings and a stinger.
-			var body=c("ffe14a")
-			m.core(Vector3(0,.66,0),.32)
-			for y in [.53,.79]: m.ring(Vector3(0,y,0),.27,.07,c("2a1f2a"))
-			m.ball(Vector3(0,.96,-.05),Vector3(.42,.16,.38),body)
-			for x in [-.21,-.07,.07,.21]: m.eye(Vector3(x,.98,-.2),.065,FRONT,c("ff2b2b"))
-			m.wings(Vector3(0,.92,.1),.5,.32,c("cfefff"),c("8fb8d0"),.5)
-			m.spike(Vector3(0,.6,.3),Vector3(0,.52,.62),.08,INK)
-			m.antenna(Vector3(-.1,1.03,-.1),Vector3(-.2,1.22,-.22),.05,body,c("7dfffb"),.2);m.antenna(Vector3(.1,1.03,-.1),Vector3(.2,1.22,-.22),.05,body,c("7dfffb"),.6)
-			m.grin(Vector3(0,.88,-.2),.2,.07,3,false)
-			return body
-		5:  # Hornbelly Brute: a red brute whose huge gut is a glass orb; horn and tusks above.
-			var body=c("ff5a36")
-			m.core(Vector3(0,.82,0),.58)
-			m.ball(Vector3(0,1.5,0),Vector3(1.5,.95,1.15),body);m.ring(Vector3(0,.82,0),.59,.07,c("e04a2c"))
-			m.spike(Vector3(0,1.75,-.45),Vector3(0,2.15,-1.1),.2,TOOTH)
-			m.eye(Vector3(-.22,1.78,-.48),.1,FRONT,c("ffd23f"));m.eye(Vector3(.22,1.78,-.48),.1,FRONT,c("ffd23f"))
-			m.box(Vector3(-.22,1.9,-.53),Vector3(.26,.06,.06),INK,CartoonMesh.BODY,Vector3(0,0,-.4));m.box(Vector3(.22,1.9,-.53),Vector3(.26,.06,.06),INK,CartoonMesh.BODY,Vector3(0,0,.4))
-			m.grin(Vector3(0,1.42,-.55),.75,.28,7)
-			for s in [-1.0,1.0]:
-				m.spike(Vector3(s*.3,1.28,-.55),Vector3(s*.42,1.66,-.75),.07,TOOTH)
-				m.rod(Vector3(s*.72,1.45,-.1),Vector3(s*.95,.95,-.35),.12,body);m.ball(Vector3(s*.98,.88,-.4),Vector3.ONE*.28,c("e04a2c"))
-			m.legs([Vector3(-.4,.42,0),Vector3(.4,.42,0)],.3,.2,c("e04a2c"),c("8a2a1a"))
-			return body
-		6:  # Tall Gerald: a lanky lavender stalker with a glass orb torso and one eye on a stalk.
-			var body=c("b58cff")
-			m.core(Vector3(0,1.68,0),.3)
-			m.rod(Vector3(0,1.28,0),Vector3(0,1.38,0),.18,body);m.ball(Vector3(0,2.02,0),Vector3(.5,.14,.4),body)
-			m.legs([Vector3(-.12,1.25,0),Vector3(.12,1.25,0)],1.15,.06,c("9a72e6"),c("5d3ea0"))
-			for s in [-1.0,1.0]:
-				m.rod(Vector3(s*.28,1.98,0),Vector3(s*.45,1.1,-.12),.05,body,CartoonMesh.TAIL,.3,Vector2(1.95,.6))
-				for f in range(3): m.ball(Vector3(s*(.42+f*.04),1.02,-.1-f*.04),Vector3(.06,.14,.06),c("9a72e6"),CartoonMesh.TAIL,.3,Vector2(1.95,.6))
-			m.ball(Vector3(0,2.35,0),Vector3(.42,.38,.42),c("c9a5ff"))
-			m.stalk_eye(Vector3(0,2.5,0),Vector3(0,2.84,-.1),.2,c("c9a5ff"),FRONT,c("ff3b6b"),.3)
-			m.box(Vector3(0,2.26,-.2),Vector3(.24,.03,.02),INK)
-			return body
+		0,1,2,3,4,5,6,7,8,9: return woodland(m,index)
 		10:  # Mushmouth: a glass orb stem under a red spotted cap; the face sits under the cap.
 			var stem=c("f3e3c3")
 			m.core(Vector3(0,.5,0),.38)
@@ -533,45 +537,6 @@ static func build(m: CartoonMesh,biome: int,index: int) -> Color:
 			m.antenna(Vector3(0,1.76,.1),Vector3(.1,2.1,.2),.06,body,c("7dff6a"),.5)
 			m.spider_legs(8,Vector3(0,1.2,.05),1.2,.45,.05,c("c94a2a"))
 			return body
-		7:  # Melty Mel: a shambler whose torso is a big glass orb, face melting off its head.
-			var skin=c("ffb3a0");var shirt=c("2fd3b8")
-			var chest=Vector3(0,1.15,-.05)
-			m.core(chest,.34)
-			m.legs([Vector3(-.14,.82,0),Vector3(.14,.82,0)],.68,.11,c("3b4a8a"),c("2a2340"))
-			m.ball(Vector3(0,.86,0),Vector3(.5,.26,.36),c("3b4a8a"))
-			m.ball(chest+Vector3(0,.33,0),Vector3(.72,.18,.42),shirt);m.ring(chest,.35,.05,shirt)
-			for side in [-1.0,1.0]:
-				var shoulder=chest+Vector3(side*.36,.24,0);var hand=shoulder+Vector3(side*.12,-.55,-.15)
-				m.rod(shoulder,hand,.085,shirt,CartoonMesh.LEG,.5 if side>0 else 0.0,Vector2(shoulder.y,.5));m.ball(hand,Vector3.ONE*.18,skin,CartoonMesh.LEG,.5 if side>0 else 0.0,Vector2(shoulder.y,.5))
-			var head=chest+Vector3(0,.66,-.05)
-			m.rod(chest+Vector3(0,.38,0),head,.07,skin);m.ball(head,Vector3(.44,.5,.42),skin)
-			m.eye(head+Vector3(-.1,-.08,-.19),.07,Vector3(-.3,-.3,-1));m.eye(head+Vector3(.09,-.16,-.19),.08,Vector3(.4,.2,-1))
-			m.grin(head+Vector3(0,-.27,-.12),.2,.08,4,false)
-			for i in range(4): m.ball(head+Vector3(-.12+i*.08,-.34-float(i%2)*.08,-.1),Vector3(.07,.16,.07),skin,CartoonMesh.TAIL,.2*i,Vector2(head.y,.6))
-			return skin
-		8:  # Two-Torso Terry: two upper bodies fused at a big glass orb, on one pair of legs.
-			var skin=c("ffd27a");var shirt=c("ff5f9e");var pants=c("6b3bb0")
-			m.legs([Vector3(-.16,.82,0),Vector3(.16,.82,0)],.7,.1,pants,c("2a2340"))
-			m.ball(Vector3(0,.86,0),Vector3(.55,.24,.38),pants)
-			m.core(Vector3(0,1.15,0),.32)
-			for s in [-1.0,1.0]:
-				var tilt=Vector3(s*.32,0,0);var chest=Vector3(s*.3,1.45,0)+tilt*.6;var head=Vector3(s*.52,1.85,0)+tilt*.5
-				m.rod(Vector3(s*.18,1.35,0),chest,.17,shirt);m.ball(chest,Vector3(.36,.4,.3),shirt)
-				m.rod(chest+Vector3(s*.05,.18,0),head,.06,skin);m.ball(head,Vector3(.3,.33,.3),skin)
-				m.eye(head+Vector3(-.06,.03,-.14),.045);m.eye(head+Vector3(.06,.03,-.14),.045,Vector3(s*.5,0,-1))
-				m.grin(head+Vector3(0,-.08,-.13),.13,.05,3,false,.3)
-				for arm in [chest+Vector3(s*.18,.1,0),chest+Vector3(-s*.14,.12,-.05)]:
-					var hand=arm+Vector3(s*.25,-.42,-.08);var pivot=Vector2(arm.y,.5)
-					m.rod(arm,hand,.06,shirt,CartoonMesh.LEG,.5 if s>0 else 0.0,pivot);m.ball(hand,Vector3.ONE*.14,skin,CartoonMesh.LEG,.5 if s>0 else 0.0,pivot)
-			return shirt
-		9:  # Gob Mother: a tiny body under a huge head that is mostly lips.
-			var skin=c("c9a5ff");var a=person(m,skin,c("ffe14a"),c("ff6b3b"),c("2a2340"),{"no_head":true})
-			var head=Vector3(0,1.85,-.05)
-			m.rod(a.neck,head-Vector3(0,.3,0),.07,skin);m.ball(head,Vector3(.75,.7,.65),skin)
-			m.ball(head+Vector3(0,.42,.12),Vector3(.38,.3,.38),c("ff4fd8"))
-			m.ring(head+Vector3(0,-.1,-.3),.2,.12,c("ff3b6b"),Vector3(PI*.5,0,0));m.ball(head+Vector3(0,-.1,-.3),Vector3(.26,.16,.1),CartoonMesh.MOUTH)
-			m.eye(head+Vector3(-.17,.15,-.27),.1,Vector3(-.2,0,-1),c("2fd3b8"));m.eye(head+Vector3(.17,.15,-.27),.1,Vector3(.2,0,-1),c("2fd3b8"))
-			m.orb=a.chest+Vector3(0,0,-.2);m.orb_radius=.09;return skin
 		17:  # Fungus Phil: a hunched man overgrown with mushrooms.
 			var skin=c("ffe3c3");var a=person(m,skin,c("4f5bff"),c("2a8fb0"),c("1a1a2a"),{"hunch":.45})
 			for q in [[a.head+Vector3(-.05,.2,.02),.36],[a.shoulders[0]+Vector3(-.03,.1,0),.24],[a.shoulders[1]+Vector3(.04,.08,.05),.2],[a.chest+Vector3(.1,.15,.22),.28]]:

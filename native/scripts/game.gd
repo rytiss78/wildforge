@@ -3333,15 +3333,12 @@ func make_gate():
 	gate = Node3D.new()
 	gate.position = gate_position
 	add_child(gate)
-	# Pixel-Destiny sweep (PLAN-hd-pixel task 6): the gate landmark is the authored
-	# pixel portal in every realm; the ornate build below stays as the fallback if
-	# the scene ever fails to load. The marker label and beacon stay so the
-	# landmark still reads.
-	var packed=load("res://assets/pixeldestiny/models/pd_portal.glb") as PackedScene
-	if packed:
-		# Imported-scene load (like every other in-game glb): GLTFDocument's raw
-		# file access fails in exported builds, where only the imported .scn ships.
-		var model=packed.instantiate();model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
+	var packed=load("res://assets/pixeldestiny/models/pd_portal.glb") as PackedScene if realm!=0 else null
+	if realm==0 or packed:
+		if realm==0:
+			BiomeLandmarks.broken_gate(self,gate)
+		else:
+			var model=packed.instantiate();model.scale=Vector3.ONE*3.2;model.position=Vector3(0,.84,0);gate.add_child(model)
 		var marker=Label3D.new()
 		marker.text="PORTAL · 2 WARDENS"
 		marker.font_size=48
@@ -3350,6 +3347,7 @@ func make_gate():
 		gate.add_child(marker)
 		gate.set_meta("marker",marker)
 		var beam_mesh=CylinderMesh.new();beam_mesh.top_radius=.22;beam_mesh.bottom_radius=1.05;beam_mesh.height=65
+		if realm==0: beam_mesh.bottom_radius=.32;beam_mesh.top_radius=.06
 		var beacon=shape(beam_mesh,Color("ffd767"),gate,Vector3(0,32.5,0),2.0);beacon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var beam_paint=ShaderMaterial.new();beam_paint.shader=preload("res://shaders/portal_beacon.gdshader");beacon.material_override=beam_paint
 		return

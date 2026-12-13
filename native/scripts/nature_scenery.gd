@@ -1,9 +1,9 @@
 extends RefCounted
 class_name NatureScenery
 
-const GLOW=[Color("59edb9"),Color("b7e76b"),Color("75caff"),Color("8ee9ed"),Color("ff8451"),Color("cf8fff"),Color("b6ff3a")]
-const BARK=[Color("506b57"),Color("675471"),Color("587b9c"),Color("547b86"),Color("603f4b"),Color("71507e"),Color("7a4a2c")]
-const BLOOM=[Color("ef619b"),Color("e784be"),Color("b1a0f2"),Color("c5a7ef"),Color("f3ac4b"),Color("eb71bc"),Color("ffc93a")]
+const GLOW=[Color("ffb145"),Color("b7e76b"),Color("75caff"),Color("8ee9ed"),Color("ff8451"),Color("cf8fff"),Color("b6ff3a")]
+const BARK=[Color("493638"),Color("675471"),Color("587b9c"),Color("547b86"),Color("603f4b"),Color("71507e"),Color("7a4a2c")]
+const BLOOM=[Color("ffc250"),Color("e784be"),Color("b1a0f2"),Color("c5a7ef"),Color("f3ac4b"),Color("eb71bc"),Color("ffc93a")]
 static var meshes={}
 static var facet: ArrayMesh
 
@@ -75,9 +75,12 @@ static func mesh(world: Node3D,biome: int,variant: int) -> ArrayMesh:
 			var tip=elbow+Vector3(cos(angle)*1.7,.8+sin(i),sin(angle)*1.7)
 			branch(root,start,elbow,.24,bark);branch(root,elbow,tip,.14,bark)
 			if biome==0:
-				var leaf=stone(root,Color("48a978") if i%2==0 else Color("268b80"),tip,Vector3(3.6,1.1,2.1));leaf.rotation.y=angle;leaf.rotation.z=.3
-				stone(root,glow,tip+Vector3(0,-.7,0),Vector3(.22,1.2,.22),true)
-				if i%3==0: blossom(root,tip+Vector3.UP*.45,BLOOM[biome],1.0)
+				# Overlapping, wind-swept crowns with warm sunlit edges.
+				for k in range(5):
+					var shift=Vector3(sin(k*2.4)*1.13,.36*sin(k*1.6)+.13*k,cos(k*2.4)*.97)
+					var tint=[Color("762236"),Color("932831"),Color("b64323"),Color("662539"),Color("c55222")][(i+k)%5]
+					var leaf=stone(root,tint,tip+shift,Vector3(2.6,.99,1.9))
+					leaf.rotation.y=angle+.41*k;leaf.rotation.z=.12
 			elif biome==3:
 				var crown=stone(root,Color("68aeb0"),tip,Vector3(2.5,.7,2));crown.rotation.y=angle
 				if i%2==0: blossom(root,tip+Vector3.UP*.3,BLOOM[biome],.8)

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name GroundCover
 
-const COLORS=[Color("278b68"),Color("568e8b"),Color("648ab9"),Color("62bab2"),Color("b05a40"),Color("8f62ae"),Color("5e5d58")]
+const COLORS=[Color("b93823"),Color("568e8b"),Color("648ab9"),Color("62bab2"),Color("b05a40"),Color("8f62ae"),Color("5e5d58")]
 static var tufts={}
 static var paints={}
 
@@ -26,14 +26,20 @@ static func mesh(kind: int=0) -> ArrayMesh:
 			for v in [Vector3.ZERO,middle-side,middle+side,middle-side,tip,middle+side]:
 				surface.set_uv(Vector2(0,v.y/.35));surface.add_vertex(v)
 	elif kind==0:
-		for i in range(17):
+		# A wider footprint gives each patch finer blades with fewer terrain samples.
+		for i in range(23):
 			var angle=i*2.399
-			var side=Vector3(cos(angle),0,sin(angle))*.055
-			var root=Vector3(sin(i*4.1),0,cos(i*3.3))*.55
-			var tip=root+Vector3(sin(angle)*.24,.35+float(i%3)*.13,cos(angle)*.24)
+			var side=Vector3(cos(angle),0,sin(angle))*.052
+			var root=Vector3(sin(i*4.1),0,cos(i*3.3))*1.07
+			var tip=root+Vector3(sin(angle)*.22,.24+float(i%5)*.064,cos(angle)*.22)
 			var middle=root.lerp(tip,.55)+Vector3.UP*.07
 			for v in [root-side,middle-side*.6,root+side,root+side,middle-side*.6,middle+side*.6,middle-side*.6,tip,middle+side*.6]:
 				surface.set_uv(Vector2(0,v.y/.56));surface.add_vertex(v)
+			if i%6==0:
+				# Small flower heads share the tuft's wind and draw call.
+				var a=Vector3(.09,.015,0);var b=Vector3(0,.01,.067)
+				for v in [tip-a,tip+b,tip+a,tip+a,tip-b,tip-a]:
+					surface.set_uv(Vector2(1,tip.y/.56));surface.add_vertex(v)
 	elif kind==3:
 		# Junkyard litter (October 31, replacing cone shards): a bent sheet of metal, a
 		# bolt, a dented can and a nut, low on the ground.
@@ -64,9 +70,8 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 	var groups={}
 	if world.realm==RealmWorld.ARENA: return
 	var portal=world.portal_site()
-	# HD-pixel remake, user reference (Destiny field art): the ground reads as a
-	# dense field, not sparse spikes - roughly double the samples per chunk.
-	for i in range(2400):
+	# Only Clover uses the wider meadow mesh.
+	for i in range(930 if world.realm==0 else 2400):
 		var p=Vector3(cell.x*world.CHUNK+rng.randf()*world.CHUNK,0,cell.y*world.CHUNK+rng.randf()*world.CHUNK)
 		if Vector2(p.x,p.z).length()>world.shore_radius(p)-20 or world.lava_at(p): continue
 		if absf(p.x+sin(p.z*.035)*9)<3.5 or Vector2(p.x-portal.x,p.z-portal.z).length()<10: continue
@@ -74,7 +79,8 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		# Broken islands, not a uniform carpet. Candy Hell keeps small ground
 		# fragments spread across open earth while lava and crossings stay clear.
 		var patch=sin(p.x*.14+sin(p.z*.09)*2)+cos(p.z*.18+p.x*.03)
-		if patch<(-.95 if biome==4 else -.55 if biome==0 else -.25) or world.crossing_distance(p)<5: continue
+		if patch<(-.95 if biome==4 else -.55 if biome==0 else -.25): continue
+		if biome!=0 and world.crossing_distance(p)<5: continue
 		p.y=world.height_at(p.x,p.z)
 		if absf(world.height_at(p.x+.6,p.z)-p.y)>.55 or absf(world.height_at(p.x,p.z+.6)-p.y)>.55: continue
 		if biome==2 and i%2!=0: continue
@@ -87,7 +93,11 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		if not groups.has(kind): groups[kind]={"transforms":[],"colors":[]}
 		groups[kind].transforms.append(Transform3D(basis,p-root.position))
 		var color=COLORS[biome].lightened(rng.randf_range(0,.15))
+		if biome==0:
+			color=Color("8f1934").lerp(Color("f46522"),clampf(.42+patch*.22+sin(p.z*.8+p.x*.28)*.24,0,1))
 		if i%19==0: color=NatureScenery.BLOOM[biome]
+		if biome==0 and sin(p.x*.62+cos(p.z*.73))+sin(p.z*.46)>1.16:
+			color=Color("f7ad32") if i%3 else Color("ffdb68")
 		# Junk comes in every faded paint, not one grey.
 		if kind==3: color=NatureScenery.JUNK_PAINTS[rng.randi()%NatureScenery.JUNK_PAINTS.size()].darkened(rng.randf_range(.45,.65))
 		groups[kind].colors.append(color.srgb_to_linear())
@@ -97,6 +107,6 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		for i in range(transforms.size()): batch.set_instance_transform(i,transforms[i]);batch.set_instance_color(i,colors[i])
 		if not paints.has(kind):
 			var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/flora.gdshader")
-			paint.set_shader_parameter("wind_strength",0.0 if kind>=2 else 1.0);paints[kind]=paint
+			paint.set_shader_parameter("wind_strength",0.0 if kind>=2 else 2.2 if kind==0 else 1.0);paints[kind]=paint
 		var node=MultiMeshInstance3D.new();node.name="GroundCover";node.multimesh=batch;node.material_override=paints[kind]
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.visibility_range_end=world.GRASS_RANGE*world.view_scale;node.visibility_range_end_margin=8;root.add_child(node)

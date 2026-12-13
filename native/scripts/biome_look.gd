@@ -8,7 +8,7 @@ class_name BiomeLook
 # are 15% lower since October 25, so the ground no longer outshines the sky.
 const LOOK=[
 	# Clover Woods: warm late sun, cool fill, standard ink. The reference biome.
-	{"sun":Color("ffe0ad"),"sun_energy":1.02,"sun_pitch":-42.0,"ambient":Color("a4b8ed"),"ambient_energy":.28,"fog":Vector2(45,165),"ink":Color(.035,.03,.045),"ink_thickness":1.25,"ink_strength":.9,"vignette":.42},
+	{"sun":Color("ffdcad"),"sun_energy":1.1,"sun_pitch":-32.0,"ambient":Color("abc7dc"),"ambient_energy":.39,"fog":Vector2(13,93),"ink":Color(.035,.03,.045),"ink_thickness":.78,"ink_strength":.54,"vignette":.48},
 	# Puffcap Marsh: damp green-white light, teal fill, close fog, slightly heavier ink.
 	{"sun":Color("e8f0c4"),"sun_energy":0.89,"sun_pitch":-40.0,"ambient":Color("a8d8c4"),"ambient_energy":.3,"fog":Vector2(35,140),"ink":Color(.02,.05,.04),"ink_thickness":1.35,"ink_strength":.95,"vignette":.48},
 	# Moon Craters: a low, nearly neutral moon (long shadows), thin grey-blue fill, distant

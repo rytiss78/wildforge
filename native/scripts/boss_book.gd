@@ -19,6 +19,7 @@ static func entry(id: int) -> Dictionary:
 
 static func choose(seed_value: int,realm: int,biome: int,history: Array) -> int:
 	# Weighted shuffle bag: all eight appear before reuse, and bag boundaries cannot repeat.
+	if realm==0 and biome==0 and history.is_empty(): return 1
 	var used=history.slice(history.size()-history.size()%ROSTER.size())
 	var rng=RandomNumberGenerator.new();rng.seed=seed_value+realm*7919+history.size()*104729
 	var pool=[];var total=0

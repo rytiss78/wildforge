@@ -8,7 +8,13 @@ static func run(game):
 	AudioServer.set_bus_volume_db(0,-80);seed(407);game.start_run(407);game.set_physics_process(false);game.camera_locked=true
 	game.player.position=game.gate_position+Vector3(0,0,14);game.camera.position=game.gate_position+Vector3(12,11,24);game.camera.look_at(game.gate_position+Vector3.UP*4)
 	var checks={}
+	# Teleporting the review camera outruns normal chunk streaming.
+	for frame in range(55):
+		game.world.stream(game.player.position)
+		await game.get_tree().process_frame
 	checks.captures=await capture(game,"portal")
+	checks.broken_arch=game.gate.has_node("BrokenArch") and game.gate.has_node("SunInlay")
+	checks.storm=game.world.sky_paint.get_shader_parameter("clover") and game.world.sky_paint.get_shader_parameter("storm")!=null
 	checks.sealed=game.Journey.state(game)=="sealed"
 	var coast=game.world.shore_radius(Vector3.RIGHT)
 	checks.irregular_coast=absf(coast-game.world.shore_radius(Vector3.FORWARD))>5
@@ -60,7 +66,8 @@ static func run(game):
 	game.camera.position=guardian.node.position+Vector3(14,13,25);game.camera.look_at(guardian.node.position+Vector3.UP*4)
 	checks.captures=await capture(game,"boss") and checks.captures
 	game.kill_enemy(guardian,"diagnostic");checks.guardian_unlocks=game.Journey.state(game)=="cleared"
-	game.Journey.activate(game);checks.travel=game.realm==1 and game.Journey.state(game)=="sealed"
+	game.Journey.activate(game);checks.marsh_restored=not game.gate.has_node("BrokenArch") and not game.world.sky_paint.get_shader_parameter("clover")
+	checks.travel=game.realm==1 and game.Journey.state(game)=="sealed"
 	# Since the Red Moon (Build 12) a cleared third map leads to the final arena, not the end screen.
 	for island in range(3,7):
 		game.enter_realm(island)

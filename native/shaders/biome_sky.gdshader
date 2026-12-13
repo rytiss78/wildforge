@@ -40,7 +40,25 @@ vec3 planet(vec3 direction,vec3 centre,float radius,vec3 tint) {
  vec3 grain=texture(paint,p*.48+.5).rgb;
  return tint*(.10+light*.85+band*light)*mix(vec3(1.0),grain*1.4,.18);
 }
+uniform bool clover = false;
+uniform sampler2D storm : source_color, filter_linear_mipmap, repeat_disable;
+uniform float eclipse_mix = 0.0;
+
 void sky() {
+ if (clover) {
+  // Fold the panorama at the sides and fade to common pole colours.
+  vec3 ray = normalize(EYEDIR);
+  float heading = atan(ray.x, abs(ray.z) + 0.00001);
+  float elevation = asin(clamp(ray.y,-1.0,1.0));
+  vec2 uv = vec2(0.5 + heading / PI, 0.80 - elevation * 1.65);
+  vec3 clouds = texture(storm,uv).rgb;
+  clouds = mix(clouds,vec3(.008,.025,.048),smoothstep(.40,.63,elevation));
+  clouds = mix(clouds,vec3(.061,.126,.148),smoothstep(.86,1.04,uv.y));
+  // A darker rain front on the reverse side keeps the planet unique.
+  float reverse = smoothstep(.0,.54,ray.z);
+  clouds = mix(clouds,mix(vec3(.07,.14,.17),vec3(.009,.025,.04),smoothstep(.0,.46,elevation)),reverse*.84);
+  COLOR = mix(clouds,clouds*vec3(.86,.21,.38)+vec3(.054,.012,.036),eclipse_mix);
+ } else {
  vec3 d=normalize(EYEDIR);
  float height=clamp(d.y,0.0,1.0);
  vec3 color=mix(horizon_color,top_color,pow(height,.55));
@@ -113,4 +131,5 @@ void sky() {
   color+=small_tint*exp(-max(0.0,distance(d,normalize(small_dir))-small_radius)*90.0)*(1.0-sm)*.35;
  }
  COLOR=color;
+ }
 }
