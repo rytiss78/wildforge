@@ -12,6 +12,12 @@ static func run(g):
 	g.start_run(407);g.set_physics_process(false);g.set_process(false);g.camera_locked=true
 	var checks={};var guards=g.enemies.filter(func(e):return e.get("magnet_guard",false))
 	checks.three_targetable_guards=guards.size()==3 and guards.all(func(e):return e.node.get_meta("rig").identity=="magnet_guard")
+	checks.guard_glass=guards.size()==3
+	for enemy in guards:
+		var guard=enemy.node.get_meta("rig")
+		guard.set_health(.35)
+		checks.guard_glass=checks.guard_glass and guard.orb.get_parent()==guard.body and is_equal_approx(guard.paint.get_shader_parameter("fill"),.35)
+		guard.set_health(1.)
 	g.player.position=g.update.magnet_position+Vector3(0,1,17)
 	g.world.ensure_ground(g.player.position)
 	for chunk in range(40): g.world.stream(g.player.position)
@@ -45,7 +51,10 @@ static func run(g):
 	var values=[7.0,60.0,80.0,90.0];var spots=[g.update.magnet_position+Vector3(5,1,0)]
 	for angle in [-.5,0.0,.5]: spots.append(g.update.magnet_position+inward.rotated(Vector3.UP,angle)*120+Vector3.UP)
 	for i in range(4): g.spawn_pickup(spots[i],"xp",values[i])
+	# Start the coin just above the local surface, even on a steep slope.
+	spots[2].y=g.world.height_at(spots[2].x,spots[2].z)+1.
 	g.spawn_pickup(spots[2],"gold",3)
+	var coin=g.pickups[-1]
 	g.mode="playing";g.player.position=g.update.magnet_position;g.interact()
 	checks.interact_activates=g.update.magnet_active
 	g.player.position=g.update.magnet_position+Vector3(0,0,40);var coins=g.gold
@@ -54,7 +63,7 @@ static func run(g):
 	checks.magnet_builds_heap=heap.size()==1 and is_equal_approx(heap[0].value,237.0) and heap[0].radius>.6 and heap[0].node.position.distance_to(g.update.magnet_heap_spot)<3 and g.xp==0
 	g.camera.position=g.update.magnet_heap_spot+Vector3(6,5,9);g.camera.look_at(g.update.magnet_heap_spot+Vector3.UP)
 	checks.heap_capture=await capture(g,"magnet-heap")
-	checks.magnet_ignores_gold=g.pickups.any(func(p):return p.kind=="gold" and p.node.position.distance_to(spots[2])<4)
+	checks.magnet_ignores_gold=g.pickups.has(coin) and coin.kind=="gold" and coin.settled and not coin.get("magnet_pull",false) and coin.node.position.distance_to(spots[2])<4
 	g.spawn_pickup(g.update.magnet_position+Vector3(0,1,-8),"xp",5)
 	for i in range(100): g.update.tick(.02);g.update_pickups(.02)
 	checks.magnet_spent_once=g.update.magnet_spent and not g.update.magnet_active and g.pickups.filter(func(p):return p.kind=="xp").size()==2
@@ -89,5 +98,5 @@ static func run(g):
 	g.sound.tick(.02,true,false);checks.normal_music_resumes=g.sound.lead.playing and not g.sound.boss_melody.playing
 	g.enter_realm(RealmWorld.ARENA);g.set_physics_process(false);g.set_process(false);g.update.tick(.1)
 	checks.final_cleanup=not is_instance_valid(g.update.magnet_node)
-	checks.final_health=is_equal_approx(g.enemies[0].maxHp,(preload("res://scripts/final_arena.gd").TARGET_SECONDS*preload("res://scripts/final_arena.gd").REFERENCE_DPS*preload("res://scripts/final_arena.gd").HEALTH_MULTIPLIER)) and g.enemies[0].height==BossBook.entry(8).height and is_equal_approx(g.enemies[0].speed,BossBook.entry(8).speed)
+	checks.final_health=is_equal_approx(g.enemies[0].maxHp,(preload("res://scripts/final_arena.gd").TARGET_SECONDS*preload("res://scripts/final_arena.gd").REFERENCE_DPS*preload("res://scripts/final_arena.gd").HEALTH_MULTIPLIER)) and g.enemies[0].height==BossBook.entry(8).height and is_equal_approx(g.enemies[0].speed,BossBook.entry(8).speed*g.BOSS_SPEED_SCALE)
 	print("HERMES_REVIEW "+JSON.stringify(checks));g.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)

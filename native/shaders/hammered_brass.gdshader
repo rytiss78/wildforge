@@ -17,5 +17,5 @@ void fragment() {
 	ALBEDO = brass;
 	METALLIC = .32;
 	ROUGHNESS = clamp(.58 - stain, .29, .6);
-	EMISSION = brass * (.17 + edge * .61);
+	EMISSION = brass * (.17 + edge * .61 + (COLOR.a<.6 ? 1.65 : 0.));
 }

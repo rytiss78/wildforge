@@ -74,7 +74,7 @@ func setup(model_name: String):
 	orb_paint=ShaderMaterial.new();orb_paint.shader=preload("res://shaders/galaxy_visor.gdshader")
 	orb_paint.set_shader_parameter("sky",preload("res://assets/illustrated/outer-skies.png"))
 	orb_paint.set_shader_parameter("liquid_color",ORB_COLORS[0])
-	visor.name="GlassCore";visor.mesh=sphere;visor.position=Vector3(0,.1,-1.12);visor.scale.z=.82
+	visor.name="GlassCore";visor.mesh=sphere;visor.position=Vector3(0,.1,-.41);visor.scale.z=1.18
 	visor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;visor.material_override=orb_paint;head_node.add_child(visor)
 	add_child(roar_player);roar_player.unit_size=40;roar_player.max_distance=220;roar_player.max_db=0;roar_player.volume_db=ROAR_DB
 	var roar_sound=load("res://assets/audio/colossus/roar.wav")
@@ -88,9 +88,21 @@ static func group(phase: int,name: String) -> ArrayMesh:
 	var skin_c=Color(p.skin);var shade=Color(p.shade);var glow=Color(p.glow);var lip=Color(p.lip)
 	match name:
 		"head":
-			m.ball(Vector3(0,.08,.08),Vector3(4.44,4.52,3.98),skin_c)
-			for i in range(3):
-				m.ring(Vector3(0,.1,-1.25-i*.15),2.06-.035*i,[.18,.13,.06][i],[shade,skin_c,glow][i],Vector3(PI*.5,0,0))
+			# One continuous visor, with an open inspection port at the back.
+			var shell=[Vector2(1.86,-1.37),Vector2(2.07,-1.27),Vector2(2.21,-.51),Vector2(2.17,.37),Vector2(1.78,1.21),Vector2(1.22,1.63),Vector2(1.03,1.57),Vector2(.94,1.47)]
+			var centre=Vector3.UP*.1
+			for i in range(32):
+				var a=Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/32)
+				var b=Vector3.RIGHT.rotated(Vector3.BACK,(i+1)*TAU/32)
+				for k in range(shell.size()-1):
+					var v=shell[k];var w=shell[k+1]
+					var panel_color=shade if k in [0,5] or i%8==0 else glow if k==6 else skin_c.darkened(.04*(i%3))
+					m.panel(centre+a*v.x+Vector3.BACK*v.y,centre+b*v.x+Vector3.BACK*v.y,centre+b*w.x+Vector3.BACK*w.y,centre+a*w.x+Vector3.BACK*w.y,panel_color,CartoonMesh.BODY,Vector2(0,1),true)
+				if i%2==0:
+					m.ball(centre+a*1.14+Vector3.BACK*1.62,Vector3.ONE*.085,lip)
+					m.ball(centre+a*1.99+Vector3.FORWARD*1.35,Vector3.ONE*.065,glow)
+			for k in range(2):
+				m.add("ring",Transform3D(Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(4.4-k*.14,.83,4.4-k*.14)),centre+Vector3.FORWARD*(1.29+k*.095)),skin_c if k==0 else shade)
 			m.ball(Vector3(0,-2.95,.22),Vector3(5.2,2.1,2.95),lip)
 			for i in range(6):
 				m.ring(Vector3(0,-1.87-i*.135,0),1.58+.062*i,.11,shade if i%2 else skin_c)

@@ -6,6 +6,8 @@ shader_type spatial;
 // into a solid head (the final boss's eyes), where clear glass would show its hollow.
 render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_toon, specular_disabled;
 
+#include "res://shaders/cartoon_creature.gdshaderinc"
+uniform vec3 socket = vec3(0.);
 uniform float fill : hint_range(0.0,1.0) = 1.0;
 uniform float hit : hint_range(0.0,1.0) = 0.0;
 uniform float radius = 0.5;
@@ -18,9 +20,17 @@ varying float centre_y;
 varying float radius_y;
 
 void vertex() {
+	// Apply the same body transform as the surrounding ribs. Other rigs
+	// already move the glass with their joint and leave socket at zero.
+	vec3 offset=vec3(0.);
+	if(socket.y>0.){
+		offset=creature_deform(socket,vec2(0.),vec2(0.,1.))-socket;
+		VERTEX=creature_deform(socket+VERTEX,vec2(0.),vec2(0.,1.))-socket;
+	}
 	world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
-	centre_y=MODEL_MATRIX[3].y;
+	centre_y=(MODEL_MATRIX*vec4(offset,1.)).y;
 	radius_y=length(MODEL_MATRIX[1].xyz)*radius;
+	if(socket.y>0.) radius_y*=1.+sin(clock*3.2)*.035+abs(sin(clock*9.))*.05*moving;
 }
 
 void fragment() {

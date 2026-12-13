@@ -102,6 +102,13 @@ static func run(g):
 		colossus.set_health(fraction)
 		for frame in range(60): colossus.animate(1./60.,Vector3.ZERO)
 		checks["visor_"+str(fraction)]=absf(colossus.orb_paint.get_shader_parameter("fill")-fraction)<.001 and await capture(g,"visor-"+str(fraction))
+		if fraction==.5:
+			var view=g.camera.global_transform
+			var centre=colossus.visor.global_position
+			g.camera.global_position=centre+colossus.head_node.global_basis.z.normalized()*16
+			g.camera.look_at(centre)
+			checks.visor_rear=await capture(g,"visor-rear")
+			g.camera.global_transform=view
 	colossus.set_health(1.)
 	for frame in range(110): colossus.animate(1./60.,Vector3.ZERO)
 	checks.steam_budget=colossus.skins.size()==3 and colossus.find_child("GlassCore",true,false)!=null

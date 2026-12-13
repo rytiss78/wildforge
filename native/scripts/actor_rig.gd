@@ -25,6 +25,7 @@ var blind_node: MeshInstance3D
 var illustration: Sprite3D
 var illustrated=false
 var paint_tint=Color.WHITE
+var boss_biome=0
 var solid: StyleModel
 var melee={}
 var melee_side=1.0
@@ -37,7 +38,7 @@ func setup_solid(model_name: String) -> bool:
 	var asset=model_name if model_name.begins_with("creature_") or model_name.begins_with("boss_") else "count_duck" if model_name=="rubber_duck_toy" else "hero_"+model_name
 	if model_name=="boss_8": asset="boss_8_baron"
 	if not ResourceLoader.exists("res://assets/style3d/"+asset+".glb") and not CartoonHeroes.has(asset): return false
-	solid=StyleModel.new();solid.setup(asset);add_child(solid)
+	solid=StyleModel.new();solid.setup(asset,false,boss_biome);add_child(solid)
 	head.free();body.free()
 	body=solid.body;head=solid.head if solid.head!=null else body
 	legs=solid.legs;arms=solid.arms

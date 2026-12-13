@@ -2,7 +2,7 @@ extends ActorRig
 # Uses the normal enemy combat contract, including health orbs and hit feedback.
 var core: MeshInstance3D
 var orb: MeshInstance3D
-var paint: StandardMaterial3D
+var paint: ShaderMaterial
 func setup(model_name: String):
 	identity=model_name
 	add_child(body);body.add_child(head)
@@ -16,10 +16,17 @@ func setup(model_name: String):
 		var muzzle=block(body,Color("ff724c"),Vector3(side*.38,1.2,-1.36),Vector3(.26,.26,.1))
 		muzzle.material_override=ToonArt.paint(Color("ff724c")).duplicate()
 		muzzle.material_override.emission_enabled=true;muzzle.material_override.emission=Color("ff724c")
-	ToonArt.tube(body,Color("d2a969"),Vector3(0,2.15,0),.31,.31,.10)
-	orb=ToonArt.ball(body,Color("f13764"),Vector3(0,2.15,0),Vector3(.48,.48,.48))
-	paint=ToonArt.paint(Color("f13764")).duplicate();orb.material_override=paint
-	paint.emission_enabled=true;paint.emission=Color("f13764");paint.emission_energy_multiplier=1.4
+	# The pressure chamber bridges the base and the mast. Its glass remains
+	# seated between the collars as the red liquid drains.
+	for y in [1.64,2.38]:
+		ToonArt.tube(body,Color("d2a969"),Vector3(0,y,0),.35,.35,.13)
+	for side in [-1,1]:
+		block(body,Color("394a68"),Vector3(side*.43,2.,0),Vector3(.1,.79,.19))
+	orb=MeshInstance3D.new();orb.name="GlassCore";orb.position=Vector3(0,2.,0)
+	var glass=SphereMesh.new();glass.radius=.426;glass.height=.852;glass.radial_segments=24;glass.rings=12
+	orb.mesh=glass;body.add_child(orb)
+	paint=ShaderMaterial.new();paint.shader=preload("res://shaders/blood_core.gdshader")
+	paint.set_shader_parameter("radius",glass.radius);orb.material_override=paint
 	# A tall pylon in the magnet's iron and cyan: visible from far away and never
 	# mistaken for a creature. The gun head and health orb stay at combat height.
 	ToonArt.tube(body,Color("394a68"),Vector3(0,4.9,0),.22,.12,5.0)
@@ -31,7 +38,7 @@ func setup(model_name: String):
 	var label=Label3D.new();label.text="MAGNET GUARD";label.font_size=26;label.pixel_size=.012;label.position.y=8.5
 	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.modulate=Color("9ff4ff");label.outline_size=8;body.add_child(label)
 func set_health(fraction: float,_tank: bool=false):
-	if is_instance_valid(orb): orb.scale=Vector3.ONE*maxf(.04,pow(clampf(fraction,0,1),1.0/3.0));orb.visible=fraction>0
+	if is_instance_valid(orb): paint.set_shader_parameter("fill",clampf(fraction,0.,1.))
 func animate(delta: float,_movement: Vector3,_on_floor: bool=true,_slamming: bool=false):
 	hurt=maxf(0,hurt-delta);attack=maxf(0,attack-delta)
 	if is_instance_valid(core): core.scale=Vector3.ONE*(1+hurt*.3)

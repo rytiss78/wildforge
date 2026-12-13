@@ -13,7 +13,7 @@ const BEHAVIORS=["chase","swoop","armored","spit","skitter","charge","stalker","
 const SOUNDS=["shell_bump","wing_bump","stone_bump","wet_bump","buzz_bump","roar_bump","stone_bump","wet_bump","roar_bump","wet_bump"]
 const HEIGHTS=[1.45,1.3,1.85,1.6,1.2,2.5,2.2,1.8,2.4,1.85]
 const RADII=[.65,.48,.9,.7,.46,1.2,.65,.5,.85,.5]
-const FLYING=[[1,4],[3,4],[1,3,4],[0,1,3,4],[4],[1,2,4],[1,4]]
+const FLYING=CartoonBook.FLYING
 
 static func pick(biome: int,rng: RandomNumberGenerator) -> Dictionary:
 	# One tenth of the original absolute flying-spawn probability.

@@ -46,12 +46,12 @@ func setup_baked(asset: String, tank: bool):
 	orb.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	core_material=ShaderMaterial.new();core_material.shader=load("res://shaders/blood_core.gdshader");core_material.set_shader_parameter("radius",data.radius);orb.material_override=core_material;core_materials.append(core_material)
 
-func setup(asset: String, tank: bool = false):
+func setup(asset: String, tank: bool = false, boss_biome:int=0):
 	if asset.begins_with("creature_") and ResourceLoader.exists("res://assets/style3d/baked/"+asset+".res"):
 		setup_baked(asset,tank);return
 	identity=asset;is_tank=tank
 	# Heroes, bosses and weapons in the cartoon style (October 25) are generated, not imported.
-	var cartoon=CartoonCast.scene(asset)
+	var cartoon=CartoonCast.scene(asset,boss_biome)
 	model=cartoon if cartoon!=null else load("res://assets/style3d/"+asset+".glb").instantiate()
 	add_child(model)
 	body=model.find_child("Body",true,false)
@@ -107,7 +107,7 @@ func prepare_meshes(node: Node):
 						prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
 						prepared.next_pass=null;prepared.roughness=.88
 					prepared_materials[key]=preload("res://scripts/hero_surfaces.gd").material(original,surface_kind,outline) if surface_kind>0 else prepared
-					if identity=="boss_1" and original.vertex_color_use_as_albedo:
+					if CartoonBosses.has(identity) and original.vertex_color_use_as_albedo:
 						var brass=ShaderMaterial.new();brass.shader=preload("res://shaders/hammered_brass.gdshader")
 						brass.set_shader_parameter("patina",preload("res://assets/illustrated/clover-earth.png"))
 						brass.next_pass=outline;prepared_materials[key]=brass

@@ -58,6 +58,7 @@ static func run(g: Node3D):
 					if field.get_pixelv(stamp+Vector2i(i,j)).r>.6: disturbed=true
 			checks.enemy_tracks=disturbed
 		g.clear_entities()
+		checks["cast_"+str(biome)]=await cast_portrait(g,biome,p)
 	# Task 6 sweep: the Red Moon arena draws its own pixel pair (index 7) and the
 	# pixel portal gate; capture ground and gate so the sweep is inspected there too.
 	# enter_realm already clears entities; a second clear_entities() here would
@@ -71,6 +72,25 @@ static func run(g: Node3D):
 	checks.red_moon=g.realm==RealmWorld.ARENA
 	await RenderingServer.frame_post_draw
 	checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon.png")==OK and checks.captures
+	var view=g.camera.global_transform
+	var space=[]
+	checks.space_cast=true
+	for i in range(10):
+		var entry=CreatureBook.entry(2,i)
+		var rig=g.world.model(entry.model,entry.height)
+		g.add_child(rig);space.append(rig)
+		rig.position=rp+Vector3((i%5-2)*2.65,.15+(.92 if entry.flying else 0.),-4.-3.3*(i/5))
+		rig.rotation.y=PI-.26
+		rig.set_health(.14+(i%5)*.21);rig.animate(1.25,Vector3.RIGHT)
+		checks.space_cast=checks.space_cast and rig.space_form and rig.species.orb_body and is_equal_approx(rig.orb_paint.get_shader_parameter("fill"),rig.health)
+	g.hud.visible=false;g.player.visible=false
+	g.camera.position=rp+Vector3(0,2.4,2.)
+	g.camera.look_at(rp+Vector3(0,1.2,-5.))
+	for k in range(3): await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	checks.space_cast=checks.space_cast and g.get_viewport().get_texture().get_image().save_png("user://island-cast-7.png")==OK
+	for rig in space: rig.queue_free()
+	g.camera.global_transform=view;g.player.visible=true;g.hud.visible=true
 	var gate: Node3D=g.gate
 	if gate:
 		var gm: Array=[]
@@ -91,3 +111,38 @@ static func run(g: Node3D):
 		await RenderingServer.frame_post_draw
 		checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon-gate.png")==OK and checks.captures
 	print("BIOME_REVIEW "+JSON.stringify({"checks":checks}));g.get_tree().quit(0 if not checks.values().has(false) else 1)
+
+# Review camera only. Use each island's actual light, meshes and HP materials.
+static func cast_portrait(g,biome:int,p:Vector3) -> bool:
+	var original=g.camera.global_transform
+	g.hud.visible=false;g.player.visible=false
+	var id=[1,3,4,5,6,2,0][biome]
+	var boss=g.world.model("boss_"+str(id),BossBook.entry(id).height)
+	g.add_child(boss)
+	boss.position=p+Vector3.FORWARD*(13. if biome in [0,1,3,6] else 9.)
+	boss.position.y=g.world.height_at(boss.position.x,boss.position.z)
+	boss.rotation.y=PI-.25
+	boss.set_health(.55);boss.solid.animate(1.)
+	var glass=boss.solid.model.find_child("GlassCore",true,false)
+	var valid=boss.boss_biome==biome and glass.get_parent()==boss.body and boss.solid.core_materials.size()==1 and is_equal_approx(boss.solid.core_material.get_shader_parameter("fill"),.55)
+	var rigs=[boss]
+	for i in range(4):
+		var slot=[8,0,1,6][i]
+		var entry=CreatureBook.entry(biome,slot)
+		var rig=g.world.model(entry.model,entry.height)
+		g.add_child(rig);rigs.append(rig)
+		rig.position=p+Vector3((i-1.5)*2.25,0,.75-absf(i-1.5))
+		rig.position.y=g.world.height_at(rig.position.x,rig.position.z)+(1.12 if entry.flying else 0.)
+		rig.rotation.y=PI+.28*(i-1.5)
+		var health=[.78,.5,.31,1.][i]
+		rig.set_health(health);rig.attack=1.1;rig.animate(1.,Vector3.RIGHT*2)
+		var core=rig.find_child("GlassCore",true,false)
+		valid=valid and core.get_parent()==rig.body and rig.orb_paint.get_shader_parameter("socket").is_equal_approx(core.position) and is_equal_approx(rig.orb_paint.get_shader_parameter("fill"),health)
+	g.camera.position=p+Vector3(0,3.2,5.9)
+	g.camera.look_at(p+Vector3(0,2.77,-1.))
+	for k in range(3): await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var saved=g.get_viewport().get_texture().get_image().save_png("user://island-cast-"+str(biome)+".png")==OK
+	for rig in rigs: rig.queue_free()
+	g.camera.global_transform=original;g.player.visible=true;g.hud.visible=true
+	return saved and valid

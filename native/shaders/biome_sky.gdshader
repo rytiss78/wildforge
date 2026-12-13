@@ -54,7 +54,11 @@ void sky() {
   float row=float(island-1);
   float count=4.;
   if (island>4) { row-=4.; count=3.; }
-  vec2 uv=vec2(.5+heading/PI,.84-elevation*1.98);
+  // Ease toward the top of the strip above tall enemies instead of
+  // stretching a single row of pixels into vertical streaks.
+  float sky_v=.84-elevation*1.98;
+  if(sky_v<.3) sky_v=.03+.27*exp((sky_v-.3)/.27);
+  vec2 uv=vec2(.5+heading/PI,sky_v);
   if(island==7) uv=vec2(.5+heading/PI,.5-.445*ray.y);
   vec3 sky_paint=texture(panorama,vec2(uv.x,(row+clamp(uv.y,.026,.972))/count)).rgb;
   vec3 zenith=texture(panorama,vec2(.48,(row+.06)/count)).rgb;
