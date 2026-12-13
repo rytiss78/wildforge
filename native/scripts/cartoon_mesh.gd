@@ -89,6 +89,10 @@ func box(center: Vector3,dimensions: Vector3,color: Color,part: int=BODY,turn: V
 	add("box",Transform3D(Basis.from_euler(turn).scaled(dimensions),center),color,part)
 
 # A basis whose Y axis runs from a to b.
+# Orient a finished plank without shearing its cross section.
+func plank(center:Vector3,dimensions:Vector3,color:Color,turn:Vector3):
+	add("box",Transform3D(Basis.from_euler(turn)*Basis.from_scale(dimensions),center),color)
+
 static func along(a: Vector3,b: Vector3) -> Basis:
 	var y=(b-a).normalized()
 	var helper=Vector3.FORWARD if absf(y.dot(Vector3.FORWARD))<.9 else Vector3.RIGHT

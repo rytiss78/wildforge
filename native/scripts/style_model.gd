@@ -107,6 +107,12 @@ func prepare_meshes(node: Node):
 						prepared.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
 						prepared.next_pass=null;prepared.roughness=.88
 					prepared_materials[key]=preload("res://scripts/hero_surfaces.gd").material(original,surface_kind,outline) if surface_kind>0 else prepared
+					if CartoonHeroes.has(identity) and original.vertex_color_use_as_albedo:
+						var enamel=ShaderMaterial.new()
+						enamel.shader=preload("res://shaders/field_enamel.gdshader")
+						enamel.set_shader_parameter("grain",preload("res://assets/illustrated/clover-earth.png"))
+						enamel.next_pass=outline
+						prepared_materials[key]=enamel
 					if CartoonBosses.has(identity) and original.vertex_color_use_as_albedo:
 						var brass=ShaderMaterial.new();brass.shader=preload("res://shaders/hammered_brass.gdshader")
 						brass.set_shader_parameter("patina",preload("res://assets/illustrated/clover-earth.png"))

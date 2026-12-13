@@ -120,6 +120,43 @@ static func run(g):
 		for rig in rigs: rig.queue_free()
 		await g.get_tree().process_frame
 	checks.hero_sheet=heroes.save_png("user://cartoon-heroes.png")==OK
+	# Inspect the actual chase-camera side, including models outside the active roster.
+	var backs=Image.create(CELL.x*3,CELL.y*3,false,Image.FORMAT_RGBA8)
+	for cell in range(9):
+		var rigs=[]
+		for k in range(3):
+			var asset=CartoonHeroes.ASSETS[cell*3+k]
+			var model="rubber_duck_toy" if asset=="count_duck" else asset.trim_prefix("hero_")
+			var rig=g.world.model(model,1.65)
+			g.add_child(rig)
+			rig.position=ground(g,origin+Vector3((k-1)*1.61,0,-4))
+			rig.set_health(.5,true)
+			checks.heroes=checks.heroes and rig.solid.identity==asset and rig.solid.core_materials.size()==1
+			rigs.append(rig)
+		g.camera.position=rigs[1].position+Vector3(0,1.64,2.14)
+		g.camera.look_at(rigs[1].position+Vector3.UP*.86)
+		await play(g,rigs,.32)
+		for rig in rigs: checks.backs_half=checks.get("backs_half",true) and is_equal_approx(rig.solid.shown_fill,.5)
+		backs.blit_rect(await frame(g),Rect2i(Vector2i.ZERO,CELL),Vector2i(cell%3,cell/3)*CELL)
+		for rig in rigs: rig.queue_free()
+		await g.get_tree().process_frame
+	checks.backs=backs.save_png("user://cartoon-backs.png")==OK
+	var coffers=Image.create(CELL.x*2,CELL.y*4,false,Image.FORMAT_RGBA8)
+	for island in range(8):
+		var spot=ground(g,origin+Vector3(0,0,-4))
+		var pair=[]
+		for side in [-1,1]:
+			var chest=preload("res://scripts/treasure_chest.gd").create(side==1,island)
+			g.add_child(chest)
+			chest.position=spot+Vector3.RIGHT*side*1.11
+			chest.rotation.y=PI+side*.31
+			pair.append(chest)
+		g.camera.position=spot+Vector3(0,2.06,2.24)
+		g.camera.look_at(spot+Vector3.UP*.798)
+		await g.get_tree().process_frame
+		coffers.blit_rect(await frame(g),Rect2i(Vector2i.ZERO,CELL),Vector2i(island%2,island/2)*CELL)
+		for chest in pair: chest.queue_free()
+	checks.coffers=coffers.save_png("user://cartoon-coffers.png")==OK
 	# The eight realm bosses, one at a time.
 	var bosses=Image.create(CELL.x*4,CELL.y*2,false,Image.FORMAT_RGBA8)
 	checks.bosses=true

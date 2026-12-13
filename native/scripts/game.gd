@@ -700,7 +700,7 @@ func chest_seen(p: Vector3) -> bool:
 
 # event: a warden, guardian or hunt reward (EventLoot: beacon, better cards).
 func make_chest(p: Vector3, elite: bool, event: bool=false):
-	var node = preload("res://scripts/treasure_chest.gd").create(elite)
+	var node = preload("res://scripts/treasure_chest.gd").create(elite,realm)
 	node.position = p
 	add_child(node)
 	chests.append({"node":node,"opened":false,"elite":elite,"discovered":elite,"free":elite,"rolled_free":false,"event":event})

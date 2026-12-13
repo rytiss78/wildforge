@@ -103,5 +103,27 @@ static func run(g):
 	for stat in ["bossDamage","coinRadius"]: collection.append(Loadout.card_offer(stat,1,0))
 	g.hud.close();g.offers=collection;g.hud.show_offers(collection,"level",false)
 	checks.collection=await capture(g,"collection")
+	# Inspect a spawned chest through the same hinge tween as a purchase.
+	g.hud.close()
+	g.hud.visible=false
+	g.player.visible=false
+	g.mode="playing"
+	var spot=g.player.position+Vector3(6,0,-3)
+	spot.y=g.world.height_at(spot.x,spot.z)
+	g.make_chest(spot,true)
+	var chest=g.chests.back()
+	chest.node.rotation.y=PI-.35
+	var closeup=Camera3D.new()
+	g.add_child(closeup)
+	closeup.current=true
+	closeup.position=spot+Vector3(0,2.13,1.81)
+	closeup.look_at(spot+Vector3.UP*.87)
+	checks.closed=await capture(g,"coffer")
+	g.buy_chest(chest)
+	await g.get_tree().create_timer(.68).timeout
+	checks.hinge=chest.opened and is_equal_approx(chest.node.get_meta("lid").rotation.x,1.4)
+	checks.open=await capture(g,"coffer-open")
+	await g.get_tree().create_timer(.4).timeout
+	checks.claimed=not chest.node.visible
 	var result={"checks":checks,"camera":camera_state,"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC),"nodes":g.get_tree().get_node_count(),"draw_calls":Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}
 	print("FORGE_REVIEW "+JSON.stringify(result));g.get_tree().quit(0 if not checks.values().has(false) else 1)

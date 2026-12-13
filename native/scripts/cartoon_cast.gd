@@ -9,4 +9,4 @@ static func scene(asset: String,boss_biome:int=0) -> Node3D:
 	return null
 
 static func outline_width(asset: String) -> float:
-	return .02 if CartoonHeroes.has(asset) else .008 if CartoonWeapons.has(asset) else .012
+	return .008 if CartoonHeroes.has(asset) else .008 if CartoonWeapons.has(asset) else .012

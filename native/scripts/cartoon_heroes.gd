@@ -30,7 +30,7 @@ static func scene(asset: String) -> Node3D:
 		"hero_pipe_wrench":
 			var steel=c("8fb8d6")
 			b.rod(Vector3(0,.42,0),Vector3(0,.5,0),.14,c("ff6b3b"));b.rod(Vector3(0,1.0,0),Vector3(0,1.08,0),.13,steel)
-			b.ring(Vector3(0,.75,0),.3,.06,steel);b.ring(Vector3(0,.75,0),.3,.05,steel,Vector3(PI*.5,0,0))
+			b.ring(Vector3(0,.5,0),.21,.06,steel)
 			var h=s.make_head(Vector3(0,1.25,0))
 			h.box(Vector3.ZERO,Vector3(.5,.28,.2),steel);h.box(Vector3(-.17,.24,0),Vector3(.12,.3,.2),steel);h.box(Vector3(.17,.2,0),Vector3(.12,.22,.2),steel)
 			h.ring(Vector3(0,-.14,0),.1,.06,c("ffd23f"))
@@ -39,7 +39,8 @@ static func scene(asset: String) -> Node3D:
 			s.orb(Vector3(0,.75,0),.29,null,true)
 		"count_duck":
 			var duck=c("ffd23f");var cape=c("ac2332")
-			b.ball(Vector3(0,.65,0),Vector3(.74,.82,.65),duck)
+			for side in [-1,1]: b.ball(Vector3(side*.283,.68,0),Vector3(.19,.59,.42),duck)
+			b.ball(Vector3(0,.39,0),Vector3(.61,.2,.52),duck)
 			b.ball(Vector3(0,.97,0),Vector3(.81,.23,.66),cape)
 			# The mantle frames the real HP shader. Split tails trail behind.
 			var cloth=s.paint(s.joint("Cape",s.body,Vector3(0,.97,.20)),"CloakPaint")
@@ -50,9 +51,6 @@ static func scene(asset: String) -> Node3D:
 					var p=Vector3(-.16-t*(1.12+.14*cos(i*3)),.062*sin(k*.9)-i*.053*(1+t*.48)-.16*t,.065+.38*t+.04*cos(i*2))
 					cloth.panel(last,p,p-Vector3.UP*.087,last-Vector3.UP*.087,cape.darkened(.075*(i%3)+.045*(k%3)),CartoonMesh.BODY,Vector2(0,1),true)
 					last=p
-			for i in range(16):
-				var a=i*TAU/16
-				b.ball(Vector3(.27*cos(a),.73+.27*sin(a),.47),Vector3(.13,.13,.09),c("ce9146"))
 			var h=s.make_head(Vector3(0,1.2,-.02))
 			h.ball(Vector3.ZERO,Vector3(.5,.48,.48),duck);h.ball(Vector3(0,-.05,-.27),Vector3(.26,.08,.22),c("ff8a2b"))
 			h.eye(Vector3(-.1,.07,-.2),.08);h.eye(Vector3(.11,.06,-.2),.07,Vector3(.3,0,-1))
@@ -63,7 +61,7 @@ static func scene(asset: String) -> Node3D:
 			h.spike(Vector3(0,.22,.02),Vector3(-.12,.34,.12),.085,duck)
 			for x in [-.05,.05]: h.spike(Vector3(x,-.08,-.32),Vector3(x,-.17,-.33),.02,TOOTH)
 			s.make_arms(Vector3(.38,.82,0),.26,.07,duck,duck,1.1);s.make_legs(Vector3(.13,.3,0),.18,.06,c("ff8a2b"),c("ff8a2b"))
-			s.orb(Vector3(0,.73,.47),.253,null,true)
+			s.orb(Vector3(0,.688,0),.314,null,true)
 		"hero_sweet_potato":
 			var spud=c("c97a42")
 			b.ball(Vector3(0,1.08,0),Vector3(.8,.5,.7),spud);b.ball(Vector3(0,.34,0),Vector3(.66,.22,.6),spud)
@@ -92,9 +90,9 @@ static func scene(asset: String) -> Node3D:
 			# paws in a diagonal trot, and a long bare tail (no hitbox). The weapons
 			# ride on shoulder mounts.
 			var fur=c("a89ac9");var pink=c("ff9ec7")
-			b.ball(Vector3(0,.62,-.3),Vector3(.5,.46,.5),fur);b.ball(Vector3(0,.6,.36),Vector3(.56,.5,.58),fur)
+			b.ball(Vector3(0,.62,-.3),Vector3(.5,.46,.5),fur);b.ball(Vector3(0,.51,.36),Vector3(.56,.32,.58),fur)
 			b.ball(Vector3(0,.66,-.3),Vector3(.46,.36,.36),c("ffffff"));b.spike(Vector3(0,.56,-.52),Vector3(0,.4,-.56),.05,c("ff3b3b"))
-			var tail=s.joint("Tail",s.body,Vector3(0,.62,.62));var tp=s.paint(tail,"TailPaint");var last=Vector3.ZERO
+			var tail=s.joint("Tail",s.body,Vector3(0,.512,.62));var tp=s.paint(tail,"TailPaint");var last=Vector3.ZERO
 			for k in range(7):
 				var next_point=Vector3(sin(k*.8)*.1,.07*k-.012*k*k,.2*(k+1));tp.rod(last,next_point,.04-.004*k,pink);last=next_point
 			var h=s.make_head(Vector3(0,.78,-.66))
@@ -113,7 +111,7 @@ static func scene(asset: String) -> Node3D:
 				var mount=s.joint("ArmL" if k==0 else "ArmR",s.body,Vector3(side*.3,.9,-.18));s.arms.append(mount)
 				s.paint(mount,"MountPaint"+str(k)).can(Vector3(0,-.06,0),Vector3(0,.02,0),.07,c("6b5a8a"))
 				s.joint("HandSocket"+str(k+1),mount,Vector3(0,.0,-.12))
-			s.orb(Vector3(0,.64,.04),.27,null,true)
+			s.orb(Vector3(0,.763,.13),.291,null,true)
 		"hero_hamburger_buns":
 			b.ball(Vector3(0,.42,0),Vector3(.85,.3,.85),c("e8a24a"));b.ring(Vector3(0,.55,0),.36,.06,c("6bd63a"))
 			b.ball(Vector3(0,1.08,0),Vector3(.9,.55,.9),c("f0b45a"));b.spots(Vector3(0,1.08,0),Vector3(.45,.27,.45),c("fff8e0"),12,.06,306)
@@ -141,7 +139,7 @@ static func scene(asset: String) -> Node3D:
 			b.ball(Vector3(0,1.02,0),Vector3(.5,.16,.5),china);b.ball(Vector3(0,1.12,0),Vector3.ONE*.1,c("ffd23f"))
 			b.ring(Vector3(0,1.1,0),.18,.08,c("ffd23f"))
 			for i in range(5): var a=i*TAU/5;b.spike(Vector3(cos(a)*.17,1.12,sin(a)*.17),Vector3(cos(a)*.17,1.27,sin(a)*.17),.04,c("ffd23f"))
-			b.ball(Vector3(0,.3,0),Vector3(.55,.14,.5),china);b.ring(Vector3(0,.65,0),.4,.06,china)
+			b.ball(Vector3(0,.3,0),Vector3(.55,.14,.5),china);b.ring(Vector3(0,.355,0),.31,.06,china)
 			b.rod(Vector3(.36,.6,-.1),Vector3(.62,.85,-.3),.07,china);b.ring(Vector3(-.44,.7,0),.17,.06,china,Vector3(PI*.5,0,0))
 			var h=s.make_head(Vector3(0,.82,-.34))
 			face(h,Vector3.ZERO,.075,c("6b3bff"),.13,0)
@@ -182,7 +180,7 @@ static func scene(asset: String) -> Node3D:
 			s.orb(Vector3(0,1.0,0),.42,null,true)
 		"hero_astronaut":
 			var suit=c("f4f6ff");var trim=c("ff9a3c")
-			b.ball(Vector3(0,.42,0),Vector3(.6,.22,.5),suit);b.ball(Vector3(0,1.02,0),Vector3(.68,.2,.5),suit);b.ring(Vector3(0,.72,0),.34,.06,trim)
+			b.ball(Vector3(0,.42,0),Vector3(.6,.22,.5),suit);b.ball(Vector3(0,1.02,0),Vector3(.68,.2,.5),suit);b.ring(Vector3(0,.43,0),.31,.06,trim)
 			var h=s.make_head(Vector3(0,1.3,0))
 			h.ball(Vector3.ZERO,Vector3(.5,.48,.5),c("9fe9ff"));h.ring(Vector3(0,0,-.2),.2,.05,trim,Vector3(PI*.5,0,0))
 			face(h,Vector3(0,.02,-.24),.07,c("3b2bff"),.14,4);h.antenna(Vector3(.12,.22,0),Vector3(.18,.42,0),.04,suit,c("ff3b3b"))
@@ -193,13 +191,16 @@ static func scene(asset: String) -> Node3D:
 			# Built standing (HeroRules.lie turns him onto his side, curve up), with a
 			# bumpy skin, a few spines, a darker stripe and the face near the top.
 			var green=c("5fae3a");var dark=c("3f7f26");var bump=c("78c24a")
-			# One long smooth body (separate balls read as a caterpillar).
-			b.ball(Vector3(.06,.82,0),Vector3(.62,1.66,.58),green,CartoonMesh.BODY,0.0,Vector2(0,1),false,Vector3(0,0,-.06))
+			# Leave an open midsection between the two ends of the peel.
+			b.ball(Vector3(.09,1.22,0),Vector3(.59,.87,.56),green)
+			b.ball(Vector3(.035,.36,0),Vector3(.55,.72,.53),green)
+			for side in [-1,1]: b.ball(Vector3(.07+side*.238,.78,0),Vector3(.16,.88,.33),dark)
 			var spine=[]
 			for k in range(19):
 				var t=float(k)/18.0
 				spine.append([Vector3(.06,.82,0)+Vector3(0,(t-.5)*1.5,0),.31*sqrt(maxf(.05,1.0-pow((t-.5)*2.0*.92,2.0)))])
 			for k in range(2,17,2):
+				if k>=6 and k<=10: continue
 				var r=float(spine[k][1]);var at: Vector3=spine[k][0]
 				for m in range(5):
 					var a=float(m)*1.26+float(k)*.7;var d=Vector3(cos(a),0,sin(a))
@@ -214,7 +215,8 @@ static func scene(asset: String) -> Node3D:
 		"hero_book":
 			var cover=c("c0392b")
 			for side in [-1.0,1.0]: b.box(Vector3(side*.33,.8,.02),Vector3(.05,.86,.62),cover,CartoonMesh.BODY,Vector3(0,side*.3,0))
-			b.box(Vector3(0,.8,.3),Vector3(.62,.86,.05),c("fffaf0"));b.box(Vector3(0,1.24,.0),Vector3(.62,.04,.4),cover)
+			for y in [.44,1.16]: b.box(Vector3(0,y,.27),Vector3(.62,.14,.08),c("fffaf0"))
+			b.box(Vector3(0,1.24,.0),Vector3(.62,.04,.4),cover)
 			b.rod(Vector3(.05,1.25,0),Vector3(.05,1.32,0),.1,c("8fe04a"))
 			var h=s.make_head(Vector3(.05,1.42,0))
 			h.ball(Vector3.ZERO,Vector3.ONE*.3,c("8fe04a"))
@@ -236,7 +238,7 @@ static func scene(asset: String) -> Node3D:
 			s.orb(Vector3(0,.7,.2),.37,null,true)
 		"hero_bee":
 			var yellow=c("ffd23f")
-			for y in [.64,.92]: b.ring(Vector3(0,y,0),.29,.07,INK)
+			for y in [.503,1.057]: b.ring(Vector3(0,y,0),.25,.057,INK)
 			b.ball(Vector3(0,1.1,0),Vector3(.45,.14,.4),yellow);b.ball(Vector3(0,.46,0),Vector3(.42,.14,.38),yellow)
 			b.spike(Vector3(0,.7,.32),Vector3(0,.62,.58),.06,INK)
 			for i in range(2):
@@ -251,7 +253,7 @@ static func scene(asset: String) -> Node3D:
 			s.orb(Vector3(0,.78,0),.34,null,true)
 		"hero_sushi":
 			var rice=c("fffaf0")
-			b.can(Vector3(0,.32,0),Vector3(0,.42,0),.36,rice);b.can(Vector3(0,.96,0),Vector3(0,1.04,0),.36,rice);b.ring(Vector3(0,.68,0),.37,.08,c("1f3a2a"))
+			b.can(Vector3(0,.32,0),Vector3(0,.42,0),.36,rice);b.can(Vector3(0,.96,0),Vector3(0,1.04,0),.36,rice);b.ring(Vector3(0,.415,0),.37,.08,c("1f3a2a"))
 			b.ball(Vector3(0,1.08,0),Vector3(.72,.2,.72),c("ff8a5a"))
 			for i in range(3): b.box(Vector3(-.2+i*.2,1.15,0),Vector3(.05,.02,.6),c("ffd0b0"),CartoonMesh.BODY,Vector3(0,.5,0))
 			var h=s.make_head(Vector3(0,.98,-.38))
@@ -304,7 +306,8 @@ static func scene(asset: String) -> Node3D:
 			var tail=s.joint("Tail",s.body,Vector3(0,.8,.25));var t=s.paint(tail,"TailPaint")
 			for i in range(7):
 				var a=-PI*.42+i*PI*.14;var tip=Vector3(sin(a)*.7,cos(a)*.75,.25)
-				t.rod(Vector3.ZERO,tip,.05,c("2fd38a"));t.ball(tip,Vector3(.22,.28,.06),c("1fae6a"));t.ball(tip+Vector3(0,0,-.03),Vector3.ONE*.1,c("3b2bff"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
+				var root=Vector3(sin(a)*.32,.29*cos(a),-.13)
+				t.rod(root,tip,.04,c("2fd38a"));t.ball(tip,Vector3(.22,.28,.06),c("1fae6a"));t.ball(tip+Vector3(0,0,-.03),Vector3.ONE*.1,c("3b2bff"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
 			var h=s.make_head(Vector3(0,1.25,-.08))
 			h.ball(Vector3.ZERO,Vector3.ONE*.32,blue);h.spike(Vector3(0,-.02,-.15),Vector3(0,-.06,-.3),.05,c("ffb02a"))
 			for i in range(3): h.antenna(Vector3((i-1)*.04,.14,0),Vector3((i-1)*.08,.32,.03),.03,blue,c("2fd38a"))
@@ -345,7 +348,7 @@ static func scene(asset: String) -> Node3D:
 		"hero_alcoholic":
 			var glass=c("3aa86a")
 			b.can(Vector3(0,.96,0),Vector3(0,1.25,0),.1,glass);b.can(Vector3(0,1.25,0),Vector3(0,1.37,0),.11,c("c9a06a"));b.ring(Vector3(0,.96,0),.12,.05,glass)
-			b.ring(Vector3(0,.62,0),.35,.1,c("fff3d2"));b.ring(Vector3(0,.62,0),.36,.03,c("ff3b3b"))
+			b.ring(Vector3(0,.363,0),.29,.095,c("fff3d2"));b.ring(Vector3(0,.363,0),.3,.03,c("ff3b3b"))
 			b.ball(Vector3(0,.28,0),Vector3(.5,.12,.48),glass)
 			for p in [Vector3(.2,1.32,-.1),Vector3(.3,1.47,-.05)]: b.ball(p,Vector3.ONE*.07,c("dff6ff"),CartoonMesh.STALK,.3,Vector2(1.2,1),true)
 			var h=s.make_head(Vector3(0,.88,-.3))
@@ -382,7 +385,7 @@ static func scene(asset: String) -> Node3D:
 			# chewed toothpick and knee pads. The orb sits in the vest's chest plate.
 			var suit=c("4a5560");var vest=c("6b7a46");var visor=c("ff9a2e")
 			b.ball(Vector3(0,.42,0),Vector3(.5,.22,.4),suit);b.ball(Vector3(0,1.0,0),Vector3(.62,.34,.46),vest)
-			b.box(Vector3(0,.72,-.02),Vector3(.56,.34,.44),vest)
+			for side in [-1,1]: b.box(Vector3(side*.247,.72,-.02),Vector3(.095,.34,.4),vest)
 			for x in [-.2,.2]: b.box(Vector3(x,.6,-.24),Vector3(.12,.16,.06),c("55613a"))
 			b.ring(Vector3(0,.5,0),.27,.045,c("2a2a30"))
 			var h=s.make_head(Vector3(0,1.36,0))
@@ -398,8 +401,8 @@ static func scene(asset: String) -> Node3D:
 		"hero_white-supra":
 			var paint_c=c("f4f6ff")
 			b.ball(Vector3(0,.45,0),Vector3(.85,.32,1.5),paint_c);b.ring(Vector3(0,.6,.05),.34,.06,paint_c)
-			b.box(Vector3(0,.88,.68),Vector3(.8,.05,.2),paint_c)
-			for x in [-.3,.3]: b.box(Vector3(x,.75,.68),Vector3(.04,.2,.06),paint_c)
+			b.box(Vector3(0,.65,.68),Vector3(.8,.05,.2),paint_c)
+			for x in [-.3,.3]: b.box(Vector3(x,.565,.68),Vector3(.04,.2,.06),paint_c)
 			b.box(Vector3(0,.46,-.1),Vector3(.86,.04,.9),c("ff3b3b"))
 			b.eye(Vector3(-.25,.5,-.7),.1,Vector3(-.1,0,-1),c("fff27d"),CartoonMesh.BODY,0.0,Vector2(0,1),true);b.eye(Vector3(.25,.5,-.7),.09,Vector3(.15,0,-1),c("fff27d"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
 			b.grin(Vector3(0,.36,-.74),.42,.1,5,false)
@@ -409,4 +412,5 @@ static func scene(asset: String) -> Node3D:
 			s.head=s.joint("Head",s.body,Vector3(0,.9,.05))
 			s.make_arms(Vector3(.4,.6,-.1),.22,.04,paint_c,c("ffffff"))
 			s.orb(Vector3(0,.82,.05),.32,null,true)
+	preload("res://scripts/hero_tailor.gd").dress(s,b,asset)
 	return s.finish()
