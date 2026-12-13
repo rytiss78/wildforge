@@ -8,11 +8,11 @@ class_name MutationBook
 
 const STRAINS={
 	"bloom":{"name":"Bloom","biome":"Clover Woods","color":Color("7fe08a"),"cause":"thorn","effect":"thorns burst out and heal you"},
-	"venom":{"name":"Venom","biome":"Puffcap Marsh","color":Color("a6e04c"),"cause":"poison","effect":"a poison cloud bursts and lingers"},
-	"frost":{"name":"Frost","biome":"Moon Craters","color":Color("8be7ff"),"cause":"ice","effect":"a freezing nova erupts"},
-	"storm":{"name":"Storm","biome":"Cloudwilds","color":Color("6fb8ff"),"cause":"lightning","effect":"lightning strikes nearby enemies"},
-	"ember":{"name":"Ember","biome":"Candy Hell","color":Color("ff7a3d"),"cause":"fire","effect":"the ground erupts in flame"},
-	"comet":{"name":"Comet","biome":"Starfall Space","color":Color("c9a4ff"),"cause":"hit","effect":"a gravity shock hurls enemies away"},
+	"venom":{"name":"Venom","biome":"Cobalt Spires","color":Color("a6e04c"),"cause":"poison","effect":"a poison cloud bursts and lingers"},
+	"frost":{"name":"Frost","biome":"Mirror Vale","color":Color("8be7ff"),"cause":"ice","effect":"a freezing nova erupts"},
+	"storm":{"name":"Storm","biome":"Prism Glacier","color":Color("6fb8ff"),"cause":"lightning","effect":"lightning strikes nearby enemies"},
+	"ember":{"name":"Ember","biome":"Starwater","color":Color("ff7a3d"),"cause":"fire","effect":"the ground erupts in flame"},
+	"comet":{"name":"Comet","biome":"Whisper Fields","color":Color("c9a4ff"),"cause":"hit","effect":"a gravity shock hurls enemies away"},
 }
 const STRAIN_ORDER=["bloom","venom","frost","storm","ember","comet"]
 # power scales the hero's damage stat; chance/cooldown keep frequent triggers readable.

@@ -1,28 +1,16 @@
 extends ActorRig
 class_name ColossusRig
 
-# The final boss as a colossal head floating in the sky (user request, October 26;
-# an original design): a bald giant head rising out of a glowing portal ring, big
-# ears, a bulbous nose, a heavy wrinkled brow and a huge mouth of square teeth.
-# Its two huge glass eyes ARE its health orbs: their liquid drains as it is hurt
-# and changes colour with the phase (red, icy blue, orange); lids blink over them.
-# Two giant floating hands do the sweeps and slams; the head itself head-butts the
-# ground, spins, lunges and roars. Its skin repaints with the phase. ColossusFight
-# picks the actions; this rig poses the head and hands so each blow lands as its
-# red marks go off. Built about 6.3 units tall, scaled to 17 m.
-
+# A suspended pressure suit. Its entire visor drains with health.
+# Keep the existing attack pivots and timed hand poses.
 const MODEL_HEIGHT=6.3
 const HEIGHT=17.0
 const ORB_COLORS=[Color(.98,.025,.08),Color(.25,.7,1.0),Color(1.0,.42,.04)]
-# Per phase: skin, shadow (brow, ears, lips), portal glow, teeth.
 const PAINTS=[
-	{"skin":"8fd6a0","shade":"5fa874","glow":"c97aff","lip":"3f7a52"},
-	{"skin":"7ab8ff","shade":"4a86d6","glow":"7dfffb","lip":"2f5aa8"},
-	{"skin":"ff8a4a","shade":"d0582a","glow":"fff27d","lip":"8a2a10"}]
+	{"skin":"dad5ee","shade":"434067","glow":"db96ff","lip":"171630"},
+	{"skin":"aad8ff","shade":"354472","glow":"7dfffb","lip":"10214a"},
+	{"skin":"ffd3ad","shade":"784768","glow":"fff27d","lip":"44223c"}]
 const HEAD_CENTER=Vector3(0,4.2,0)
-const EYE_RADIUS=1.0
-# Big bulging eyes, set forward of the face so the whole orb reads.
-const EYES=[Vector3(-1.02,.32,-1.78),Vector3(1.02,.32,-1.78)]
 const HAND_REST=[Vector3(-3.3,2.2,-1.2),Vector3(3.3,2.2,-1.2)]
 
 static var paint_shader: Shader
@@ -35,8 +23,7 @@ var head_node=Node3D.new()
 var jaw=Node3D.new()
 var portal=Node3D.new()
 var hands=[]
-var lids=[]
-var eyes=[]
+var visor=MeshInstance3D.new()
 var skins=[]
 var parts={}
 var paint: ShaderMaterial
@@ -47,7 +34,6 @@ var phase_index=0
 var health=1.0
 var dead=false
 var dead_time=0.0
-var blink_clock=2.0
 # Current action: name, its wind-up, active and recovery seconds, time into it.
 var action=""
 var action_time=0.0
@@ -56,7 +42,7 @@ var active=.4
 var recover=1.0
 var exposed=false
 var open_after=false
-# Seconds left of cracked eyes after a successful performance (they flash, open).
+# Seconds left of cracked glass after a successful performance (they flash, open).
 var crack_time=0.0
 var roar_player=AudioStreamPlayer3D.new()
 # The roar sample is mastered very hot (about -4 LUFS) and used to play at a fixed
@@ -82,16 +68,14 @@ func setup(model_name: String):
 	batched=paint;hit_material=StandardMaterial3D.new()
 	for i in range(2):
 		var hand=Node3D.new();hand.position=HAND_REST[i];floater.add_child(hand);hands.append(hand)
-		var lid=Node3D.new();lid.position=EYES[i];head_node.add_child(lid);lids.append(lid)
 	for i in range(3): skins.append(i)
 	paint_phase(0)
-	# The two eyes are the health orbs: one liquid, filled together.
-	var sphere=SphereMesh.new();sphere.radius=EYE_RADIUS;sphere.height=EYE_RADIUS*2;sphere.radial_segments=32;sphere.rings=16
-	orb_paint=ShaderMaterial.new();orb_paint.shader=load("res://shaders/blood_core.gdshader");orb_paint.set_shader_parameter("radius",EYE_RADIUS);orb_paint.set_shader_parameter("clear_glass",false)
+	var sphere=SphereMesh.new();sphere.radius=2.;sphere.height=4.;sphere.radial_segments=56;sphere.rings=32
+	orb_paint=ShaderMaterial.new();orb_paint.shader=preload("res://shaders/galaxy_visor.gdshader")
+	orb_paint.set_shader_parameter("sky",preload("res://assets/illustrated/outer-skies.png"))
 	orb_paint.set_shader_parameter("liquid_color",ORB_COLORS[0])
-	for i in range(2):
-		var eye=MeshInstance3D.new();eye.name="GlassCore" if i==0 else "GlassCoreRight";eye.mesh=sphere;eye.position=EYES[i]
-		eye.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;eye.material_override=orb_paint;head_node.add_child(eye);eyes.append(eye)
+	visor.name="GlassCore";visor.mesh=sphere;visor.position=Vector3(0,.1,-1.12);visor.scale.z=.82
+	visor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;visor.material_override=orb_paint;head_node.add_child(visor)
 	add_child(roar_player);roar_player.unit_size=40;roar_player.max_distance=220;roar_player.max_db=0;roar_player.volume_db=ROAR_DB
 	var roar_sound=load("res://assets/audio/colossus/roar.wav")
 	if roar_sound!=null: roar_player.stream=roar_sound
@@ -104,35 +88,26 @@ static func group(phase: int,name: String) -> ArrayMesh:
 	var skin_c=Color(p.skin);var shade=Color(p.shade);var glow=Color(p.glow);var lip=Color(p.lip)
 	match name:
 		"head":
-			# A big bald dome, slightly pear-shaped, wider at the cheeks.
-			m.ball(Vector3(0,.25,0),Vector3(4.4,4.6,4.0),skin_c);m.ball(Vector3(0,-.75,-.35),Vector3(4.0,2.4,3.4),skin_c)
-			# A heavy brow above the eyes (not over them), with wrinkles above it.
-			for side in [-1.0,1.0]: m.ball(Vector3(side*1.0,1.5,-1.62),Vector3(1.7,.42,.8),shade,CartoonMesh.BODY,0.0,Vector2(0,1),false,Vector3(0,0,side*-.18))
-			for k in range(3): m.rod(Vector3(-1.0+k*.1,1.95+k*.24,-1.4+k*.1),Vector3(1.0-k*.1,1.95+k*.24,-1.4+k*.1),.045,shade)
-			for side in [-1.0,1.0]:
-				# A rim round each eye where it bulges out of the face.
-				m.ring(Vector3(side*1.02,.32,-1.62),EYE_RADIUS*1.0,.16,shade,Vector3(PI*.5,0,0))
-				# A black pupil on the front of each glass eye; the liquid shows all round it.
-				m.ball(EYES[0 if side<0 else 1]+Vector3(side*.08,-.05,-EYE_RADIUS*.97),Vector3(.42,.46,.12),CartoonMesh.INK)
-				m.ball(EYES[0 if side<0 else 1]+Vector3(side*.08-.08,.08,-EYE_RADIUS*1.0),Vector3(.12,.12,.05),Color("ffffff"))
-				# Big ears.
-				m.ball(Vector3(side*2.15,.0,.1),Vector3(.55,1.3,.95),skin_c);m.ball(Vector3(side*2.3,0,.05),Vector3(.25,.9,.6),shade)
-			# A bulbous nose with nostrils.
-			m.ball(Vector3(0,-.55,-2.1),Vector3(.95,.8,.85),skin_c)
-			for side in [-1.0,1.0]: m.ball(Vector3(side*.2,-.8,-2.4),Vector3(.2,.12,.12),CartoonMesh.INK)
-			# The upper lip, the mouth cavity and a row of big square teeth.
-			m.ball(Vector3(0,-1.05,-1.75),Vector3(2.5,.42,.7),lip);m.ball(Vector3(0,-1.32,-1.55),Vector3(2.2,.55,.6),CartoonMesh.MOUTH)
-			for i in range(8): m.box(Vector3(-.84+i*.24,-1.18,-1.95),Vector3(.21,.26,.12),CartoonMesh.TOOTH)
-			# Cheeks with a glow of freckles.
-			for side in [-1.0,1.0]: m.ball(Vector3(side*1.35,-.55,-1.4),Vector3(.75,.55,.5),shade)
-			m.spots(Vector3(0,1.2,.3),Vector3(1.9,.9,1.6),glow,6,.18,909,true)
+			m.ball(Vector3(0,.08,.08),Vector3(4.44,4.52,3.98),skin_c)
+			for i in range(3):
+				m.ring(Vector3(0,.1,-1.25-i*.15),2.06-.035*i,[.18,.13,.06][i],[shade,skin_c,glow][i],Vector3(PI*.5,0,0))
+			m.ball(Vector3(0,-2.95,.22),Vector3(5.2,2.1,2.95),lip)
+			for i in range(6):
+				m.ring(Vector3(0,-1.87-i*.135,0),1.58+.062*i,.11,shade if i%2 else skin_c)
+			for side in [-1,1]:
+				m.ball(Vector3(side*2.15,-.15,-.18),Vector3(.66,1.55,1.28),shade)
+				m.box(Vector3(side*2.19,-.16,-.81),Vector3(.52,1.04,.28),skin_c)
+				for k in range(4):
+					m.box(Vector3(side*2.21,k*.16-.42,-.97),Vector3(.3,.07,.07),lip)
+				m.ball(Vector3(side*2.26,-2.98,.12),Vector3(1.95,1.65,2.18),skin_c)
+				m.ring(Vector3(side*1.52,-2.77,-1.06),.52,.13,shade,Vector3(PI*.5,0,0))
+				for k in range(13):
+					var t=k/12.
+					m.ball(Vector3(side*(1.55-t*.94),-2.8-.64*sin(t*PI*.72),-1.08-t*.64),Vector3.ONE*.53,shade if k%2 else lip)
 		"jaw":
-			m.ball(Vector3(0,-.18,-.25),Vector3(2.4,.7,1.1),skin_c);m.ball(Vector3(0,.06,-.62),Vector3(2.3,.32,.5),lip)
-			for i in range(8): m.box(Vector3(-.84+i*.24,.22,-.82),Vector3(.21,.24,.12),CartoonMesh.TOOTH)
-			m.ball(Vector3(.2,.12,-.55),Vector3(.9,.18,.7),CartoonMesh.TONGUE)
-		"lid":
-			# An upper eyelid: a skin shell over the top of the eye, lowered to blink.
-			m.ball(Vector3(0,EYE_RADIUS*.72,.05),Vector3(EYE_RADIUS*2.25,EYE_RADIUS*.62,EYE_RADIUS*2.25),skin_c)
+			m.box(Vector3(0,-.87,-.25),Vector3(1.6,.38,.55),shade)
+			for k in range(7):
+				m.box(Vector3((k-3)*.2,-.87,-.54),Vector3(.105,.18,.05),glow)
 		"hand_l","hand_r":
 			var s=-1.0 if name=="hand_l" else 1.0
 			m.ball(Vector3.ZERO,Vector3(1.25,.48,1.15),skin_c)
@@ -141,9 +116,7 @@ static func group(phase: int,name: String) -> ArrayMesh:
 			m.rod(Vector3(-s*.55,0,-.1),Vector3(-s*1.05,-.15,-.45),.14,skin_c)
 			m.ring(Vector3(0,.0,.45),.5,.12,glow,Vector3(PI*.5,0,0))
 		"portal":
-			# The glowing ring the head rises out of.
-			m.ring(Vector3.ZERO,2.3,.35,glow);m.ring(Vector3(0,.05,0),1.9,.12,Color("ffffff"))
-			for i in range(10): m.ball(Vector3(cos(i*TAU/10),0,sin(i*TAU/10))*2.3,Vector3.ONE*.28,Color("ffffff"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
+			m.ring(Vector3(0,-1.15,0),2.15,.058,glow)
 	group_meshes[key]=m.commit()
 	return group_meshes[key]
 
@@ -156,7 +129,7 @@ func piece(parent: Node3D,phase: int,name: String,key: String):
 func paint_phase(phase: int):
 	piece(head_node,phase,"head","head");piece(jaw,phase,"jaw","jaw");piece(portal,phase,"portal","portal")
 	for i in range(2):
-		piece(hands[i],phase,"hand_l" if i==0 else "hand_r","hand"+str(i));piece(lids[i],phase,"lid","lid"+str(i))
+		piece(hands[i],phase,"hand_l" if i==0 else "hand_r","hand"+str(i))
 	skin=Color(PAINTS[phase].skin)
 
 # --- ActorRig interface ------------------------------------------------------
@@ -193,7 +166,7 @@ func sfx_setting() -> float:
 		node=node.get_parent()
 	return 1.0
 
-# A successful performance cracks its eyes: they flash and stay wide open.
+# A successful performance makes the visor flash.
 func crack(seconds: float):
 	crack_time=seconds
 
@@ -219,13 +192,6 @@ func animate(delta: float,movement: Vector3,_on_floor: bool=true,_slamming: bool
 		var s=-1.0 if i==0 else 1.0
 		hands[i].position=HAND_REST[i]+Vector3(0,sin(clock*1.1+i*1.7)*.25,sin(clock*.8+i)*.15)
 		hands[i].rotation=Vector3(sin(clock*.9+i)*.1,s*.25,s*sin(clock*1.3)*.1)
-	# Blink now and then; the lids also close when hurt and when it is dead.
-	blink_clock-=delta
-	if blink_clock<-.18: blink_clock=randf_range(2.5,5.5)
-	var lid_down=1.0 if blink_clock<0 or dead else clampf(hurt*5.0,0,.6)
-	# At rest the lids are rolled back over the top of the eyes, so the whole orb shows.
-	# (A positive turn about X rolls the lid towards the back of the head.)
-	for lid in lids: lid.rotation.x=lerpf(lid.rotation.x,1.2-lid_down*1.9,1-exp(-delta*25))
 	if dead:
 		dead_time+=delta
 		var fall=smoothstep(0,1,dead_time/2.0)
@@ -240,7 +206,6 @@ func animate(delta: float,movement: Vector3,_on_floor: bool=true,_slamming: bool
 	crack_time=maxf(0,crack_time-delta)
 	if crack_time>0:
 		exposed=true
-		for lid in lids: lid.rotation.x=1.2
 	orb_fill=move_toward(orb_fill,health,delta*.6)
 	orb_paint.set_shader_parameter("fill",orb_fill)
 	orb_paint.set_shader_parameter("hit",clampf(hurt*4.0+(.35+.25*sin(clock*12.0) if exposed else 0.0),0,1))

@@ -955,7 +955,7 @@ func receive(sender: int,message):
 			# A build without "run" in its pose is taken at its word, as before.
 			if game.run_active and members[sender].get("mode","")=="loading" and int(message.get("run",game.seed_value))!=game.seed_value: return
 			var p=vector(message.get("position",[]))
-			if not p.is_finite() or maxf(absf(p.x),absf(p.z))>RealmWorld.EXTENT+10: return
+			if not p.is_finite() or maxf(absf(p.x),absf(p.z))>(1000000. if game.realm==RealmWorld.ARENA else RealmWorld.EXTENT+10): return
 			for key in ["position","yaw","under","sneak","carry","lasso","model","name","cosmetic","mode","weapons","build","hp","shield_hp","stats","gold","rescue_hold","rescue_step","pet","mustache","flower_realm","flowers"]:
 				if message.has(key) and guest_value_ok(pose_kinds(),key,message[key]): members[sender][key]=message[key]
 			if message.get("name") is String: members[sender].name=clean_player_name(message.name)
@@ -1471,7 +1471,7 @@ func sync_flowers(actor: int,state: Dictionary):
 	if int(state.get("flower_realm",-1))==game.realm:
 		for i in range(0,entries.size(),7):
 			var p=Vector3(entries[i+1],entries[i+2],entries[i+3])
-			if not p.is_finite() or absf(p.x)>RealmWorld.EXTENT+10 or absf(p.z)>RealmWorld.EXTENT+10: continue
+			if not p.is_finite() or maxf(absf(p.x),absf(p.z))>(1000000. if game.realm==RealmWorld.ARENA else RealmWorld.EXTENT+10): continue
 			var key=str(actor)+":"+str(int(entries[i]));wanted[key]=true
 			if not flower_visuals.has(key): flower_visuals[key]=game.make_flower_visual(p,int(entries[i]))
 			var node=flower_visuals[key];node.position=p

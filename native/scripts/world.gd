@@ -48,7 +48,7 @@ const BIOME_ARC=TAU/BIOME_COUNT
 # Toughness and reward tier per biome (enemy health, damage, gold). Biomes 0-5
 # keep their index; Junkyard Planet sits mid-pack instead of becoming the hardest.
 const BIOME_TIER=[0,1,2,3,4,5,3]
-const BIOMES=["Clover Woods","Puffcap Marsh","Moon Craters","Cloudwilds","Candy Hell","Starfall Space","Junkyard Planet"]
+const BIOMES=["Clover Woods","Cobalt Spires","Mirror Vale","Prism Glacier","Starwater","Whisper Fields","Thunder Dump"]
 const CREATURES=["acorn","toad","crab","penguin","lizard","beetle","rat"]
 const COLORS=[Color("326849"),Color("91b3ab"),Color("b4c5df"),Color("d9eaed"),Color("e69479"),Color("ab96c5"),Color("a8824e")]
 var realm=0
@@ -111,7 +111,7 @@ static func scaled(color: Color,lift: Vector2) -> Color:
 	return Color(minf(1,color.r*factor),minf(1,color.g*factor),minf(1,color.b*factor),color.a)
 
 static func coast_radius(angle: float,world_seed: int,world_realm: int) -> float:
-	if world_realm==RealmWorld.ARENA: return 72.0
+	if world_realm==RealmWorld.ARENA: return INF
 	var phase=float(world_seed%23)*.03+world_realm*.4
 	var shape: Vector3=GRADE[grade_of(world_realm)].shape
 	return 344+24*sin(3*(angle+phase))+14*sin(5*(angle-phase))+8*cos(7*(angle+phase*.5))+shape.x*sin(4*(angle-phase*1.3))+shape.y*sin(6*(angle+phase))+shape.z
@@ -131,8 +131,8 @@ func weather_tick(delta: float,p: Vector3):
 	if active_biome!=biome or weather_applied!=weather_state:
 		weather_applied=weather_state
 		active_biome=biome
-		for cloud in clouds: cloud.visible=biome in [1,3]
-		stars.visible=biome in [2,5];moon.visible=biome==2 and not SkyLook.has(realm)
+		for cloud in clouds: cloud.visible=false
+		stars.visible=false;moon.visible=false
 		SkyLook.apply(sky_paint,realm,biome)
 		weather.emitting=biome in [0,1,3,4,5,6]
 		weather.amount=240 if biome==1 else 80 if biome in [3,4,5,6] else 38
@@ -174,7 +174,7 @@ func weather_tick(delta: float,p: Vector3):
 	sky_paint.set_shader_parameter("top_color",scaled(sky_top,SKY_TOP_LIFT));sky_paint.set_shader_parameter("horizon_color",scaled(sky_horizon,SKY_HORIZON_LIFT))
 	for pair in [["moon_strength",biome==2],["space_strength",biome==5],["fire_strength",biome==4]]:
 		var parameter=sky_paint.get_shader_parameter(pair[0]);var previous=float(parameter) if parameter!=null else 0.0;sky_paint.set_shader_parameter(pair[0],lerpf(previous,1.0 if pair[1] else 0.0,1-exp(-delta*.6)))
-	if realm==0:
+	if realm!=ARENA:
 		var dusk=float(sky_paint.get_shader_parameter("eclipse_mix"))
 		sky_paint.set_shader_parameter("eclipse_mix",lerpf(dusk,1.0 if eclipse else 0.0,1-exp(-delta*.75)))
 	environment.fog_light_color=sky_horizon
@@ -209,6 +209,7 @@ func height_at(x: float,z: float) -> float:
 	return d+(c-d)*(1-fx)+(b-d)*(1-fz)
 
 func raw_height_at(x: float,z: float) -> float:
+	if realm==ARENA: return 1.3
 	# Physics, drops and terrain all share these immutable grid vertices.
 	var key=Vector2(x,z)
 	if height_vertices.has(key): return height_vertices[key]
@@ -218,8 +219,7 @@ func raw_height_at(x: float,z: float) -> float:
 
 func compute_height_at(x: float,z: float) -> float:
 	if realm==RealmWorld.ARENA:
-		var distance=Vector2(x,z).length()
-		return 1.3+sin(x*.06)*cos(z*.06)*.4-maxf(0,distance-64)*.45
+		return 1.3
 	var p=Vector3(x,0,z)
 	var biome=biome_at(p)
 	# Reduced terrain amplitudes to keep slopes navigable for enemies.
@@ -236,6 +236,9 @@ func compute_height_at(x: float,z: float) -> float:
 	var terrace=floorf(original/5.0)*5.0+smoothstep(.62,1.0,fposmod(original,5.0)/5.0)*5.0
 	var route=1.0-smoothstep(4.0,12.0,crossing_distance(p))
 	var inland=lerpf(terrace,original*.85,route)*smoothstep(0.0,28.0,Vector2(x,z).length())
+	if realm==5: inland=0.
+	if realm==6: inland=original*.21
+	if realm==3: inland=original*.31
 	# Flat ground under a labyrinth (Labyrinth.flatness).
 	if not labyrinth.is_empty(): inland=lerpf(inland,Labyrinth.FLAT_Y,Labyrinth.flatness(labyrinth,x,z))
 	var edge=Vector2(x,z).length();var coast=shore_radius(p)
@@ -280,6 +283,7 @@ func model(name: String,height: float) -> Node3D:
 		return rig
 	return ToonArt.make(name,height)
 
+var art
 func build(index: int,world_seed: int):
 	height_vertices.clear()
 	realm=index;seed_value=world_seed;rng.seed=world_seed+index*763
@@ -290,7 +294,10 @@ func build(index: int,world_seed: int):
 		remove_child(child);child.queue_free()
 	chunks.clear();pending.clear();landmarks.clear();building_sites.clear();harvest_sites.clear();last_cell=Vector2i(999,999);stream_signature=""
 	clouds.clear();border_steam.clear();border_patches.clear();low_mist.clear()
-	make_environment();make_material();make_boundaries();make_landmarks();make_horizon_structures()
+	make_environment();make_material()
+	art=preload("res://scripts/island_art.gd").new();art.setup(self)
+	make_boundaries();make_landmarks()
+	if realm in [0,4]: make_horizon_structures()
 	ClimbMap.build_props(self)
 	Labyrinth.build_walls(self)
 	# Natural landmarks and organic scenery replace decorative architecture.
@@ -307,10 +314,11 @@ func make_material():
 	# Restrained glowing lava, separate from the terrain shader and its biome atlas.
 	lava_material=StandardMaterial3D.new()
 	lava_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	lava_material.albedo_color=Color("ed642c")
+	lava_material.albedo_color=Color(.55,.14,.42,.49)
+	lava_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	lava_material.emission_enabled=true
-	lava_material.emission=Color("ff8c32")
-	lava_material.emission_energy_multiplier=2.0
+	lava_material.emission=Color("fe6b9f")
+	lava_material.emission_energy_multiplier=.65
 	lava_material.cull_mode=BaseMaterial3D.CULL_DISABLED
 	var shader=load("res://shaders/terrain.gdshader")
 	terrain_material=ShaderMaterial.new();terrain_material.shader=shader;terrain_material.set_shader_parameter("phase",float(seed_value%23)*.03+realm*.4)
@@ -362,12 +370,14 @@ func make_chunk(cell: Vector2i):
 				belly.add_vertex(Vector3(v.x-root.position.x,under_height(v.x,v.y),v.y-root.position.z))
 	if top_faces>0:
 		surface.generate_normals()
-		var terrain=MeshInstance3D.new();terrain.mesh=surface.commit();terrain.material_override=terrain_material;root.add_child(terrain)
+		var terrain=MeshInstance3D.new();terrain.mesh=surface.commit();terrain.material_override=art.floor_paint if art.floor_paint!=null else terrain_material;root.add_child(terrain)
+		if realm==ARENA: terrain.visible=false
 		terrain.create_trimesh_collision();CrowdMover.mark_terrain(terrain)
 	if belly_faces>0:
 		belly.generate_normals()
 		var underneath=MeshInstance3D.new();underneath.name="Underside";underneath.mesh=belly.commit();underneath.material_override=under_material
 		underneath.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;root.add_child(underneath)
+	if realm==ARENA: return
 	make_lava_chunk(root,cell)
 	var scenery_groups={}
 	var local_rng=RandomNumberGenerator.new();local_rng.seed=seed_value+cell.x*73856093+cell.y*19349663
@@ -404,12 +414,13 @@ func make_chunk(cell: Vector2i):
 		scenery_groups[key].append(prop.transform.scaled_local(Vector3.ONE*scale_value))
 		NatureScenery.collision(prop,biome,variant,scale_value)
 		# Emissive sap is batched on all plants; only sparse plants cast local light.
-		if i%9==8: NatureScenery.light(prop,biome)
+		if i%9==8 and biome!=5: NatureScenery.light(prop,biome)
 	for path in scenery_groups:
 		var instances=MultiMesh.new();instances.transform_format=MultiMesh.TRANSFORM_3D;instances.mesh=prop_meshes[path];instances.instance_count=scenery_groups[path].size()
 		for index in range(instances.instance_count): instances.set_instance_transform(index,scenery_groups[path][index])
 		var combined=MultiMeshInstance3D.new();combined.multimesh=instances;combined.material_override=scenery_material;combined.visibility_range_end=SCENERY_RANGE*view_scale;combined.visibility_range_end_margin=15;root.add_child(combined)
-	GroundCover.build(self,root,cell,local_rng)
+	if realm==6: art.meadow(self,root,cell,local_rng)
+	elif realm in [0,2,4]: GroundCover.build(self,root,cell,local_rng)
 
 # Candy Hell (biome 4): three deterministic winding lava streams.
 # Render into terrain chunks so distant geometry is discarded with the chunk.
@@ -466,7 +477,7 @@ func stream(position_value: Vector3,party: Array=[]):
 			for x in range(-3,4):
 				for z in range(-3,4):
 					var key=cell+Vector2i(x,z)
-					if absi(key.x)<=ceili(EXTENT/CHUNK) and absi(key.y)<=ceili(EXTENT/CHUNK): wanted[key]=true
+					if realm==ARENA or (absi(key.x)<=ceili(EXTENT/CHUNK) and absi(key.y)<=ceili(EXTENT/CHUNK)): wanted[key]=true
 		for key in wanted:
 			if not chunks.has(key): pending.append(key)
 		pending.sort_custom(func(a,b):return a.distance_squared_to(centers[0])<b.distance_squared_to(centers[0]))
@@ -549,7 +560,8 @@ func make_boundaries():
 	under_material=ShaderMaterial.new();under_material.shader=load("res://shaders/island_underside.gdshader")
 	under_material.set_shader_parameter("phase",float(seed_value%23)*.03+realm*.4)
 	for i in range(BIOME_COUNT): under_material.set_shader_parameter("glow"+str(i),NatureScenery.GLOW[i])
-	if realm!=RealmWorld.ARENA: make_rim()
+	if realm==ARENA: return
+	make_rim()
 	for side in [-1,1]:
 		for axis in [0,2]:
 			var mesh=BoxMesh.new();mesh.size=Vector3(16,100,EXTENT*2+24) if axis==0 else Vector3(EXTENT*2+24,100,16)
@@ -586,7 +598,7 @@ func make_environment():
 	var grade: Dictionary=GRADE[grade_of(realm)]
 	if realm==0: sun.rotation_degrees.y=145
 	if grade.has("sun"): sun.light_color=grade.sun;sun.light_energy=float(grade.sun_energy);sun.rotation_degrees.x=-30.0 if realm==1 else -24.0
-	if grade.has("air"): make_island_air(grade)
+	if grade.has("air") and realm!=ARENA: make_island_air(grade)
 	for i in range(16):
 		var cloud=Node3D.new();cloud.position=Vector3(cos(i*TAU/16)*370,60+sin(i)*15,sin(i*TAU/16)*370);add_child(cloud);clouds.append(cloud)
 		for j in range(3): ToonArt.ball(cloud,Color("fff2de"),Vector3(j*6,0,0),Vector3(20,9,12))

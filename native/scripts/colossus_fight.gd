@@ -149,8 +149,8 @@ static func potions(g,enemy: Dictionary):
 
 # Keep impacts and landings on the playable ground of the arena.
 static func on_arena(g,at: Vector3) -> Vector3:
-	var flat=Vector2(at.x,at.z)
-	if flat.length()>60: flat=flat.normalized()*60
+	var center=Vector2(g.player.position.x,g.player.position.z)
+	var flat=center+(Vector2(at.x,at.z)-center).limit_length(60)
 	return Vector3(flat.x,g.world.height_at(flat.x,flat.y),flat.y)
 
 # Host, every frame: lunges and leaps move the body; later phases add arena hazards.

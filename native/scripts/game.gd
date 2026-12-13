@@ -1186,8 +1186,9 @@ func random_spawn(radius: float,anchor: Vector3=Vector3.INF) -> Vector3:
 		origin=positions[rules.rng.randi_range(0,positions.size()-1)]
 	if anchor.is_finite(): origin=anchor
 	var p = origin + Vector3(cos(angle)*radius,0,sin(angle)*radius)
-	p.x = clampf(p.x,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
-	p.z = clampf(p.z,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
+	if realm!=RealmWorld.ARENA:
+		p.x = clampf(p.x,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
+		p.z = clampf(p.z,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
 	var safe_radius=world.shore_radius(p)-18
 	if Vector2(p.x,p.z).length()>safe_radius:
 		p=Vector3(p.x,0,p.z).normalized()*safe_radius
@@ -2813,8 +2814,9 @@ func _physics_process(delta: float):
 		player.move_and_slide()
 		check_stomp(previous,falling_speed)
 		check_landing(was_grounded)
-		player.position.x=clampf(player.position.x,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
-		player.position.z=clampf(player.position.z,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
+		if realm!=RealmWorld.ARENA:
+			player.position.x=clampf(player.position.x,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
+			player.position.z=clampf(player.position.z,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
 		if player.position.y<world.height_at(player.position.x,player.position.z)-5 and not underside.active(): recover_player()
 	update_boiling_edge()
 	if mode!="playing": return
@@ -2920,6 +2922,7 @@ func _process(delta: float):
 		if wants_rain:
 			blood_rain.global_position=player.global_position+Vector3(0,13,0)
 	world.weather_tick(delta,player.position)
+	world.art.update(self,world,player.position,delta)
 	if profile_crowd: process_mark=profile_mark("p_world",process_mark)
 	sound.weapon_loop("steam",world.edge_near,player.position)
 	if mode=="level_reveal":
@@ -3232,6 +3235,7 @@ func check_stomp(previous: Vector3,falling_speed: float):
 # held inside the coast; shots and pools past it fade. Only the hero crosses the
 # rim, onto the underside (Underside). The Red Moon arena keeps its killing void.
 func update_boiling_edge():
+	if realm==RealmWorld.ARENA: return
 	if not coop.active or coop.hosting:
 		for enemy in enemies:
 			if not enemy.dead and world.dangerous(enemy.node.position): hold_inside(enemy.node,1.5)
@@ -3247,8 +3251,6 @@ func update_boiling_edge():
 			if is_instance_valid(item.node) and world.dangerous(item.node.position): item.node.queue_free();collection.remove_at(i)
 	for chest in chests:
 		if not chest.get("destroyed",false) and world.dangerous(chest.node.position): hold_inside(chest.node,3.0)
-	if realm==RealmWorld.ARENA and world.dangerous(player.position):
-		hp=0;health_damage+=stats.maxHp;end_run(false);hud.tell("THE VOID CLAIMED YOU",6)
 
 # Moves a thing back inside the coast by margin metres, standing on the ground.
 func hold_inside(node: Node3D,margin: float):
@@ -3353,6 +3355,10 @@ func make_gate():
 		marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		gate.add_child(marker)
 		gate.set_meta("marker",marker)
+		if realm==6:
+			gate.scale=Vector3.ONE*.32
+			marker.visibility_range_end=22
+			return
 		var beam_mesh=CylinderMesh.new();beam_mesh.top_radius=.22;beam_mesh.bottom_radius=1.05;beam_mesh.height=65
 		if realm==0: beam_mesh.bottom_radius=.32;beam_mesh.top_radius=.06
 		var beacon=shape(beam_mesh,Color("ffd767"),gate,Vector3(0,32.5,0),2.0);beacon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3428,7 +3434,10 @@ func drop_consumable(p: Vector3, force: bool=false, kind: String=""):
 	if kind=="blood" and HeroRules.no_health(hero): kind="stone"  # no health drops for a hero with no health
 	var entry=HEALTH_POTION if kind=="health" else PotionBook.TYPES[kind]
 	var node=Node3D.new();add_child(node)
-	p.x=clampf(p.x,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT);p.z=clampf(p.z,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT);p.y=world.height_at(p.x,p.z)
+	if realm!=RealmWorld.ARENA:
+		p.x=clampf(p.x,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
+		p.z=clampf(p.z,-RealmWorld.SPAWN_EXTENT,RealmWorld.SPAWN_EXTENT)
+	p.y=world.height_at(p.x,p.z)
 	node.position=p+Vector3.UP*.4
 	var colors={"poison":Color("8bb773"),"fire":Color("e59b73"),"speed":Color("99cbce"),"xp":Color("ccacd7")}
 	ToonArt.tube(node,Color(entry.color),Vector3.ZERO,.17,.24,.4)

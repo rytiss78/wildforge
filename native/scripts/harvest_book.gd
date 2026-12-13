@@ -4,12 +4,12 @@ class_name HarvestBook
 # IDs match RealmWorld.BIOMES, including the central Clover Woods clearing.
 const TYPES=[
 	{"name":"Cloverheart","color":"71c566","description":"A healing herb of Clover Woods.","effect":"Restore 12 HP","key":"","bonus":12.0,"duration":0},
-	{"name":"Marsh Puffcap","color":"ce87de","description":"Spotted mushrooms native to Puffcap Marsh.","effect":"+2 HP/sec for 20s","key":"regen","bonus":2.0,"duration":20},
-	{"name":"Moon Quartz","color":"89cbf0","description":"Shield-bearing crystals from Moon Craters.","effect":"+2 shield capacity this run","key":"shield","bonus":2.0,"duration":0},
-	{"name":"Cloud Blossom","color":"d8f6ff","description":"A buoyant flower found in Cloud City.","effect":"+1 air jump for 20s","key":"airJumps","bonus":1.0,"duration":20},
-	{"name":"Ember Pepper","color":"ff9355","description":"A fiery seed pod from Candy Hell.","effect":"+15% damage for 20s","key":"damage","bonus":.15,"duration":20},
+	{"name":"Marsh Puffcap","color":"ce87de","description":"Spotted mushrooms native to Cobalt Spires.","effect":"+2 HP/sec for 20s","key":"regen","bonus":2.0,"duration":20},
+	{"name":"Moon Quartz","color":"89cbf0","description":"Shield-bearing crystals from Mirror Vale.","effect":"+2 shield capacity this run","key":"shield","bonus":2.0,"duration":0},
+	{"name":"Cloud Blossom","color":"d8f6ff","description":"A buoyant flower found in Prism Glacier.","effect":"+1 air jump for 20s","key":"airJumps","bonus":1.0,"duration":20},
+	{"name":"Ember Pepper","color":"ff9355","description":"A fiery seed pod from Starwater.","effect":"+15% damage for 20s","key":"damage","bonus":.15,"duration":20},
 	{"name":"Starfall Pearl","color":"d6b3ff","description":"A star-shaped shell holding a luminous pearl.","effect":"+25% enemy gold for 20s","key":"goldGain","bonus":.25,"duration":20},
-	{"name":"Scrap Battery","color":"b6ff3a","description":"A leaking battery that still buzzes, from Junkyard Planet.","effect":"+20% attack speed for 20s","key":"rate","bonus":.2,"duration":20}
+	{"name":"Scrap Battery","color":"b6ff3a","description":"A leaking battery that still buzzes, from Thunder Dump.","effect":"+20% attack speed for 20s","key":"rate","bonus":.2,"duration":20}
 ]
 
 static func value(game,key: String,base: float) -> float:

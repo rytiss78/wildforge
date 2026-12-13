@@ -26,7 +26,11 @@ static func run(g):
 	g.start_run(407);g.invulnerable=1e9
 	await wait(g,.3)
 	g.enter_realm(RealmWorld.ARENA)
-	await wait(g,5.0)
+	# Loading and shader compilation can consume wall time before the intro ticks.
+	for tick in range(310):
+		if not g.events.get("final_intro",true): break
+		if g.mode=="paused": g.hud.close()
+		await g.get_tree().physics_frame
 	var bosses=g.enemies.filter(func(e):return e.get("boss_id",-1)==8 and not e.dead)
 	checks.spawned=bosses.size()==1
 	if bosses.is_empty():
@@ -37,7 +41,7 @@ static func run(g):
 	g.player.position=boss.node.position+Vector3(0,0,22);g.player.position.y=g.world.height_at(g.player.position.x,g.player.position.z)+.5
 	g.yaw=0.0;g.pitch=.32
 	await wait(g,.6)
-	# No boss bar: the health orb in its chest shows health and, by colour, the phase.
+	# No boss bar: the helmet visor shows health and, by colour, the phase.
 	checks.orb=body.orb_paint!=null and body.find_child("GlassCore",true,false)!=null
 	g.get_viewport().get_texture().get_image().save_png("user://colossus-intro.png")
 	var sheet=Image.create(CELL.x*4,CELL.y*2,false,Image.FORMAT_RGBA8)

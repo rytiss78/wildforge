@@ -1,0 +1,11 @@
+# Island skies
+
+Generated with the built-in ImageGen tool on December 13 for Wildforge. The paintings supply the sky, the shallow water reflection and the glass of the final helmet. The floating mirror samples a live overhead camera. The references guided art direction.
+
+## island-skies.png
+
+One high resolution square game texture atlas of FOUR sky paintings arranged as exactly FOUR equal-height panoramic horizontal strips stacked vertically edge-to-edge. Each strip extends full width and is 1/4 canvas height, 4:1 panorama. No borders, frames, labels, text, characters, ground or foreground. Horizon at bottom edge of EACH strip. Painterly epic atmospheric original science fantasy matte art, detailed luminous clouds, rich brushwork. Top strip: pale lilac moon over white spires above blue flowing ribbons and lavender cloud seas, violet sunset. Second strip: desaturated slate storm over misty alpine peaks with a bright opening streaming silver-white sunlight, no planet. Third strip: vast dark azure planet limb, pale blue arctic sky, stars and cyan dawn light over distant angular glacial peaks. Bottom strip: dramatic mustard yellow lightning branching across orange sulphur smog, silhouetted chimneys, distant flooded industrial skyline. Make transitions abrupt hard horizontal cuts at 25%,50%,75%, no lines. No logos.
+
+## outer-skies.png
+
+Paint one square game texture atlas, exactly THREE independent panoramic sky paintings arranged in THREE equal horizontal strips, each strip full width and one third of the picture height. Hard cut between strips with no gutters, borders, captions, text, characters or foreground. Sublime painterly science fantasy skybox backgrounds. Top third: a swirling glowing spiral galaxy made of cobalt and electric cyan stars over apricot and coral pink dawn clouds. Middle third: extremely simple muted dusty teal blue sky with one striking cream white curling cloud formation with gouache brushwork sweeping up on the right, huge negative space. Bottom third: deep outer space with a vast glowing violet and lavender nebula of stardust and luminous stars against near-black void. This last strip has no horizon. Absolutely no land. Each panorama must be ORIGINAL. No logos.

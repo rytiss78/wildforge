@@ -46,9 +46,52 @@ static func blossom(root: Node3D,p: Vector3,color: Color,size: float):
 		petal.rotation.y=-angle;petal.rotation.z=.25
 	stone(root,Color("ffdb71"),p+Vector3.UP*.2*size,Vector3.ONE*.3*size,true)
 
+# Each formation is merged once and instanced by the chunk streamer.
+static func formation(biome: int,variant: int) -> ArrayMesh:
+	var m=CartoonMesh.new()
+	var h=[9.,6.,3.][variant]
+	if biome==1:
+		for i in range(3):
+			var base=Vector3((i-1)*.52,-.4,0)
+			var tip=base+Vector3.UP*h*(1. if i==1 else .58)
+			m.box((base+tip)*.5,Vector3(.51,tip.y+.4,.67),Color("e1e4ff"))
+			m.spike(tip,tip+Vector3.UP*h*.41,.4,Color("d8dffe"))
+			m.box((base+tip)*.5+Vector3.FORWARD*.34,Vector3(.13,tip.y,.08),Color("3747ae"))
+			m.ring(tip,.54,.07,Color("e2ad51"))
+	elif biome==2:
+		m.can(Vector3.DOWN*.4,Vector3.UP*h*.86,.31,Color("44393a"))
+		for i in range(6):
+			var y=h*(.26+.122*i)
+			m.spike(Vector3.UP*y,Vector3.UP*(y+h*.41),h*(.24-.027*i),Color("253e43").lightened(.025*i))
+			m.spike(Vector3.UP*(y+.17),Vector3.UP*(y+h*.416),h*(.212-.027*i),Color("8aa9ab"))
+	elif biome==3:
+		var r=h*.56
+		for i in range(4):
+			var a=Vector3.RIGHT.rotated(Vector3.UP,i*PI*.5)*r
+			var b=Vector3.RIGHT.rotated(Vector3.UP,(i+1)*PI*.5)*r
+			var tip=Vector3.UP*h
+			m.panel(a-Vector3.UP*.5,b-Vector3.UP*.5,b.lerp(tip,.999),a.lerp(tip,.999),Color("387ccc") if i%2 else Color("83cff3"),CartoonMesh.BODY,Vector2(0,1),true)
+			m.rod(a,tip,.048,Color("c9faff"))
+			for t in [.14,.18,.76]:
+				m.rod(a.lerp(tip,t),b.lerp(tip,t),.044,Color("85edff"))
+	elif biome==4:
+		for i in range(4):
+			var foot=Vector3((i-1)*.56,-.52,sin(i)*.45)
+			var top=foot+Vector3(.43+i*.31,h*(.45 if i==0 else .19),-.65)
+			m.spike(foot,top,.61,Color("192235").lightened(.04*i))
+			m.spike(foot+Vector3.FORWARD*.24,top,.24,Color("344369"))
+	else:
+		# A seed head barely breaking the canopy.
+		m.rod(Vector3.ZERO,Vector3(.23,2.1,0),.026,Color("9e7a43"))
+		m.spike(Vector3(.23,2.,0),Vector3(.42,2.62,0),.11,Color("ffe1a0"))
+	return m.commit()
+
 static func mesh(world: Node3D,biome: int,variant: int) -> ArrayMesh:
 	var key=Vector2i(biome,variant)
 	if meshes.has(key): return meshes[key]
+	if biome in [1,2,3,4,5]:
+		meshes[key]=formation(biome,variant)
+		return meshes[key]
 	var root=Node3D.new();world.add_child(root)
 	var glow=GLOW[biome];var bark=BARK[biome]
 	var height=[9.0,6.0,3.0][variant]
@@ -252,6 +295,12 @@ static func junk(root: Node3D,variant: int,height: float,glow: Color,rust: Color
 			cube(root,Color("ff7a1a"),Vector3(-1.4,.02,.9),Vector3(.5,.04,.5))
 
 static func collision(parent: Node3D,biome: int,variant: int,scale_value: float):
+	if biome==5: return
+	if biome in [3,4]:
+		var body=StaticBody3D.new();body.set_meta("natural_obstacle",true);parent.add_child(body)
+		var hull=CollisionShape3D.new();hull.shape=meshes[Vector2i(biome,variant)].create_convex_shape()
+		hull.scale=Vector3.ONE*scale_value;body.add_child(hull)
+		return
 	var body=StaticBody3D.new();body.collision_layer=1;body.set_meta("natural_obstacle",true);parent.add_child(body)
 	var collider=CollisionShape3D.new();var trunk=CylinderShape3D.new()
 	trunk.radius=(1.1 if biome==2 or biome==6 and variant<2 else .3 if variant==2 else .65)*scale_value;trunk.height=[9.0,6.0,3.0][variant]*scale_value

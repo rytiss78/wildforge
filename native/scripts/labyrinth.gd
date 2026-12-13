@@ -29,8 +29,8 @@ class_name Labyrinth
 # map with it, just make it flat"):
 #   corridors  Junkyard Planet: one flat floor, a maze of tall scrap walls
 #   terraces   Moon Craters, Starfall Space: the Megabonk-style hill of floors
-const MAPS=[2,3,4,6]
-const STYLES={2:"terraces",3:"terraces",4:"corridors",6:"terraces"}
+const MAPS=[2,4]
+const STYLES={2:"terraces",4:"corridors"}
 const CORRIDOR_WALL=5.0
 const CELL=28.0
 const FLOOR=5.0

@@ -734,6 +734,7 @@ func update(delta: float):
 	alert.text = ""
 	if game.coop.frozen() and game.mode=="playing": alert.text="PARTY PAUSED  ·  A FRIEND IS CHOOSING";alert.visible=true
 	update_block_drop_overlay()
+	map_view.visible=game.realm!=RealmWorld.ARENA
 	map_view.configure(game.world.seed_value,game.world.realm)
 	map_view.interactables.clear()
 	var hunt_shrine=game.Hunt.shrine(game)

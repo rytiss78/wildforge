@@ -17,6 +17,10 @@ static func beacon(g,chest: Dictionary):
 	paint.albedo_color=Color(1,.86,.42,.32);paint.cull_mode=BaseMaterial3D.CULL_DISABLED;paint.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
 	beam.material_override=paint;beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;root.add_child(beam)
 	var core=MeshInstance3D.new();core.mesh=beam_mesh;core.scale=Vector3(.35,60,.35);core.position.y=30
+	if g.realm==6:
+		for shaft in [beam,core]:
+			shaft.scale.y=3.15
+			shaft.position.y=1.575
 	var hot=paint.duplicate();hot.albedo_color=Color(1,.97,.8,.55);core.material_override=hot;core.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;root.add_child(core)
 	var glow=OmniLight3D.new();glow.light_color=Color("ffd36a");glow.light_energy=2.2;glow.omni_range=6.0;glow.position.y=1.2;root.add_child(glow)
 	chest.beacon=root

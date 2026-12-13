@@ -36,13 +36,13 @@ static func setup(g):
 
 static func make_cracks(g):
 	var material=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.albedo_color=Color(1.0,.10,.025,.96)
-	material.emission_enabled=true;material.emission=Color("ff2817");material.emission_energy_multiplier=4.0
+	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.albedo_color=Color(.79,.66,1.,.34)
+	material.emission_enabled=true;material.emission=Color("ab91ef");material.emission_energy_multiplier=.8
 	for i in range(32):
 		var angle=TAU*float(i)/32.0+g.rules.rng.randf_range(-.11,.11)
 		var radius=g.rules.rng.randf_range(12,52);var length=g.rules.rng.randf_range(3,10)
 		var point=Vector3(cos(angle)*radius,0,sin(angle)*radius);point.y=g.world.height_at(point.x,point.z)+.045
-		var crack=MeshInstance3D.new();var mesh=BoxMesh.new();mesh.size=Vector3(g.rules.rng.randf_range(.18,.34),.08,length);crack.mesh=mesh
+		var crack=MeshInstance3D.new();var mesh=BoxMesh.new();mesh.size=Vector3(g.rules.rng.randf_range(.018,.054),.018,length);crack.mesh=mesh
 		crack.position=point;crack.rotation.y=angle+g.rules.rng.randf_range(-.7,.7);crack.material_override=material.duplicate();crack.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.world.add_child(crack);g.events.final_cracks.append(crack)
 
@@ -149,6 +149,6 @@ static func erupt(g):
 	g.events.final_rift_time=g.realm_time+19.0
 	for i in range(10):
 		var radius=17.0+(i%3)*9.0;var angle=TAU*float(i)/10.0+g.realm_time*.11
-		var p=Vector3(cos(angle)*radius,0,sin(angle)*radius);p.y=g.world.height_at(p.x,p.z)
+		var p=g.player.position+Vector3(cos(angle)*radius,0,sin(angle)*radius);p.y=g.world.height_at(p.x,p.z)
 		g.warn_at(p,2.7,2.6,48,"lava")
 		if g.coop.active:g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(p),"radius":2.7,"delay":2.6,"damage":48,"style":"lava"})

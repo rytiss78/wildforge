@@ -32,7 +32,7 @@ const MODS={
 	"mist":{"name":"Mist","chip":"MIST · Evasive: +8% evasion","intro":"MIST · Evasive: +8% evasion","effects":[{"key":"dodge","amount":.08,"mode":"add"}],"look":{"amount":120,"color":"cfd8d0","gravity":Vector3(1,-.6,0),"radius":.05,"height":.18}},
 	"stardust":{"name":"Stardust","chip":"STARDUST · Lucky: +10% treasure luck","intro":"STARDUST · Lucky: +10% treasure luck","effects":[{"key":"luck","amount":.1,"mode":"add"}],"look":{"amount":90,"color":"d8ccf0","gravity":Vector3(0,-1.2,0),"radius":.03,"height":.2}},
 	"gale":{"name":"Gale","chip":"GALE · Rushing wind: +10% move speed","intro":"GALE · Rushing wind: +10% move speed","effects":[{"key":"speed","amount":.1,"mode":"multiply"}],"look":{"amount":140,"color":"e8f2f4","gravity":Vector3(6,-2,3),"radius":.02,"height":.5}},
-	"sugarstorm":{"name":"Sugar Storm","chip":"SUGAR STORM · Sticky: -10% speed, light traction loss","intro":"SUGAR STORM · Sticky: -10% speed, light traction loss","slide":.15,"effects":[{"key":"speed","amount":-.1,"mode":"multiply"}],"look":{"amount":260,"color":"ffd9ec","gravity":Vector3(2,-10,1),"radius":.03,"height":.35}},
+	"sugarstorm":{"name":"Salt Squall","chip":"SALT SQUALL · Brine: -10% speed, light traction loss","intro":"SALT SQUALL · Brine: -10% speed, light traction loss","slide":.15,"effects":[{"key":"speed","amount":-.1,"mode":"multiply"}],"look":{"amount":260,"color":"ffd9ec","gravity":Vector3(2,-10,1),"radius":.03,"height":.35}},
 	"emberfall":{"name":"Ember Fall","chip":"EMBER FALL · Hot blood: +10% damage","intro":"EMBER FALL · Hot blood: +10% damage","effects":[{"key":"damage","amount":.1,"mode":"multiply"}],"look":{"amount":120,"color":"ff9a5a","gravity":Vector3(2,-8,0),"radius":.025,"height":.25}},
 	"ionstorm":{"name":"Ion Storm","chip":"ION STORM · Overclocked: +10% fire rate","intro":"ION STORM · Overclocked: +10% fire rate","effects":[{"key":"rate","amount":.1,"mode":"multiply"}],"look":{"amount":150,"color":"b38cff","gravity":Vector3(-2,3,0),"radius":.04,"height":.3}},
 	"rustfall":{"name":"Rust Fall","chip":"RUST FALL · Gritty: +5 armor","intro":"RUST FALL · Gritty: +5 armor","effects":[{"key":"armor","amount":5.0,"mode":"add"}],"look":{"amount":110,"color":"d8925a","gravity":Vector3(1.5,-1.6,.6),"radius":.03,"height":.2}},
@@ -76,6 +76,7 @@ static func value(game,key: String,base: float) -> float:
 # ice floors and the Eclipse drift. Only on the ground; the air never slips.
 static func grip(game,running: Vector3,previous: Vector3,delta: float) -> Vector3:
 	var slide=float(game.weather.get("slide",0))
+	if game.realm==3: slide=maxf(slide,.56)
 	if slide<=0.0 or not game.player.is_on_floor(): return running
 	var want=Vector3(running.x,0,running.z)
 	var now=Vector3(previous.x,0,previous.z)

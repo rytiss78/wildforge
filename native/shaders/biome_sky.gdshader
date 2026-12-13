@@ -44,8 +44,27 @@ uniform bool clover = false;
 uniform sampler2D storm : source_color, filter_linear_mipmap, repeat_disable;
 uniform float eclipse_mix = 0.0;
 
+uniform int island = 0;
+uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_disable;
 void sky() {
- if (clover) {
+ if (island>0) {
+  vec3 ray=normalize(EYEDIR);
+  float heading=atan(ray.x,abs(ray.z)+.0001);
+  float elevation=asin(clamp(ray.y,-1.,1.));
+  float row=float(island-1);
+  float count=4.;
+  if (island>4) { row-=4.; count=3.; }
+  vec2 uv=vec2(.5+heading/PI,.84-elevation*1.98);
+  if(island==7) uv=vec2(.5+heading/PI,.5-.445*ray.y);
+  vec3 sky_paint=texture(panorama,vec2(uv.x,(row+clamp(uv.y,.026,.972))/count)).rgb;
+  vec3 zenith=texture(panorama,vec2(.48,(row+.06)/count)).rgb;
+  sky_paint=mix(sky_paint,zenith,smoothstep(.35,1.15,abs(elevation))*(island==7?.32:1.));
+  if(island==4) {
+   float storm_flash=pow(max(0.,cos(TIME*.76)),80.);
+   sky_paint+=vec3(.55,.28,.006)*storm_flash*smoothstep(.15,.55,sky_paint.r);
+  }
+  COLOR=mix(sky_paint,sky_paint*vec3(.84,.24,.45)+vec3(.045,.008,.032),eclipse_mix*.78);
+ } else if (clover) {
   // Fold the panorama at the sides and fade to common pole colours.
   vec3 ray = normalize(EYEDIR);
   float heading = atan(ray.x, abs(ray.z) + 0.00001);

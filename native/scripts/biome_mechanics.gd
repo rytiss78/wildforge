@@ -337,6 +337,11 @@ static func look(g,zone: Dictionary,delta: float):
 # The hero's horizontal velocity: ice keeps momentum, gusts and rifts push.
 static func steer(g,desired: Vector3,previous: Vector3,delta: float) -> Vector3:
 	var result=desired
+	if g.realm==1 and g.player.is_on_floor():
+		# Match the pale, winding current painted by island_floor.
+		var p=g.player.position
+		var lane=p.x+sin(p.z*.062)*9.
+		result*=1.+.26*smoothstep(.72,.97,cos(lane*.61))
 	for zone in g.biome_zones:
 		if not live(zone) or not inside(zone,g.player.position): continue
 		match zone.kind:

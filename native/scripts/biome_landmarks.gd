@@ -113,4 +113,4 @@ static func build(world: Node3D,biome: int,p: Vector3):
 		plant.mesh=NatureScenery.mesh(world,biome,growth_variant)
 		plant.material_override=world.scenery_material;plant.scale=Vector3.ONE*scale_value;plant.rotation.y=i*1.7;growth.add_child(plant)
 		NatureScenery.collision(growth,biome,growth_variant,scale_value)
-		NatureScenery.light(growth,biome,3.0,true)
+		if biome!=5: NatureScenery.light(growth,biome,3.0,true)

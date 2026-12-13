@@ -96,22 +96,36 @@ static func run(g):
 	# The Grand Noggin: the floating head, its posed parts and three phase paints.
 	checks.authored_giant=maximum.y-minimum.y>14 and maximum.x-minimum.x>8
 	var colossus=boss.node.get_meta("rig")
-	# The floating head (October 26): two hands, two eyes that are its health orbs
-	# sharing one liquid, and a jaw.
-	checks.baron_model=colossus is ColossusRig and colossus.hands.size()==2 and colossus.eyes.size()==2 and colossus.eyes.all(func(e):return e.material_override==colossus.orb_paint) and colossus.parts.has("jaw")
+	# One working health surface attached directly to the helmet.
+	checks.baron_model=colossus is ColossusRig and colossus.hands.size()==2 and colossus.visor.get_parent()==colossus.head_node and colossus.visor.material_override==colossus.orb_paint and colossus.parts.has("jaw")
+	for fraction in [1.,.5,.0001]:
+		colossus.set_health(fraction)
+		for frame in range(60): colossus.animate(1./60.,Vector3.ZERO)
+		checks["visor_"+str(fraction)]=absf(colossus.orb_paint.get_shader_parameter("fill")-fraction)<.001 and await capture(g,"visor-"+str(fraction))
+	colossus.set_health(1.)
+	for frame in range(110): colossus.animate(1./60.,Vector3.ZERO)
 	checks.steam_budget=colossus.skins.size()==3 and colossus.find_child("GlassCore",true,false)!=null
 	g.player.position=Vector3(0,g.world.height_at(0,28),28);g.pitch=.3
-	checks.small_map=g.world.shore_radius(Vector3.ZERO)==72 and g.hud.map_view.map_extent==85
+	var far_point=Vector3(583,1.3,17)
+	g.world.ensure_ground(far_point)
+	await g.get_tree().physics_frame
+	var ray=PhysicsRayQueryParameters3D.create(far_point+Vector3.UP*4,far_point-Vector3.UP*4)
+	var floor_hit=g.world.get_world_3d().direct_space_state.intersect_ray(ray)
+	checks.endless_glass=is_inf(g.world.shore_radius(far_point)) and not g.hud.map_view.visible and not floor_hit.is_empty() and floor_hit.position.distance_to(far_point)<.02
+	var initial=g.player.position
+	g.player.position=far_point
+	checks.distant_impact=ColossusFight.on_arena(g,far_point+Vector3.RIGHT*10).distance_to(far_point+Vector3.RIGHT*10)<.01
+	g.player.position=initial
 	var counts=[]
 	for i in range(4):
 		clear(g.hazards);BossBook.attack(g,boss);counts.append(g.hazards.size())
 		checks["attack_"+str(i)]=await capture(g,"attack-"+str(i))
 	# The Colossus (October 24): each attack is an action with its own red marks.
 	checks.attack_patterns=counts.all(func(c):return c>=5)
-	checks.deadly_warnings=g.hazards.all(func(h):return h.damage>=45 and h.duration>=.8 and Vector2(h.node.position.x,h.node.position.z).length()<=60.1)
+	checks.deadly_warnings=g.hazards.all(func(h):return h.damage>=45 and h.duration>=.8 and Vector2(h.node.position.x-g.player.position.x,h.node.position.z-g.player.position.z).length()<=60.1)
 	checks.terrain_marks=preload("res://scripts/boss_review.gd").marks_follow_terrain(g)
 	clear(g.hazards);preload("res://scripts/final_arena.gd").erupt(g)
-	checks.arena_eruption=g.hazards.size()==10 and g.hazards.all(func(h):return h.style=="lava" and h.damage==48 and h.duration==2.6 and Vector2(h.node.position.x,h.node.position.z).length()<=64.1)
+	checks.arena_eruption=g.hazards.size()==10 and g.hazards.all(func(h):return h.style=="lava" and h.damage==48 and h.duration==2.6 and Vector2(h.node.position.x-g.player.position.x,h.node.position.z-g.player.position.z).length()<=35.1)
 	checks.eruption_capture=await capture(g,"arena-eruption")
 	clear(g.hazards)
 	var actor=bytes_to_var(var_to_bytes(g.coop.actor_descriptor(boss)))

@@ -10,6 +10,7 @@ static func run(g: Node3D):
 	for biome in range(RealmWorld.BIOME_COUNT):
 		g.enter_realm(RealmWorld.MAP_BIOMES.find(biome),false);g.clear_entities();g.spawn_clock=99999;g.hud.modal.visible=false
 		var p=g.world.landmarks[biome]+Vector3(0,0,14);p.y=g.world.height_at(p.x,p.z)+.1
+		if biome==5: g.make_chest(p+Vector3(3,g.world.height_at(p.x+3,p.z-4)-p.y,-4),false)
 		g.player.position=p;g.player.velocity=Vector3.ZERO;g.yaw=0;g.world.stream(p)
 		for i in range(240):
 			g.world.stream(p);g.world.weather_tick(.05,p);g._process(.016)
@@ -44,6 +45,18 @@ static func run(g: Node3D):
 			await g.get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		checks["mechanic_"+str(biome)]=BiomeMechanics.live(zone) and g.get_viewport().get_texture().get_image().save_png("user://biome-mechanic-"+str(biome)+".png")==OK
+		if biome==2:
+			var reflected=g.world.art.mirror.get_texture().get_image()
+			checks.reflection=reflected!=null and reflected.save_png("user://live-reflection.png")==OK and reflected.get_pixel(160,160)!=reflected.get_pixel(80,100)
+		if biome==5:
+			var field=g.world.art.field
+			checks.flattened=field.get_pixel(70,56).g>.95 and field.get_pixel(64,64).b>.95
+			var stamp=Vector2i((Vector2(at.x,at.z)-g.world.art.last_centre)*2)+Vector2i(64,64)
+			var disturbed=false
+			for i in range(-6,7):
+				for j in range(-6,7):
+					if field.get_pixelv(stamp+Vector2i(i,j)).r>.6: disturbed=true
+			checks.enemy_tracks=disturbed
 		g.clear_entities()
 	# Task 6 sweep: the Red Moon arena draws its own pixel pair (index 7) and the
 	# pixel portal gate; capture ground and gate so the sweep is inspected there too.
