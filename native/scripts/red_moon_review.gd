@@ -25,6 +25,34 @@ static func run(g):
 		checks["scale_"+id]=is_equal_approx(g.avatar.scale.y,hero.height/1.65)
 		var shape=g.player.get_child(0).shape
 		checks["collider_"+id]=is_equal_approx(shape.size.y if shape is BoxShape3D else shape.height,hero.height)
+		if id=="white-supra":
+			g.avatar.sync_equipment([{"id":hero.weapon,"rank":6},{"id":"gun","rank":3},{"id":"gun","rank":1}])
+			g.avatar.set_health(.4)
+			g.avatar.set_defense(60,40,80)
+			var car=g.avatar.solid
+			var tire=car.model.get_node("Wheel0")
+			var initial=tire.basis
+			g.avatar.animate(.5,Vector3.FORWARD*8,true)
+			checks.supra_wheels=tire.basis!=initial and car.model.find_children("Wheel*","MeshInstance3D",false,false).size()==4
+			checks.supra_clean=car.core_materials.is_empty() and car.armour_shells.is_empty() and g.avatar.held.is_empty() and g.avatar.arms.is_empty() and not car.model.find_child("GlassCore",true,false) and is_equal_approx(car.fill,.4)
+	g.start_run(407)
+	g.set_physics_process(false)
+	g.spawn_clock=99999
+	g.clear_entities()
+	g.player.position.y=g.world.height_at(g.player.position.x,g.player.position.z)+.015
+	g.player.reset_physics_interpolation()
+	for i in range(35): await g.get_tree().process_frame
+	checks.supra_equipped=g.hero.id=="white-supra" and g.equipped.size()>0 and g.avatar.held.is_empty()
+	checks.supra_chase=await capture(g,"supra-chase")
+	g.hud.visible=false
+	g.camera_locked=true
+	var focus=g.player.global_position+Vector3.UP*.39
+	for side in [-1,1]:
+		g.camera.global_position=focus+g.avatar.global_basis.orthonormalized()*Vector3(1.71,.56,side*1.93)
+		g.camera.look_at(focus)
+		checks["supra_view_"+str(side)]=await capture(g,"supra-front" if side<0 else "supra-rear")
+	g.camera_locked=false
+	g.hud.visible=true
 	g.hud.start_menu(true)
 	g.hud.menu_controls().filter(func(c):return c is Button and c.text=="Ninja")[0].pressed.emit()
 	g.start_run(407);g.invulnerable=1000;g.spawn_clock=99999;g.xp_target=100000

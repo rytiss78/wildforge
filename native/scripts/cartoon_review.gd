@@ -113,7 +113,10 @@ static func run(g):
 			var rig=g.world.model(str(list[index].model),1.65);g.add_child(rig)
 			if rig.has_method("set_health"): rig.set_health(.3+.15*float(k),true)
 			rig.position=ground(g,origin+Vector3((k-2)*1.5,0,-4.0));rig.rotation.y=PI-.2+.1*k;rigs.append(rig)
-			checks.heroes=checks.heroes and rig.solid!=null and rig.solid.core_materials.size()==1 and (rig.solid.hand_socket()!=null or not HeroRules.armed(list[index]))
+			if list[index].id=="white-supra":
+				checks.heroes=checks.heroes and rig.solid.core_materials.is_empty() and rig.solid.hand_socket()==null
+			else:
+				checks.heroes=checks.heroes and rig.solid!=null and rig.solid.core_materials.size()==1 and (rig.solid.hand_socket()!=null or not HeroRules.armed(list[index]))
 		g.camera.position=origin+Vector3(0,1.6,.6);g.camera.look_at(origin+Vector3(0,.9,-4.0))
 		await play(g,rigs,.4,Vector3(0,0,2.0))
 		heroes.blit_rect(await frame(g),Rect2i(Vector2i.ZERO,CELL),Vector2i((cell%2)*CELL.x,(cell/2)*CELL.y))
@@ -131,7 +134,7 @@ static func run(g):
 			g.add_child(rig)
 			rig.position=ground(g,origin+Vector3((k-1)*1.61,0,-4))
 			rig.set_health(.5,true)
-			checks.heroes=checks.heroes and rig.solid.identity==asset and rig.solid.core_materials.size()==1
+			checks.heroes=checks.heroes and rig.solid.identity==asset and rig.solid.core_materials.size()==(0 if model=="white-supra" else 1)
 			rigs.append(rig)
 		g.camera.position=rigs[1].position+Vector3(0,1.64,2.14)
 		g.camera.look_at(rigs[1].position+Vector3.UP*.86)

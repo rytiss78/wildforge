@@ -34,8 +34,9 @@ func run():
 		var rig=ActorRig.new();rig.setup(data.heroes[i].model);rig.scale=Vector3.ONE*float(data.heroes[i].height)/1.65;group.add_child(rig);rig.position=Vector3((i%7-3)*2.25,(1.5-i/7)*2.4,0);rig.set_health(.5);rig.animate(1,Vector3.ZERO,true)
 		# Prickle Rick has no arms or weapons. Check both rig contracts.
 		var socket=rig.solid.hand_socket()
-		checks.hero_orbs=checks.hero_orbs and rig.solid.core_materials.size()==1
-		checks["weapon_socket_"+str(data.heroes[i].id)]=(socket!=null)==HeroRules.armed(data.heroes[i])
+		var car=data.heroes[i].id=="white-supra"
+		checks.hero_orbs=checks.hero_orbs and rig.solid.core_materials.size()==(0 if car else 1)
+		checks["weapon_socket_"+str(data.heroes[i].id)]=(socket!=null)==(HeroRules.armed(data.heroes[i]) and not car)
 		caption(rig,data.heroes[i].name)
 	await shot("heroes-front");camera.position.z=20;camera.look_at(Vector3(0,1,0));await shot("heroes-back");camera.position=Vector3(0,4,-20);camera.look_at(Vector3(0,3,0))
 	for page in range(3):

@@ -24,6 +24,7 @@ static func face(m: CartoonMesh,center: Vector3,eye: float,iris: Color=Color(0,0
 	if mouth>0: m.grin(center+Vector3(0,-eye*1.7,.01),mouth,mouth*.36,teeth,teeth>3,.3)
 
 static func scene(asset: String) -> Node3D:
+	if asset=="hero_white-supra": return preload("res://scripts/white_supra.gd").new()
 	var s=CartoonScene.new()
 	var b=s.paint(s.body,"BodyPaint")
 	match asset:
@@ -398,19 +399,5 @@ static func scene(asset: String) -> Node3D:
 			s.make_arms(Vector3(.36,1.0,0),.36,.065,suit,c("2a2a30"));s.make_legs(Vector3(.13,.44,0),.4,.075,suit,c("2a2a30"))
 			for x in [-.13,.13]: b.ball(Vector3(x,.24,-.08),Vector3(.13,.11,.09),c("2a2a30"))
 			s.orb(Vector3(0,.82,-.02),.27,null,true)
-		"hero_white-supra":
-			var paint_c=c("f4f6ff")
-			b.ball(Vector3(0,.45,0),Vector3(.85,.32,1.5),paint_c);b.ring(Vector3(0,.6,.05),.34,.06,paint_c)
-			b.box(Vector3(0,.65,.68),Vector3(.8,.05,.2),paint_c)
-			for x in [-.3,.3]: b.box(Vector3(x,.565,.68),Vector3(.04,.2,.06),paint_c)
-			b.box(Vector3(0,.46,-.1),Vector3(.86,.04,.9),c("ff3b3b"))
-			b.eye(Vector3(-.25,.5,-.7),.1,Vector3(-.1,0,-1),c("fff27d"),CartoonMesh.BODY,0.0,Vector2(0,1),true);b.eye(Vector3(.25,.5,-.7),.09,Vector3(.15,0,-1),c("fff27d"),CartoonMesh.BODY,0.0,Vector2(0,1),true)
-			b.grin(Vector3(0,.36,-.74),.42,.1,5,false)
-			for i in range(4):
-				var p=Vector3(-.4 if i%2==0 else .4,.2,-.48 if i<2 else .5);var wheel=s.joint("LegWheel"+str(i),s.root,p)
-				var w=s.paint(wheel,"WheelPaint"+str(i));w.can(Vector3(-.08,0,0),Vector3(.08,0,0),.2,INK);w.can(Vector3(-.09,0,0),Vector3(.09,0,0),.1,c("c9d6e8"))
-			s.head=s.joint("Head",s.body,Vector3(0,.9,.05))
-			s.make_arms(Vector3(.4,.6,-.1),.22,.04,paint_c,c("ffffff"))
-			s.orb(Vector3(0,.82,.05),.32,null,true)
 	preload("res://scripts/hero_tailor.gd").dress(s,b,asset)
 	return s.finish()

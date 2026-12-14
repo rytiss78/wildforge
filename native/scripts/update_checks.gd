@@ -9,7 +9,11 @@ static func run(game: Node3D):
 	var all_heroes=true
 	for hero in game.rules.data.heroes:
 		var rig=ActorRig.new();game.add_child(rig);rig.setup(hero.model);rig.sync_equipment([{"id":hero.weapon,"rank":1}])
-		all_heroes=all_heroes and rig.solid!=null and not rig.illustrated and rig.held.size()==1 and rig.solid.core_materials.size()>=1
+		all_heroes=all_heroes and rig.solid!=null and not rig.illustrated
+		if hero.id=="white-supra":
+			all_heroes=all_heroes and rig.held.is_empty() and rig.solid.core_materials.is_empty() and rig.solid.body is MeshInstance3D
+		else:
+			all_heroes=all_heroes and rig.held.size()==1 and rig.solid.core_materials.size()>=1
 		rig.free()
 	checks.all_heroes_3d=all_heroes
 	var all_creatures=true;var fill_ok=true

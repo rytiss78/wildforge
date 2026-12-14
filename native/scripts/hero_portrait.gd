@@ -42,6 +42,9 @@ func setup(model_name: String,weapon: String="gun",armour: float=0,shield_capaci
 	HeroRules.lie(hero,model_name)
 	var floor_mesh=CylinderMesh.new()
 	floor_mesh.top_radius=1.2;floor_mesh.bottom_radius=1.2;floor_mesh.height=.06
+	if model_name=="white-supra":
+		floor_mesh.top_radius=1.48
+		floor_mesh.bottom_radius=1.48
 	ToonArt.part(stage,floor_mesh,Color("263b38"),Vector3(0,-.03,0))
 	var env=WorldEnvironment.new()
 	env.environment=Environment.new()
@@ -61,4 +64,8 @@ func setup(model_name: String,weapon: String="gun",armour: float=0,shield_capaci
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.size=2.65
 	camera.look_at(Vector3(0,.45 if HeroRules.lies(model_name) else .8,0))
+	if model_name=="white-supra":
+		camera.size=3.12
+		camera.position=Vector3(2.6,1.48,-4.5)
+		camera.look_at(Vector3.UP*.39)
 	texture=viewport.get_texture()

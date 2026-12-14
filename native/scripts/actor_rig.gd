@@ -91,6 +91,8 @@ func add_arm(side: int):
 	return arm
 
 func sync_equipment(weapons: Array):
+	# The car keeps gameplay equipment but never grows hands or held props.
+	if identity=="white-supra": return
 	var signature=""
 	for weapon in weapons: signature+=weapon.id+str(weapon.rank)+("*" if weapon.get("evolved",false) else "")+";"
 	if signature==equipment_signature: return
@@ -189,6 +191,9 @@ func animate(delta: float,movement: Vector3,on_floor: bool=true,slamming: bool=f
 	if solid!=null:
 		solid.hit_clock=maxf(solid.hit_clock,hurt)
 		solid.animate(delta,movement.length() if batched==null else 0.0,on_floor)
+		if identity=="white-supra":
+			hurt=maxf(0,hurt-delta)
+			return
 		if identity.begins_with("boss_"):
 			BossBook.animate(self,clock,movement.length(),clampf(attack,0,1));hurt=maxf(0,hurt-delta);return
 	if batched!=null:

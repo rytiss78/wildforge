@@ -29,7 +29,7 @@ static func dress(s:CartoonScene,b:CartoonMesh,asset:String):
 	for entry in s.meshes:
 		if entry[0]==s.head: h=entry[1]
 	var trim=GOLD
-	if asset in ["hero_pipe_wrench","hero_astronaut","hero_toaster","hero_white-supra","hero_clutch"]: trim=Color("a7dbdf")
+	if asset in ["hero_pipe_wrench","hero_astronaut","hero_toaster","hero_clutch"]: trim=Color("a7dbdf")
 	if asset in ["hero_cactus","hero_florist","hero_peacock","hero_sushi"]: trim=JADE
 	for side in [-1,1]:
 		var edge=p+Vector3.BACK*r*.48*side
@@ -146,9 +146,3 @@ static func dress(s:CartoonScene,b:CartoonMesh,asset:String):
 			var at=Vector3(0,.45,0) if asset=="hero_smoker" else Vector3(0,1.244,0)
 			var neck=h if asset=="hero_smoker" else b
 			for i in range(3): neck.ring(at-Vector3.UP*i*.064,.153,.024,GOLD if i!=1 else RED)
-		"hero_white-supra":
-			for side in [-1,1]:
-				b.box(Vector3(side*.395,.649,.68),Vector3(.055,.175,.237),IRON)
-				b.box(Vector3(side*.23,.475,.628),Vector3(.252,.084,.093),IRON)
-				for x in [.167,.256]: jewel(b,Vector3(side*x,.48,.684),.084,RED)
-				b.can(Vector3(side*.22,.34,.525),Vector3(side*.22,.34,.753),.061,trim)

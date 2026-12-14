@@ -19,9 +19,12 @@ static func run(game: Node3D):
 		signatures.append(hero.effects[0].key);perks.append(hero.perk)
 		var rig=ActorRig.new();rig.setup(hero.model);stage.add_child(rig);rig.position=Vector3((i%7-3)*2.25,(2-i/7)*2.4,0)
 		rig.set_health(.75);rig.set_defense(stats.armor,stats.shield,stats.shield);rig.animate(.2,Vector3.ZERO,true)
-		cores=cores and rig.solid!=null and rig.solid.core_materials.size()==1 and rig.solid.armour_shells.size()==1
 		var core=rig.solid.model.find_child("GlassCore",true,false)
-		cores=cores and core!=null and core.mesh.get_aabb().size.y>.5
+		if hero.id=="white-supra":
+			cores=cores and core==null and rig.solid.core_materials.is_empty() and rig.solid.armour_shells.is_empty()
+		else:
+			cores=cores and rig.solid!=null and rig.solid.core_materials.size()==1 and rig.solid.armour_shells.size()==1
+			cores=cores and core!=null and core.mesh.get_aabb().size.y>.5
 		var label=Label3D.new();label.text=hero.name+"\n"+hero.perk;label.font_size=25;label.pixel_size=.009;label.position=Vector3(0,-.18,-.55);label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;rig.add_child(label);rigs.append(rig)
 	checks.all_21_have_working_bonuses=valid and rigs.size()==21
 	checks.distinct_primary_perks=signatures.size()==21 and signatures.all(func(key):return signatures.count(key)==1) and perks.all(func(key):return perks.count(key)==1)

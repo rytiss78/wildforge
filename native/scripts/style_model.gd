@@ -56,6 +56,7 @@ func setup(asset: String, tank: bool = false, boss_biome:int=0):
 	add_child(model)
 	body=model.find_child("Body",true,false)
 	if body==null: body=model
+	if asset=="hero_white-supra": return # Preserve automotive finishes and rigid wheel joints.
 	head=model.find_child("Head",true,false)
 	jaw=model.find_child("Jaw",true,false)
 	cape=model.find_child("Cape",true,false)
@@ -147,6 +148,9 @@ func animate(delta: float, speed: float = 0, grounded: bool = true):
 	if not is_equal_approx(previous_hit,hit_clock):
 		for material in core_materials: material.set_shader_parameter("hit",hit_clock*4)
 		previous_hit=hit_clock
+	if identity=="hero_white-supra":
+		if grounded: model.roll(speed*delta/maxf(.01,global_basis.x.length()*model.scale.x))
+		return
 	var target_walk=clampf(speed/5,0,1)
 	moving=move_toward(moving,target_walk,delta*5)
 	var walk=moving
