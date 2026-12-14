@@ -114,3 +114,14 @@ static func build(world: Node3D,biome: int,p: Vector3):
 		plant.material_override=world.scenery_material;plant.scale=Vector3.ONE*scale_value;plant.rotation.y=i*1.7;growth.add_child(plant)
 		NatureScenery.collision(growth,biome,growth_variant,scale_value)
 		if biome!=5: NatureScenery.light(growth,biome,3.0,true)
+		if biome==6 and i!=2:
+			var smoke=MeshInstance3D.new()
+			var quad=QuadMesh.new()
+			quad.size=Vector2(26,35)*scale_value*.6
+			var paint=ShaderMaterial.new()
+			paint.shader=preload("res://shaders/scrap_smoke.gdshader")
+			quad.material=paint
+			smoke.mesh=quad
+			smoke.position.y=quad.size.y*.5
+			smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			growth.add_child(smoke)

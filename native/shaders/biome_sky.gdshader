@@ -78,6 +78,11 @@ vec3 thunderhead(vec3 ray){
  vec3 sky=mix(vec3(.048,.019,.016),vec3(.87,.309,.045),smoothstep(.24,.88,density));
  sky*=.28+hot*.92;
  sky+=vec3(.75,.27,.036)*hot*pow(density,2.);
+ // Low soot banks drift across the taller, slower storm front.
+ vec2 drift=ray.xz/(.25+max(.0,ray.y))*2.7;
+ float soot=billow(drift+vec2(TIME*.074,TIME*.016));
+ float veil=(1.-smoothstep(.0,.32,ray.y))*smoothstep(.16,.76,soot);
+ sky=mix(sky,vec3(.155,.073,.028)+hot*vec3(.25,.098,.013)*(1.-soot),veil);
  sky+=vec3(1.,.72,.15)*discharge*(.045+.68*exp(-4.*distance(ray,strike_dir)))*density;
  return sky;
 }
@@ -137,9 +142,56 @@ vec3 sky_detail(vec3 base,vec3 ray){
  }
  return result;
 }
+// Cobalt Spires. Resolve the city, luminous currents and lunar limb from
+// angular coordinates so no skyline edges depend on the packed atlas.
+vec3 cobalt(vec3 ray){
+ float h=ray.y;
+ vec2 p=vec2(atan(ray.x,abs(ray.z)+.0001),h);
+ vec3 col=mix(vec3(.79,.295,.46),vec3(.055,.016,.17),smoothstep(-.05,.48,h));
+ float dust=billow(ray.xz/(1.+abs(h))*6.+TIME*.002);
+ col+=vec3(.26,.12,.43)*dust*dust;
+ vec2 moon=(p-vec2(-.49,.195))/.179;
+ float radius=length(moon);
+ float maria=billow(moon*3.+dust*.38);
+ vec3 rock=mix(vec3(.145,.044,.36),vec3(.87,.41,.8),maria);
+ col=mix(col,rock*(.65-.36*moon.x),1.-smoothstep(.993,1.005,radius));
+ col+=vec3(.93,.54,.91)*exp(-abs(radius-1.)*39.)*clamp(.53-moon.x,.0,1.);
+ float current=h-.198-.06*sin(p.x*3.+TIME*.05)-.029*dust;
+ float threads=clouds(vec2(p.x*6.-TIME*.18,current*360.));
+ col+=vec3(.09,.44,.96)*exp(-abs(current)*44.)*(.25+threads*threads*2.);
+ col+=vec3(.35,.68,1.)*exp(-abs(current-.011)*640.);
+ float cloud=billow(p*vec2(5.,29.)+vec2(TIME*.025,0.));
+ col=mix(col,mix(vec3(.28,.126,.47),vec3(1.31,.66,.55),smoothstep(.42,.73,cloud)),
+         smoothstep(.34,.58,cloud)*(1.-smoothstep(.05,.35,h)));
+ // Two ridges of porcelain towers with silver edges and illuminated seams.
+ for(int i=0;i<2;i++){
+  float layer=float(i);
+  float x=p.x*(46.+layer*21.)+layer*.6;
+  float id=floor(x);
+  vec2 seed=hash_cell(vec2(id,layer+12.));
+  float ridge=.038+.06*pow(.5+.5*cos(p.x*8.-3.2+layer),4.)-.03*layer;
+  float top=ridge+(.012+.21*pow(seed.x,4.))*(1.-layer*.53);
+  float taper=smoothstep(ridge,top,h);
+  float side=fract(x)-.5;
+  float edge=(.22+seed.y*.26)*(1.-.84*taper)-abs(side);
+  float tower=smoothstep(-.045,.045,edge)*(1.-smoothstep(top-.001,top+.001,h));
+  vec3 wall=mix(vec3(.262,.145,.49),vec3(1.4,1.12,1.33),smoothstep(-.04,.02,side));
+  wall+=vec3(.61,.86,1.)*exp(-abs(edge)*24.);
+  wall+=vec3(.65,.39,.2)*step(.89,fract(h*126.+seed.y))*step(.5,seed.y);
+  col=mix(col,wall,tower*(.54+.43*layer));
+  col=mix(col,vec3(.44,.29,.69)-layer*.14,1.-smoothstep(ridge-.008,ridge,h));
+ }
+ return mix(vec3(.64,.39,.82),col,smoothstep(-.04,.067,h));
+}
 void sky() {
  if(island==7){
   COLOR=universe(normalize(EYEDIR));
+ }else if(island==1){
+  vec3 ray=normalize(EYEDIR);
+  vec3 city=sky_detail(cobalt(ray),ray);
+  vec3 below=vec3(.18,.09,.32)*(.47+billow(ray.xz/(.25+abs(ray.y))+vec2(TIME*.012,0.)));
+  city=mix(city,below,smoothstep(.0,.115,-ray.y));
+  COLOR=mix(city,city*vec3(.84,.24,.45)+vec3(.045,.008,.032),eclipse_mix*.78);
  }else if(island==4){
   vec3 smoke=thunderhead(normalize(EYEDIR));
   COLOR=mix(smoke,smoke*vec3(.84,.24,.45)+vec3(.045,.008,.032),eclipse_mix*.78);

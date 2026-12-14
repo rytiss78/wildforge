@@ -68,7 +68,7 @@ var chunks={}
 var pending=[]
 var terrain_material: ShaderMaterial
 var under_material: ShaderMaterial
-var lava_material: StandardMaterial3D
+var spring_material: ShaderMaterial
 var scenery_material: ShaderMaterial
 var last_cell=Vector2i(999,999)
 var stream_signature=""
@@ -314,15 +314,9 @@ func build(index: int,world_seed: int):
 	stream(Vector3.ZERO)
 
 func make_material():
-	# Restrained glowing lava, separate from the terrain shader and its biome atlas.
-	lava_material=StandardMaterial3D.new()
-	lava_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	lava_material.albedo_color=Color(.55,.14,.42,.49)
-	lava_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	lava_material.emission_enabled=true
-	lava_material.emission=Color("fe6b9f")
-	lava_material.emission_energy_multiplier=.65
-	lava_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	if realm==5:
+		spring_material=ShaderMaterial.new()
+		spring_material.shader=preload("res://shaders/thermal_bubbles.gdshader")
 	var shader=load("res://shaders/terrain.gdshader")
 	terrain_material=ShaderMaterial.new();terrain_material.shader=shader;terrain_material.set_shader_parameter("phase",float(seed_value%23)*.03+realm*.4)
 	terrain_material.set_shader_parameter("red_moon",realm==RealmWorld.ARENA)
@@ -422,7 +416,7 @@ func make_chunk(cell: Vector2i):
 	if realm==6: art.meadow(self,root,cell,local_rng)
 	elif realm in [0,2,4]: GroundCover.build(self,root,cell,local_rng)
 
-# Candy Hell (biome 4): three deterministic winding lava streams.
+# Starwater keeps the heat damage and trial zones beneath the reflections.
 # Render into terrain chunks so distant geometry is discarded with the chunk.
 func lava_center(radius: float,lane: int) -> Vector3:
 	var phase=float(seed_value%23)*.03+realm*.4
@@ -439,7 +433,7 @@ func lava_at(p: Vector3) -> bool:
 	return false
 
 func make_lava_chunk(root: Node3D,cell: Vector2i):
-	if realm==RealmWorld.ARENA: return
+	if realm!=5: return
 	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var faces=0
 	for lane in [-1,0,1]:
@@ -447,19 +441,20 @@ func make_lava_chunk(root: Node3D,cell: Vector2i):
 			var a=lava_center(float(distance),lane)
 			var b=lava_center(float(distance+4),lane)
 			var mid=(a+b)*.5
-			if biome_at(mid)!=4: continue
 			if floori(mid.x/CHUNK)!=cell.x or floori(mid.z/CHUNK)!=cell.y: continue
 			var forward=Vector2(b.x-a.x,b.z-a.z).normalized()
-			var side=Vector2(-forward.y,forward.x)*2.65
+			var side=Vector2(-forward.y,forward.x)*3.1
 			var left_a=Vector3(a.x-side.x,height_at(a.x-side.x,a.z-side.y)+.18,a.z-side.y)-root.position
 			var right_a=Vector3(a.x+side.x,height_at(a.x+side.x,a.z+side.y)+.18,a.z+side.y)-root.position
 			var left_b=Vector3(b.x-side.x,height_at(b.x-side.x,b.z-side.y)+.18,b.z-side.y)-root.position
 			var right_b=Vector3(b.x+side.x,height_at(b.x+side.x,b.z+side.y)+.18,b.z+side.y)-root.position
-			for vertex in [left_a,right_a,left_b,right_a,right_b,left_b]: surface.add_vertex(vertex)
+			for vertex in [left_a,right_a,left_b,right_a,right_b,left_b]:
+				surface.set_uv(Vector2(-1 if vertex==left_a or vertex==left_b else 1,0))
+				surface.add_vertex(vertex)
 			faces+=2
 	if faces==0: return
-	var river=MeshInstance3D.new();river.name="CandyLava";river.mesh=surface.commit()
-	river.material_override=lava_material
+	var river=MeshInstance3D.new();river.name="ThermalBubbles";river.mesh=surface.commit()
+	river.material_override=spring_material
 	river.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(river)
 

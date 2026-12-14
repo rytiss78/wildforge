@@ -21,7 +21,7 @@ const LOOK=[
 	# Starfall Space: cool lilac starlight, violet-black ink.
 	{"sun":Color("d8c4ff"),"sun_energy":0.98,"sun_pitch":-38.0,"ambient":Color("b9a8f0"),"ambient_energy":.24,"fog":Vector2(50,175),"ink":Color(.035,.012,.07),"ink_thickness":1.45,"ink_strength":1.0,"vignette":.52},
 	# Junkyard Planet: a hazy mustard sun through smog, olive fill, rust-brown ink.
-	{"sun":Color("ffd98a"),"sun_energy":0.95,"sun_pitch":-36.0,"ambient":Color("c8c08a"),"ambient_energy":.24,"fog":Vector2(40,155),"ink":Color(.06,.035,.015),"ink_thickness":1.45,"ink_strength":1.0,"vignette":.5},
+	{"sun":Color("ffd98a"),"sun_energy":0.95,"sun_pitch":-36.0,"ambient":Color("c8c08a"),"ambient_energy":.24,"fog":Vector2(19,82),"ink":Color(.06,.035,.015),"ink_thickness":1.45,"ink_strength":1.0,"vignette":.5},
 ]
 
 # The Red Moon arena keeps its own original lighting (it reports itself as biome 2).
