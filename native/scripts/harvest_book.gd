@@ -41,6 +41,7 @@ static func spawn(game):
 			var radius=rng.randf_range(12 if biome==0 else 76,RealmWorld.SPAWN_EXTENT-35)
 			var p=Vector3(cos(angle)*radius,0,sin(angle)*radius)
 			if game.world.biome_at(p)!=biome or radius>game.world.shore_radius(p)-24: continue
+			if biome==3 and game.world.art.pyramids.occupied(p,4): continue
 			if game.harvestables.any(func(h):return h.node.position.distance_to(p)<7): continue
 			if game.world.landmarks.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<16): continue
 			p.y=game.world.height_at(p.x,p.z)

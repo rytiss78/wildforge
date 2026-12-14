@@ -8,7 +8,20 @@ static func run(g: Node3D):
 	checks.natural_landmarks=range(RealmWorld.BIOME_COUNT).all(func(i):return g.world.get_node("Landmark_"+str(i)).get_meta("natural_landmark",false))
 	# One biome per map (big update MB): each biome is seen on its own map.
 	for biome in range(RealmWorld.BIOME_COUNT):
-		g.enter_realm(RealmWorld.MAP_BIOMES.find(biome),false);g.clear_entities();g.spawn_clock=99999;g.hud.modal.visible=false
+		g.enter_realm(RealmWorld.MAP_BIOMES.find(biome),false)
+		if biome==3:
+			var ice=g.world.art.pyramids
+			checks.pyramids=ice.sites.size()>=3
+			checks.separate_bases=true
+			for i in range(ice.foundations.size()):
+				var a=ice.foundations[i]
+				for j in range(i):
+					var b=ice.foundations[j]
+					if a.center.distance_to(b.center)<a.radius+b.radius+70: checks.separate_bases=false
+			checks.clear_gate=not ice.occupied(g.gate_position,8)
+			checks.clear_supplies=(g.harvestables+g.barrels).all(func(item):return not ice.occupied(item.node.position,2))
+			checks.clear_chests=g.chests.size()>=g.CHEST_COUNT and g.chests.all(func(c):return not ice.occupied(c.node.position,3))
+		g.clear_entities();g.spawn_clock=99999;g.hud.modal.visible=false
 		var p=g.world.landmarks[biome]+Vector3(0,0,14);p.y=g.world.height_at(p.x,p.z)+.1
 		if biome==5: g.make_chest(p+Vector3(3,g.world.height_at(p.x+3,p.z-4)-p.y,-4),false)
 		g.player.position=p;g.player.velocity=Vector3.ZERO;g.yaw=0;g.world.stream(p)
@@ -27,6 +40,23 @@ static func run(g: Node3D):
 		await RenderingServer.frame_post_draw
 		checks["sky_"+str(biome)]=g.get_viewport().get_texture().get_image().save_png("user://sky-"+str(biome)+".png")==OK
 		g.camera.global_transform=horizon
+		if biome==3 and checks.pyramids:
+			var pyramid=g.world.get_node("IcePyramid1")
+			var base=pyramid.position
+			var surface=g.world.height_at(base.x,base.z)
+			var hit=g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(base+Vector3(1,80,0),base,1))
+			checks.buried_ice=base.y<surface-5 and not hit.is_empty() and hit.collider.get_parent()==pyramid and hit.position.y>surface+20
+			g.camera.position=base.normalized()*-65+Vector3(base.x,surface+5,base.z)
+			g.camera.look_at(Vector3(base.x,surface+13,base.z))
+			g.hud.visible=false
+			for i in range(24):
+				g.world.stream(base)
+				await g.get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			checks.monument=g.get_viewport().get_texture().get_image().save_png("user://glacier-monument.png")==OK
+			g.camera.global_transform=horizon
+			g.hud.visible=true
+			g.world.stream(p)
 		if biome==6:
 			var weather=g.world.art.storm
 			weather.rng.seed=451

@@ -32,6 +32,7 @@ static func setup(g):
 			var p=center+Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)).normalized()*(1.4*k)
 			p.y=g.world.height_at(p.x,p.z)
 			if g.world.lava_at(p) or p.y<g.world.height_at(0,0)-30: continue
+			if g.realm==3 and g.world.art.pyramids.occupied(p,2): continue
 			g.barrels.append({"id":id,"node":model(g,p),"fuse":-1.0,"asked":false});id+=1
 
 static func clear(g):

@@ -65,15 +65,13 @@ static func formation(biome: int,variant: int) -> ArrayMesh:
 			m.spike(Vector3.UP*y,Vector3.UP*(y+h*.41),h*(.24-.027*i),Color("253e43").lightened(.025*i))
 			m.spike(Vector3.UP*(y+.17),Vector3.UP*(y+h*.416),h*(.212-.027*i),Color("8aa9ab"))
 	elif biome==3:
-		var r=h*.56
-		for i in range(4):
-			var a=Vector3.RIGHT.rotated(Vector3.UP,i*PI*.5)*r
-			var b=Vector3.RIGHT.rotated(Vector3.UP,(i+1)*PI*.5)*r
-			var tip=Vector3.UP*h
-			m.panel(a-Vector3.UP*.5,b-Vector3.UP*.5,b.lerp(tip,.999),a.lerp(tip,.999),Color("387ccc") if i%2 else Color("83cff3"),CartoonMesh.BODY,Vector2(0,1),true)
-			m.rod(a,tip,.048,Color("c9faff"))
-			for t in [.14,.18,.76]:
-				m.rod(a.lerp(tip,t),b.lerp(tip,t),.044,Color("85edff"))
+		# Low, wind-sheared ice shelves between the monuments.
+		for i in range(3):
+			var size=h*(.24-.05*i)
+			var foot=Vector3(i*.59,-.34,i*.23)
+			var end=foot+Vector3(-size*.58,size,.21)
+			m.spike(foot,end,.55,Color("478acd"))
+			m.rod(foot+Vector3(.32,0,.24),end,.035,Color("afffff",.9))
 	elif biome==4:
 		for i in range(4):
 			var foot=Vector3((i-1)*.56,-.52,sin(i)*.45)

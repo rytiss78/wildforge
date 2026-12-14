@@ -10,6 +10,7 @@ var lens: Camera3D
 var orb: MeshInstance3D
 var glass: MeshInstance3D
 var storm
+var pyramids
 var travel=0.0
 var clock=0.0
 var field: Image

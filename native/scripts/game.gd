@@ -682,6 +682,7 @@ func make_chests():
 		if placed.any(func(q):return q.distance_to(p)<spacing): continue
 		if world.climb_mesas.any(func(mesa):return Vector2(p.x,p.z).distance_to(mesa.center)<mesa.radius+8.0): continue
 		if world.landmarks.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<14): continue
+		if realm==3 and world.art.pyramids.occupied(p,5): continue
 		if not world.labyrinth.is_empty() and Labyrinth.cell_kind(world.labyrinth,p.x,p.z)==9: continue
 		placed.append(p)
 		p.y=world.height_at(p.x,p.z)

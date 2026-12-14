@@ -297,6 +297,9 @@ func build(index: int,world_seed: int):
 	make_environment();make_material()
 	art=preload("res://scripts/island_art.gd").new();art.setup(self)
 	make_boundaries();make_landmarks()
+	if realm==3:
+		art.pyramids=preload("res://scripts/glacier_pyramids.gd").new()
+		art.pyramids.setup(self)
 	if realm in [0,4]: make_horizon_structures()
 	ClimbMap.build_props(self)
 	Labyrinth.build_walls(self)
@@ -397,13 +400,10 @@ func make_chunk(cell: Vector2i):
 		if harvest_sites.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<4): continue
 		p.y=height_at(p.x,p.z)
 		var biome=biome_at(p)
-		if biome==3 and i%2!=0: continue
+		if biome==3 and (i%6!=0 or art.pyramids.occupied(p,6)): continue
 		var prop=Node3D.new();prop.position=p-root.position;root.add_child(prop)
 		# Cached organic meshes replace every old architectural prop variant.
 		var variant=local_rng.randi_range(0,2)
-		# Keep the Cloudwilds' large silhouettes in the distance rather than
-		# filling the ordinary camera with overlapping trunks and roots.
-		if biome==3 and variant==0 and i%6!=0: variant=local_rng.randi_range(1,2)
 		if biome==3 and variant==0 and landmarks.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<55):
 			variant=local_rng.randi_range(1,2)
 		var key=Vector2i(biome,variant)
