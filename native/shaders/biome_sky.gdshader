@@ -46,26 +46,132 @@ uniform float eclipse_mix = 0.0;
 
 uniform int island = 0;
 uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_disable;
+uniform float travel=0.;
+uniform float discharge=0.;
+uniform vec3 strike_dir=vec3(0.,.3,-1.);
+
+vec2 hash_cell(vec2 cell){
+ vec3 p=fract(cell.xyx*vec3(.1031,.1030,.0973));
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.xx+p.yz)*p.zy);
+}
+float clouds(vec2 st){
+ vec2 cell=floor(st), f=fract(st);
+ f=f*f*(3.-2.*f);
+ return mix(mix(hash_cell(cell).x,hash_cell(cell+vec2(1,0)).x,f.x),
+            mix(hash_cell(cell+vec2(0,1)).x,hash_cell(cell+vec2(1)).x,f.x),f.y);
+}
+float billow(vec2 p){
+ float v=0.;
+ float weight=.52;
+ for(int i=0;i<5;i++){
+  v+=clouds(p)*weight;
+  p=mat2(vec2(1.63,1.31),vec2(-1.31,1.63))*p+8.54;
+  weight*=.5;
+ }
+ return v;
+}
+vec3 thunderhead(vec3 ray){
+ vec2 p=ray.xz/(.29+max(ray.y,0.))*1.55+vec2(TIME*.019,0.);
+ float density=billow(p);
+ float hot=pow(max(0.,1.-abs(ray.y-.07)),9.);
+ vec3 sky=mix(vec3(.048,.019,.016),vec3(.87,.309,.045),smoothstep(.24,.88,density));
+ sky*=.28+hot*.92;
+ sky+=vec3(.75,.27,.036)*hot*pow(density,2.);
+ sky+=vec3(1.,.72,.15)*discharge*(.045+.68*exp(-4.*distance(ray,strike_dir)))*density;
+ return sky;
+}
+// Keep each star inside its cell so it can drift through the view intact.
+float star_layer(vec2 p,float size){
+ vec2 h=hash_cell(floor(p));
+ vec2 diff=fract(p)-(.16+.68*h);
+ float d=dot(diff,diff);
+ return smoothstep(.72,.99,h.x)*(exp(-d*size)+.16*exp(-d*size*.071));
+}
+vec3 universe(vec3 ray){
+ float spin=travel*.029;
+ ray.xz=mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin)))*ray.xz;
+ vec2 plane=vec2(ray.x+.58*ray.z,ray.y+.32*ray.x-.35*ray.z);
+ // The old panorama contributes only a soft wash. Detail is generated at display scale.
+ vec2 wash=.5+.36*plane;
+ vec3 tint=textureLod(panorama,vec2(wash.x,(2.+clamp(wash.y,.04,.96))/3.),3.).rgb;
+ vec2 flow=plane*2.7+vec2(.032,-.011)*travel;
+ float fog=billow(flow);
+ float filaments=billow(flow*4.2+fog*3.+vec2(0.,.057*travel));
+ float vein=abs(plane.y+.38*sin(plane.x*3.+travel*.031)+fog-.46);
+ float band=exp(-vein*4.);
+ float glow=band*pow(max(0.,fog+.6*filaments-.31),3.);
+ vec3 night=vec3(.004,.003,.021)+tint*.21;
+ night+=vec3(.094,.034,.25)*fog*fog;
+ night+=mix(vec3(.17,.18,1.),vec3(1.,.33,.68),smoothstep(.26,.74,filaments))*glow*2.;
+ night+=vec3(.86,.64,1.)*pow(glow,2.)*2.;
+ vec2 stars=ray.xz/(1.+abs(ray.y));
+ float far_stars=star_layer(stars*154.,158.)*(.44+band);
+ vec2 drift=vec2(.75,-.26)*travel;
+ float near_stars=mix(star_layer(stars*61.+drift,342.),star_layer(ray.xy*37.+drift,342.),smoothstep(.42,.86,abs(ray.z)));
+ return night+vec3(.68,.77,1.)*far_stars+vec3(1.,.76,.94)*near_stars*1.6;
+}
+// Restore contrast across the narrow painted strips. Offsets are measured
+// in source texels, while fine cloud edges and starlight use the view ray.
+vec3 painted_sky(sampler2D sheet,vec2 uv){
+ vec2 px=1./vec2(textureSize(sheet,0));
+ vec3 centre=texture(sheet,uv).rgb;
+ vec3 soft=(texture(sheet,uv+vec2(px.x,0.)).rgb+texture(sheet,uv-vec2(px.x,0.)).rgb+
+            texture(sheet,uv+vec2(0.,px.y)).rgb+texture(sheet,uv-vec2(0.,px.y)).rgb)*.25;
+ vec3 colour=centre+clamp((centre-soft)*.87,-.075,.075);
+ return max(colour,vec3(0.));
+}
+vec3 sky_detail(vec3 base,vec3 ray){
+ float height=smoothstep(.02,.31,ray.y);
+ vec2 dome=ray.xz/(1.+abs(ray.y));
+ float cloud=billow(dome*8.+TIME*vec2(.004,.001));
+ vec2 fibres=dome*vec2(106.,167.)+cloud*5.;
+ float fine=clouds(fibres)*.62+clouds(fibres*2.7)*.38;
+ float wisp=smoothstep(.46,.79,cloud+.21*(fine-.5));
+ vec3 result=base*(1.+(fine-.5)*.135+height*(cloud-.5)*.29);
+ result+=height*wisp*vec3(.065,.067,.079);
+ if(island==1 || island==3 || island==5){
+  float light=dot(result,vec3(.25,.62,.13));
+  float stars=star_layer(dome*118.,167.)+.39*star_layer(dome*193.,120.);
+  result+=vec3(.68,.84,1.)*stars*height*(1.-smoothstep(.09,.47,light));
+ }
+ return result;
+}
 void sky() {
- if (island>0) {
+ if(island==7){
+  COLOR=universe(normalize(EYEDIR));
+ }else if(island==4){
+  vec3 smoke=thunderhead(normalize(EYEDIR));
+  COLOR=mix(smoke,smoke*vec3(.84,.24,.45)+vec3(.045,.008,.032),eclipse_mix*.78);
+ }else if (island>0) {
   vec3 ray=normalize(EYEDIR);
   float heading=atan(ray.x,abs(ray.z)+.0001);
   float elevation=asin(clamp(ray.y,-1.,1.));
   float row=float(island-1);
   float count=4.;
   if (island>4) { row-=4.; count=3.; }
-  // Ease toward the top of the strip above tall enemies instead of
-  // stretching a single row of pixels into vertical streaks.
+  // Keep the original angular scale until the handoff to the cloud dome.
   float sky_v=.84-elevation*1.98;
-  if(sky_v<.3) sky_v=.03+.27*exp((sky_v-.3)/.27);
   vec2 uv=vec2(.5+heading/PI,sky_v);
-  if(island==7) uv=vec2(.5+heading/PI,.5-.445*ray.y);
-  vec3 sky_paint=texture(panorama,vec2(uv.x,(row+clamp(uv.y,.026,.972))/count)).rgb;
+  vec3 sky_paint=painted_sky(panorama,vec2(uv.x,(row+clamp(uv.y,.026,.972))/count));
   vec3 zenith=texture(panorama,vec2(.48,(row+.06)/count)).rgb;
-  sky_paint=mix(sky_paint,zenith,smoothstep(.35,1.15,abs(elevation))*(island==7?.32:1.));
-  if(island==4) {
-   float storm_flash=pow(max(0.,cos(TIME*.76)),80.);
-   sky_paint+=vec3(.55,.28,.006)*storm_flash*smoothstep(.15,.55,sky_paint.r);
+  vec3 upper=mix(zenith,texture(panorama,vec2(.19,(row+.075)/count)).rgb,.46);
+  vec2 dome=ray.xz/(1.+abs(ray.y));
+  float arc=length(dome-vec2(-.43,-.14));
+  float cloud=billow(dome*4.3+vec2(TIME*.003,0.));
+  upper*=mix(.48,1.12,cloud);
+  if(island==1 || island==3 || island==5){
+   float gas=abs(arc-.46+cloud*.085);
+   upper+=vec3(.11,.155,.31)*exp(-gas*17.)*cloud;
+  }
+  sky_paint=mix(sky_paint,upper,1.-smoothstep(.035,.255,sky_v));
+  sky_paint=sky_detail(sky_paint,ray);
+  // From below the rim the panorama ends just under the horizon.
+  // Use a drifting cloud deck instead of stretching its bottom scanline.
+  if(ray.y<0.){
+   float mist=billow(ray.xz/(.25-ray.y)+vec2(TIME*.012,0.));
+   vec3 below=mix(zenith,vec3(.055,.058,.11),.47)*(.47+mist);
+   sky_paint=mix(sky_paint,below,smoothstep(.0,.115,-ray.y));
   }
   COLOR=mix(sky_paint,sky_paint*vec3(.84,.24,.45)+vec3(.045,.008,.032),eclipse_mix*.78);
  } else if (clover) {
@@ -74,9 +180,10 @@ void sky() {
   float heading = atan(ray.x, abs(ray.z) + 0.00001);
   float elevation = asin(clamp(ray.y,-1.0,1.0));
   vec2 uv = vec2(0.5 + heading / PI, 0.80 - elevation * 1.65);
-  vec3 clouds = texture(storm,uv).rgb;
-  clouds = mix(clouds,vec3(.008,.025,.048),smoothstep(.40,.63,elevation));
+  vec3 clouds = painted_sky(storm,uv);
+  clouds = mix(clouds,vec3(.008,.025,.048),smoothstep(.345,.48,elevation));
   clouds = mix(clouds,vec3(.061,.126,.148),smoothstep(.86,1.04,uv.y));
+  clouds=sky_detail(clouds,ray);
   // A darker rain front on the reverse side keeps the planet unique.
   float reverse = smoothstep(.0,.54,ray.z);
   clouds = mix(clouds,mix(vec3(.07,.14,.17),vec3(.009,.025,.04),smoothstep(.0,.46,elevation)),reverse*.84);

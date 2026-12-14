@@ -9,6 +9,8 @@ var mirror: SubViewport
 var lens: Camera3D
 var orb: MeshInstance3D
 var glass: MeshInstance3D
+var storm
+var travel=0.0
 var clock=0.0
 var field: Image
 var texture: ImageTexture
@@ -32,6 +34,9 @@ func setup(w):
 	floor_paint.set_shader_parameter("island",w.realm)
 	floor_paint.set_shader_parameter("skies",sheet)
 	floor_paint.set_shader_parameter("brush",preload("res://assets/illustrated/clover-earth.png"))
+	if w.realm==4:
+		storm=preload("res://scripts/dump_storm.gd").new()
+		storm.setup(w)
 	if w.realm==2: make_mirror(w)
 	if w.realm in [5,6]:
 		field=Image.create(128,128,false,Image.FORMAT_RGBA8);field.fill(Color.BLACK)
@@ -40,15 +45,16 @@ func setup(w):
 		for paint in [grass,floor_paint]: paint.set_shader_parameter("tracks",texture)
 
 func make_mirror(w):
-	mirror=SubViewport.new();mirror.name="MirrorView";mirror.size=Vector2i(320,320)
+	mirror=SubViewport.new();mirror.name="MirrorView";mirror.size=Vector2i(768,768)
 	mirror.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	w.add_child(mirror)
 	lens=Camera3D.new();lens.projection=Camera3D.PROJECTION_ORTHOGONAL;lens.size=35
 	lens.rotation.x=-PI*.5;lens.far=115;lens.set_cull_mask_value(19,false)
 	mirror.add_child(lens);lens.current=true
 	orb=MeshInstance3D.new();orb.name="MirrorOrb";orb.layers=1<<18
-	var sphere=SphereMesh.new();sphere.radius=6.6;sphere.height=13.2;sphere.radial_segments=56;sphere.rings=28
+	var sphere=SphereMesh.new();sphere.radius=99.;sphere.height=198.;sphere.radial_segments=144;sphere.rings=80
 	orb.mesh=sphere;orb.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var silver=ShaderMaterial.new();silver.shader=preload("res://shaders/silver_orb.gdshader")
 	silver.set_shader_parameter("reflection",mirror.get_texture());orb.material_override=silver;w.add_child(orb)
 
@@ -56,12 +62,20 @@ func update(g,w,p: Vector3,delta: float):
 	if w.realm==0: return
 	w.environment.fog_light_color=Color(HAZE[w.realm]).darkened(.35 if w.eclipse else .0)
 	if w.realm==7:
+		travel+=delta
+		w.sky_paint.set_shader_parameter("travel",travel)
+		glass.material_override.set_shader_parameter("travel",travel)
 		glass.position=Vector3(p.x,1.3,p.z)
 		return
+	if storm!=null: storm.update(g,w,p,delta)
 	clock-=delta
 	if mirror!=null:
-		var forward=-g.camera.global_basis.z;forward.y=0
-		orb.position=p+forward.normalized()*30+Vector3.UP*12.3
+		# The lower limb sits just above the horizon. Keep the sphere inside
+		# the camera's shortest far plane even at its most distant point.
+		var forward=-g.camera.global_basis.z
+		forward.y=0
+		if forward.length_squared()>.0001:
+			orb.global_position=g.camera.global_position+forward.normalized()*109+Vector3.UP*104
 		if clock<=0:
 			clock=.14;lens.position=p+Vector3.UP*38
 			mirror.render_target_update_mode=SubViewport.UPDATE_ONCE

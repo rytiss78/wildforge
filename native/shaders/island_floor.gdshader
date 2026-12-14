@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 uniform int island;
 uniform sampler2D brush:source_color,repeat_enable,filter_linear_mipmap;
+uniform float discharge=0.;
 uniform sampler2D skies:source_color,repeat_disable,filter_linear_mipmap;
 uniform sampler2D tracks:repeat_disable,filter_linear;
 uniform vec2 track_center;
@@ -39,7 +40,7 @@ void fragment(){
   float stud=1.-smoothstep(.014,.023,length((edge-.055)*vec2(1.4,1.)));
   ground=mix(vec3(.046,.047,.048),vec3(.33,.145,.041),smoothstep(.035,.18,fleck))*joint+stud*.16;
   float oil=smoothstep(.0,.32,sin(q.x*.41)+cos(q.y*.36)+wave*.32);
-  shine=texture(skies,vec2(u,(3.89-clamp(-ray.y*.71,0.,.78))/4.)).rgb*oil*.21*joint;
+  shine=vec3(.39,.181,.027)*oil*joint*(.31+discharge*(.36+fleck));
   rough=.66-oil*.37;
  }else if(island==5){
   vec2 uv=(q-track_center)/64.+.5;

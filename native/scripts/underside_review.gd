@@ -191,5 +191,47 @@ static func run(g):
 	g.camera.position=Vector3(coast+40,-6,30);g.camera.look_at(Vector3(coast-30,-14,0))
 	for i in range(20): await g.get_tree().process_frame
 	checks.side=await shot(g,"side")
+	g.camera_locked=false
+	g.select_hero(g.rules.data.heroes.filter(func(h):return h.id=="wrench")[0])
+	for island in range(1,RealmWorld.ARENA):
+		g.enter_realm(island,false)
+		g.clear_entities()
+		g.spawn_clock=1e9
+		g.mode="playing"
+		g.yaw=-PI*.5
+		g.pitch=.32
+		var edge=g.world.shore_radius(Vector3.RIGHT)
+		var rim_start=Vector3(edge-2,0,0)
+		rim_start.y=g.world.height_at(rim_start.x,0)+.16
+		g.world.ensure_ground(rim_start)
+		g.player.position=rim_start
+		g.player.reset_physics_interpolation()
+		await walk(g,Vector3.RIGHT,120,"down")
+		checks["rim_"+str(island)]=g.underside.state=="down"
+		await walk(g,Vector3.RIGHT,120,"under")
+		for i in range(24): await g.get_tree().physics_frame
+		var p=g.player.position
+		checks["belly_"+str(island)]=g.underside.grounded() and absf(p.y-g.world.under_height(p.x,p.z))<.1 and g.world.get_node("UnderLight").visible
+		checks["view_"+str(island)]=await shot(g,"map-"+str(island))
+		g.try_jump()
+		for i in range(9): await g.get_tree().physics_frame
+		checks["jump_"+str(island)]=g.underside.hop>.4
+		for i in range(100):
+			await g.get_tree().physics_frame
+			if g.underside.grounded(): break
+		g.yaw+=PI
+		await walk(g,Vector3.RIGHT,240,"top")
+		checks["return_"+str(island)]=not g.underside.active() and not g.world.get_node("UnderLight").visible and absf(g.player.position.y-g.world.height_at(g.player.position.x,g.player.position.z))<1
+	g.enter_realm(RealmWorld.ARENA,false)
+	g.yaw=-PI*.5
+	g.mode="playing"
+	g.player.position=Vector3(900,1.35,0)
+	g.player.reset_physics_interpolation()
+	g.world.ensure_ground(g.player.position)
+	Input.action_press("move_forward")
+	for i in range(45): await g.get_tree().physics_frame
+	Input.action_release("move_forward")
+	print("Glass crossing ",g.player.position," grounded ",g.player.is_on_floor()," mode ",g.mode)
+	checks.borderless=is_inf(g.world.shore_radius(g.player.position)) and not g.underside.active() and not g.underside.can_dig(g) and g.player.position.x>900 and g.player.is_on_floor() and absf(g.player.position.y-1.3)<.3
 	print("UNDERSIDE_REVIEW "+JSON.stringify({"checks":checks,"coast":coast}))
 	g.get_tree().quit()

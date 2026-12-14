@@ -22,6 +22,25 @@ static func run(g: Node3D):
 		g.current_biome=biome;g.hud.update(0)
 		await RenderingServer.frame_post_draw
 		checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-"+str(biome)+".png")==OK and checks.captures
+		var horizon=g.camera.global_transform
+		g.camera.rotate_object_local(Vector3.RIGHT,.63)
+		await RenderingServer.frame_post_draw
+		checks["sky_"+str(biome)]=g.get_viewport().get_texture().get_image().save_png("user://sky-"+str(biome)+".png")==OK
+		g.camera.global_transform=horizon
+		if biome==6:
+			var weather=g.world.art.storm
+			weather.rng.seed=451
+			for i in range(2):
+				weather.wait=0.
+				weather.update(g,g.world,p,.016)
+				var channel=weather.bolt.mesh
+				checks["strike_"+str(i)]=weather.bolt.visible and weather.lamp.light_energy>0 and absf(weather.bolt.position.y-g.world.height_at(weather.bolt.position.x,weather.bolt.position.z))<.01
+				await RenderingServer.frame_post_draw
+				checks.captures=g.get_viewport().get_texture().get_image().save_png("user://strike-"+str(i)+".png")==OK and checks.captures
+				weather.update(g,g.world,p,.7)
+				checks["after_"+str(i)]=not weather.bolt.visible and weather.lamp.light_energy==0 and weather.bolt.mesh==channel
+			await RenderingServer.frame_post_draw
+			checks.captures=g.get_viewport().get_texture().get_image().save_png("user://strike-clear.png")==OK and checks.captures
 		if biome in [1,3]:
 			for mist in g.world.low_mist: mist.visible=false
 			await g.get_tree().process_frame;await g.get_tree().process_frame;await RenderingServer.frame_post_draw
@@ -47,7 +66,15 @@ static func run(g: Node3D):
 		checks["mechanic_"+str(biome)]=BiomeMechanics.live(zone) and g.get_viewport().get_texture().get_image().save_png("user://biome-mechanic-"+str(biome)+".png")==OK
 		if biome==2:
 			var reflected=g.world.art.mirror.get_texture().get_image()
-			checks.reflection=reflected!=null and reflected.save_png("user://live-reflection.png")==OK and reflected.get_pixel(160,160)!=reflected.get_pixel(80,100)
+			checks.reflection=reflected!=null and reflected.save_png("user://live-reflection.png")==OK and reflected.get_pixel(384,384)!=reflected.get_pixel(192,240)
+			var planet=g.world.art.orb
+			var distance=g.camera.global_position.distance_to(planet.global_position)
+			checks.planet=planet.mesh.radius/distance>.6 and distance+planet.mesh.radius<g.camera.far and planet.global_position.y-planet.mesh.radius>g.camera.global_position.y
+			var play_view=g.camera.global_transform
+			g.camera.rotate_object_local(Vector3.RIGHT,.39)
+			await RenderingServer.frame_post_draw
+			checks.planet_view=g.get_viewport().get_texture().get_image().save_png("user://mirror-action.png")==OK
+			g.camera.global_transform=play_view
 		if biome==5:
 			var field=g.world.art.field
 			checks.flattened=field.get_pixel(70,56).g>.95 and field.get_pixel(64,64).b>.95
@@ -72,6 +99,10 @@ static func run(g: Node3D):
 	checks.red_moon=g.realm==RealmWorld.ARENA
 	await RenderingServer.frame_post_draw
 	checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon.png")==OK and checks.captures
+	var before=g.world.art.travel
+	g.world.art.update(g,g.world,rp,4.)
+	await RenderingServer.frame_post_draw
+	checks.drift=g.world.sky_paint.get_shader_parameter("travel")==g.world.art.glass.material_override.get_shader_parameter("travel") and g.world.art.travel>before and g.get_viewport().get_texture().get_image().save_png("user://space-drift.png")==OK
 	var view=g.camera.global_transform
 	var space=[]
 	checks.space_cast=true
