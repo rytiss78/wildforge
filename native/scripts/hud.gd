@@ -663,6 +663,9 @@ func update(delta: float):
 	clock.seconds = game.realm_time if game.realm==RealmWorld.ARENA else maxf(0,RealmWorld.MAP_SECONDS-game.realm_time)
 	clock.realm = game.realm
 	clock.bosses = game.realm_bosses
+	clock.trial=game.Journey.trial_text(game)
+	clock.portal_state=game.Journey.state(game)
+	clock.required=1 if game.Journey.completed(game) else 2
 	clock.chests = game.chests.filter(func(c):return c.opened).size();clock.chest_total = game.chests.size()
 	clock.queue_redraw()
 	xp.max_value = game.xp_target

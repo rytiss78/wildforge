@@ -80,6 +80,8 @@ static func run(game):
 			4: checks.scrap_armour=pack.any(func(e):return e.behavior=="armored")
 			5: checks.candy_rush=pack.any(func(e):return e.behavior=="skitter")
 			6: checks.star_crossfire=pack.any(func(e):return e.behavior=="spit")
+	await trials(game,checks)
+	game.enter_realm(6)
 	game.level=15
 	game.mode="playing"
 	var gun=game.rules.data.weapons.filter(func(w):return w.id=="gun")[0].duplicate(true)
@@ -96,3 +98,74 @@ static func run(game):
 	checks.rank_capture=await capture(game,"rank")
 	game.events.guardian_defeated=true;game.Journey.activate(game);checks.final_portal=game.realm==RealmWorld.ARENA and game.events.get("final_arena",false) and game.mode!="ended"
 	print("JOURNEY_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
+
+static func trials(g,checks):
+	for island in range(3,7):
+		g.enter_realm(island)
+		g.mode="playing"
+		g.spawn_clock=1e9
+		g.hud.modal.visible=false
+		g.camera.position=g.player.position+Vector3(0,5,9)
+		g.camera.look_at(g.player.position+Vector3.UP)
+		checks["fresh_"+str(island)]=not g.events.has("trial") and g.Journey.state(g)=="sealed"
+		var biome=RealmWorld.biome_of(island)
+		var spot=Vector3(0,g.world.height_at(0,-9),-9)
+		var pack=[]
+		if island!=6:
+			var species=0
+			while species in CreatureBook.FLYING[biome]: species+=1
+			for i in range({3:3,4:4,5:8}[island]):
+				g.spawn_enemy(14,false,Vector3.INF,false,false,-1,species)
+				var enemy=g.enemies.back()
+				enemy.node.position=spot+Vector3.RIGHT*i*.08
+				pack.append(enemy)
+		if island==5:
+			g.spawn_enemy(14,false,Vector3.INF,false,false,-1,pack[0].species)
+			var dry=g.enemies.back()
+			dry.node.position=Vector3(0,g.world.height_at(0,0),0)
+			g.kill_enemy(dry,"diagnostic")
+			checks.dry_excluded=not Lava.at(g,dry.node.position) and not g.events.has("trial")
+		if island%2==0:
+			g.spawn_enemy(15,true)
+			g.kill_enemy(g.enemies.back(),"diagnostic")
+			checks["one_locked_"+str(island)]=g.realm_bosses==1 and g.Journey.state(g)=="sealed"
+		if island==6:
+			var reward=g.chests.back()
+			g.buy_chest(reward)
+			checks.event_excluded=reward.event and reward.opened and not g.events.has("trial")
+			g.mode="playing"
+			g.gold=0
+			g.make_chest(spot,false)
+			var unpaid=g.chests.back()
+			unpaid.rolled_free=true
+			g.buy_chest(unpaid)
+			checks.unpaid_excluded=not unpaid.opened and not g.events.has("trial")
+			for i in range(5):
+				g.mode="playing"
+				g.make_chest(spot+Vector3.RIGHT*i*3,true)
+				var chest=g.chests.back()
+				g.buy_chest(chest)
+				g.mode="playing"
+				g.buy_chest(chest)
+				checks["chest_"+str(i)]=chest.opened and g.events.get("trial",0)==i+1
+		else:
+			for i in range(3 if island==3 else 1):
+				BiomeMechanics.spawn(g,{"realm":island,"biome":biome,"pos":[spot.x,spot.z],"dir":[1,0]})
+				var zone=g.biome_zones.back()
+				zone.age=zone.warn-.001
+				BiomeMechanics.tick(g,.016)
+				BiomeMechanics.tick(g,.016)
+				if island==3:
+					checks["gust_"+str(i)]=g.events.get("trial",0)==i+1
+					if i==0: checks.trial_view=await capture(g,"trial")
+				if island==5:
+					for enemy in pack: g.kill_enemy(enemy,"diagnostic")
+		checks["complete_"+str(island)]=g.Journey.completed(g)
+		if island%2==1:
+			g.Journey.activate(g)
+			checks["trial_locked_"+str(island)]=g.Journey.state(g)=="sealed" and g.realm_bosses==0
+			g.spawn_enemy(15,true)
+			g.kill_enemy(g.enemies.back(),"diagnostic")
+		checks["ready_"+str(island)]=g.realm_bosses==1 and g.Journey.state(g)=="ready" and g.gate.get_meta("marker").text=="SUMMON GUARDIAN"
+		g.Journey.activate(g)
+		checks["summon_"+str(island)]=g.Journey.state(g)=="fighting" and g.enemies.back().get("guardian",false)

@@ -740,7 +740,7 @@ func interaction_hint() -> String:
 		var price = 0 if chest.free else rules.chest_price(paid_chests,stats.discount)
 		return "E / X   ▣   %s" % ("FREE" if price == 0 else "● %d" % price) + ("   ✓" if gold >= price else "   ✕")
 	if realm<RealmWorld.ARENA and player.position.distance_to(gate_position) < 4:
-		return {"sealed":"PORTAL · %d / 2 wardens" % realm_bosses,"ready":"E / X · SUMMON FINAL GUARDIAN","fighting":"DEFEAT THE PORTAL GUARDIAN","cleared":"E / X · "+("NEXT WORLD" if realm<RealmWorld.ARENA-1 else "THE RED MOON")}[Journey.state(self)]
+		return {"sealed":"PORTAL · 1 warden needed" if Journey.completed(self) else "PORTAL · %d / 2 wardens" % realm_bosses,"ready":"E / X · SUMMON FINAL GUARDIAN","fighting":"DEFEAT THE PORTAL GUARDIAN","cleared":"E / X · "+("NEXT WORLD" if realm<RealmWorld.ARENA-1 else "THE RED MOON")}[Journey.state(self)]
 	return ""
 
 func interact():
@@ -810,6 +810,7 @@ func buy_chest(chest: Dictionary,payer: int=-1):
 		coop.members[payer].paid_chests=paid+(1 if price>0 else 0)
 		coop.send_to(payer,{"type":"chest_paid","realm":realm,"price":price,"free":bool(chest.free),"elite":bool(chest.elite),"high":high})
 	chest.opened = true
+	if realm==6 and not chest.get("event",false): Journey.progress(self,6)
 	# A tiny, collectible sneeze bonus; the box is still paid for exactly once.
 	sound.ui_effect("chest_latch")
 	for coin in range(4): spawn_pickup(chest.node.position+Vector3.UP*.8,"gold",1)
@@ -1941,6 +1942,8 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	if int(enemy.get("formation_id",-1))>=0: career.bump("formation_breaks")
 	if cause != "hit" and cause != "melee": career.bump(cause+"Kills")
 	var p = enemy.node.position
+	if realm==5 and not enemy.boss and not enemy.get("flying",false) and Lava.at(self,p):
+		Journey.progress(self,5)
 	spawn_pickup(p+Vector3.UP*.35,"xp",float(enemy.get("xp_reward",enemy_xp_reward(enemy))))
 	spawn_pickup(p+Vector3.UP*.4,"gold",roundi((1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.2)*(40 if enemy.boss else (2+tier)*(3 if enemy.get("elite",false) else 1))*stat("goldGain")))
 	# Pet Treats come only from the final boss (October 31).

@@ -198,8 +198,14 @@ static func tick(g,delta: float):
 						if g.rules.rng.randf()<delta*.25 and g.realm_time>float(enemy.get("slip_until",-3))+2.0: enemy.slip_until=g.realm_time+.7;enemy.freeze=maxf(float(enemy.freeze),.25 if enemy.boss else .7)
 			"gust":
 				if authority:
+					var swept=0
 					for enemy in near(g,zone):
-						if not enemy.boss: enemy.node.move_and_collide(zone.dir*7.0*delta)
+						if not enemy.boss:
+							enemy.node.move_and_collide(zone.dir*7.0*delta)
+							swept+=1
+					if swept>=3 and not zone.get("credited",false):
+						zone.credited=true
+						g.Journey.progress(g,3)
 			"lava":
 				if inside(zone,hero) and g.player.is_on_floor() and not HeroRules.hovers(g.hero) and not Dropai.owns("rain"):
 					if not g.buffs.has("fire"): g.player_fire=maxf(g.player_fire,Lava.HERO_BURN)
@@ -261,6 +267,7 @@ static func crusher_tick(g,zone: Dictionary,authority: bool):
 		else:
 			g.burst(enemy.node.position+Vector3.UP*.3,Color("ffd27a"),8)
 			g.kill_enemy(enemy,"stomp")
+			g.Journey.progress(g,4)
 	zone.squashed=true
 
 # Under the falling plate: inside its marked circle or its square slab.

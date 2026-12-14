@@ -1289,6 +1289,7 @@ func apply_world(message: Dictionary):
 	if message.has("xp_orbs"): apply_orbs(message.xp_orbs,seq);remove_missing_orbs(ids_in(message.xp_orbs,6))
 	game.update.apply_state(message.get("big_update",{}))
 	game.events=message.get("journey",game.events).duplicate(true);game.realm_bosses=int(message.get("wardens",game.realm_bosses))
+	game.Journey.sync_marker(game)
 	snapshots_received+=1;paused=bool(message.pause);saw_pause=saw_pause or paused
 	var hunt_state=str(game.events.get("hunt_state","idle"))
 	if (hunt_states_seen.is_empty() or hunt_states_seen[-1]!=hunt_state) and hunt_states_seen.size()<16: hunt_states_seen.append(hunt_state)
