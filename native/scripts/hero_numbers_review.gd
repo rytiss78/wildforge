@@ -8,7 +8,18 @@ static func run(g):
 	var checks={}
 	g.start_run(407);g.spawn_clock=1e9
 	for i in range(30): await g.get_tree().process_frame
-	g.stats.shield=20;g.shield_hp=12;g.invulnerable=0
+	g.stats.shield=20;g.shield_hp=20;g.invulnerable=0;g.stats.dodge=0
+	g.hud.combo.reset()
+	for i in range(3):
+		g.spawn_enemy(14)
+		g.kill_enemy(g.enemies.back(),"hit")
+	var full=g.hp
+	g.take_damage(8.0)
+	await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	checks.shield_combo_lost=g.hp==full and g.shield_hp==12 and g.hud.combo.count==0 and g.hud.combo.lost.is_visible_in_tree() and not g.hud.combo.number.visible
+	checks.shield_capture=g.get_viewport().get_texture().get_image().save_png("user://shield-combo.png")==OK
+	g.invulnerable=0
 	g.take_damage(30.0)
 	await g.get_tree().create_timer(.4).timeout
 	g.invulnerable=0;g.take_damage(9.0)

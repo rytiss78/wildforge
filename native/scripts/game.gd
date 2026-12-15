@@ -1020,16 +1020,13 @@ func deploy_turret(weapon: Dictionary):
 func vibrate(weak: float, strong: float, duration: float):
 	if controller_id >= 0 and career.data.settings.rumble: Input.start_joy_vibration(controller_id,weak,strong,duration)
 
-func heal(amount: float):
+func heal(amount: float,allow_overheal: bool=true):
 	if update.downed: return
 	var actual = maxf(0,minf(stats.maxHp-hp,amount))
 	hp += actual
-	# Shield-invested tank builds can bank half of otherwise wasted healing.
-	# No new stat/key is needed; shield cards are already in the reward catalog.
-	var overflow=maxf(0,amount-actual)
-	if overflow>0 and stats.shield>0:
-		shield_hp=maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+overflow*.5))
-	Relics.overheal(self,overflow)
+	# Only explicit perks can convert direct healing. Passive regen and
+	# lifesteal stop at full HP, even with Plump Pillow equipped.
+	if allow_overheal and amount>actual: Relics.overheal(self,amount-actual)
 	if actual > 0:
 		if actual>=5: sound.effect("heal");CombatInk.burst(self,player.position+Vector3.UP,Color("65f8bd"),6)
 		career.bump("healing",actual)
@@ -1722,7 +1719,7 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 		if not enemy.boss and stat("knockback")>0:
 			enemy.node.move_and_collide((enemy.node.position-player.position).normalized()*minf(3,stat("knockback")))
 		if stats.execute > 0 and not enemy.boss and enemy.hp < enemy.maxHp*stats.execute: hurt_enemy(enemy,enemy.hp+1,"hit")
-	heal(damage*stat("lifesteal"))
+	heal(damage*stat("lifesteal"),false)
 	MutationBook.event(self,"hit",enemy.node.position,{"enemy":enemy})
 	if cause=="crit": MutationBook.event(self,"crit",enemy.node.position,{"enemy":enemy})
 	if kind=="bomb":
@@ -2022,6 +2019,8 @@ func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String
 	WrenchTune.interrupt(self)
 	if invulnerable>0 or mode != "playing": return
 	if rules.rng.randf()<stat("dodge"): invulnerable=.18;return
+	# A landed blow breaks the streak before shields or a relic absorb it.
+	if amount>0 and hud.combo: hud.combo.hit()
 	amount=Relics.hurt(self,amount,source)
 	if amount<=0: return
 	if HeroRules.no_health(hero) and shield_hp>=stats.shield*.95 and amount>=shield_hp: amount=shield_hp*.85
@@ -2040,7 +2039,6 @@ func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String
 	# hit that breaks through it is the end (a full bubble always survives one).
 	if HeroRules.no_health(hero): taken=hp if taken>0 else 0.0
 	hp -= taken
-	if taken>0 and hud.combo: hud.combo.hit()
 	hud.hero_number(absorbed,"shield");hud.hero_number(taken,"damage")
 	last_damage_taken=taken;damage_feedback_time=.65
 	damage_feedback_strength=clampf((taken+absorbed*.3)/maxf(1,stats.maxHp)*3,.22,1)
@@ -2842,7 +2840,7 @@ func _physics_process(delta: float):
 	if walking_gold>=1: achievement_event("WALK_PAY");gold+=int(walking_gold);walking_gold-=int(walking_gold)
 	shield_delay=maxf(0,shield_delay-delta)
 	if shield_delay==0 and shield_hp<stats.shield: shield_hp=minf(stats.shield,shield_hp+maxf(2,stats.shield*.1)*delta)
-	heal(stat("regen")*delta)
+	heal(stat("regen")*delta,false)
 	if hp>stats.maxHp*.45: low_health_warned=false
 	var minute=int(realm_time)/60
 	if minute>last_minute:

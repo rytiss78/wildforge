@@ -2,7 +2,7 @@ extends Control
 class_name ComboMeter
 
 # The combo meter (user request, October 29: "just a meter, no benefits"). Every
-# kill adds one; losing health breaks it. It shows the count on the right of the
+# kill adds one. Any landed hit breaks it. It shows the count on the right of the
 # screen, punches on each kill, warms from white to gold to red as it grows, and
 # shatters with "COMBO LOST" when you are hit. The best combo of the run goes into
 # the run report.
@@ -38,7 +38,7 @@ func reset():
 func kill():
 	count+=1;best=maxi(best,count);punch=1.0;refresh()
 
-# The hero lost health: the combo breaks (a short one silently).
+# Hits count even when the shield absorbs everything.
 func hit():
 	if count>=SHOW_FROM:
 		lost.text="COMBO LOST · %d" % count;lost_time=1.6

@@ -367,6 +367,49 @@ static func run(game: Node3D) -> Dictionary:
 	checks.clutch_ak=is_equal_approx(ClutchPlay.interval(game,ak),.1) and rounds==ClutchPlay.MAG and empty and refilled and same_dps and game.sound.effect_samples.has("ak-reload") and is_equal_approx(ClutchPlay.LOOK_SCALE,.6)
 	ClutchPlay.ammo=ClutchPlay.MAG;ClutchPlay.reload_left=0.0
 	ClutchPlay.reset()
+	check_recovery(game,checks)
 	game.clear_entities()
 	game.select_hero(saved_hero)
 	return checks
+
+static func check_recovery(game,checks):
+	use(game,"white-supra")
+	game.equipped.clear()
+	game.stats.dodge=0;game.stats.shield=40;game.shield_hp=30
+	game.stats.regen=60;game.stats.lifesteal=.5
+	game.hp=game.stats.maxHp
+	for i in range(4):
+		game.spawn_enemy(12)
+		game.kill_enemy(game.enemies.back(),"hit")
+	game.invulnerable=0
+	game.take_damage(10)
+	checks.combo_shield_hit=game.hp==game.stats.maxHp and game.shield_hp==20 and game.hud.combo.count==0 and game.hud.combo.best==4 and not game.hud.combo.number.visible
+	game.hp-=.25
+	game._physics_process(1./60.)
+	checks.regen_hp_only=game.hp==game.stats.maxHp and game.shield_hp==20 and game.shield_delay>3.9
+	game.spawn_enemy(12)
+	var enemy=game.enemies.back()
+	enemy.hp=1000;enemy.maxHp=1000
+	game.stats.relicPillow=.75
+	game.hp-=2
+	game.hit_enemy(enemy,{"kind":"gun","damage":12.})
+	checks.lifesteal_hp_only=game.hp==game.stats.maxHp and game.shield_hp==20
+	game.hit_stop=0
+	game.shield_hp=20;game.shield_delay=.01
+	game._physics_process(1./60.)
+	checks.shield_own_regen=is_equal_approx(game.shield_hp,20.+4./60.)
+	game.hud.combo.kill()
+	var streak=game.hud.combo.count
+	game.invulnerable=1
+	game.take_damage(10)
+	checks.combo_invulnerable=streak>0 and game.hud.combo.count==streak
+	game.invulnerable=0;game.shield_hp=2
+	game.take_damage(3)
+	game.heal(1)
+	checks.combo_after_heal=game.hud.combo.count==0 and game.hp==game.stats.maxHp
+	use(game,"bathtub")
+	game.stats.dodge=0;game.invulnerable=0
+	game.hud.combo.kill()
+	var bubble=game.shield_hp
+	game.take_damage(2)
+	checks.combo_bubbles=game.hud.combo.count==0 and game.shield_hp==bubble-2
