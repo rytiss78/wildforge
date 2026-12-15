@@ -7,7 +7,7 @@ var party_seen={}
 
 # Transport-independent authoritative world. Important events are reliable;
 # poses/snapshots use unreliable ordered delivery. Never deserialize objects.
-const PROTOCOL="wildforge-shared-world-26"
+const PROTOCOL="wildforge-shared-world-27"
 # The exact build a player runs: the source commit in the build-info.json beside an
 # exported game, "dev" in the editor. Two different downloads with the same
 # PROTOCOL played different games and desynced (user report, October 25), so the
@@ -26,6 +26,10 @@ static func build_id() -> String:
 # in pieces ("part" messages) and rebuilt by the receiver.
 const MESSAGE_LIMIT=60000
 const PART_BYTES=30000
+const STATE_LIMIT=1300
+const STATE_PART_BYTES=1100
+const STATE_TYPES=["world","world_actors","world_orbs","world_players","world_ids","pose"]
+var state_parts_in={}
 const MAX_PARTS=64
 var part_serial=0
 var parts_in={}  # sender id -> {serial: {"count","next","bytes"}}
@@ -364,7 +368,7 @@ func leave():
 
 func close_transport():
 	if peer!=null: peer.close();peer=null
-	active=false;welcomed=false;joined=false;parts_in.clear()
+	active=false;welcomed=false;joined=false;parts_in.clear();state_parts_in.clear()
 
 func reset_actor_sync():
 	last_snapshot_seq=-1;actor_info.clear();actor_requested.clear();actor_seq.clear();orb_seq.clear();player_seq.clear();ids_seq.clear()
@@ -405,6 +409,7 @@ func attempt_reconnect():
 
 func remove_member(id: int):
 	parts_in.erase(id)
+	state_parts_in.erase(id)
 	sync_flowers(id,{"flower_realm":game.realm})
 	if hosting and game.run_active and members.has(id):
 		members[id].away_since=float(members[id].get("last_seen",Time.get_ticks_msec()/1000.0))
@@ -421,21 +426,28 @@ func remove_member(id: int):
 	if not hosting and id==owner_id: connection_lost()
 	elif hosting: publish_lobby()
 
-# One message cut into reliable pieces of PART_BYTES each.
-static func split_message(bytes: PackedByteArray,serial: int) -> Array:
-	var count=ceili(bytes.size()/float(PART_BYTES));var parts=[]
-	for i in range(count): parts.append({"type":"part","serial":serial,"index":i,"count":count,"bytes":bytes.slice(i*PART_BYTES,(i+1)*PART_BYTES)})
+# Ordered state updates can lose pieces. Keep them separate from reliable messages
+# so a new pose never interrupts a join or reconnect in progress.
+static func split_message(bytes: PackedByteArray,serial: int,state: bool=false) -> Array:
+	var stride=STATE_PART_BYTES if state else PART_BYTES
+	var count=ceili(bytes.size()/float(stride));var parts=[]
+	for i in range(count): parts.append({"type":"state_part" if state else "part","serial":serial,"index":i,"count":count,"bytes":bytes.slice(i*stride,(i+1)*stride)})
 	return parts
 
 # Takes one piece from a sender; returns the whole message once its last piece is
-# in, otherwise null. Pieces arrive in order (reliable channel): anything else,
+# in, otherwise null. Pieces arrive in order on each channel. A gap
 # or a malformed piece, discards that message.
 func take_part(sender: int,message: Dictionary):
 	var serial=message.get("serial");var index=message.get("index");var count=message.get("count");var bytes=message.get("bytes")
 	if not (serial is int and index is int and count is int and bytes is PackedByteArray): return null
 	if count<2 or count>MAX_PARTS or index<0 or index>=count or bytes.is_empty() or bytes.size()>PART_BYTES: return null
-	if not parts_in.has(sender): parts_in[sender]={}
-	var waiting: Dictionary=parts_in[sender]
+	var state=message.get("type","")=="state_part"
+	if state:
+		if index<count-1 and bytes.size()!=STATE_PART_BYTES: return null
+		if bytes.size()>STATE_PART_BYTES or index*STATE_PART_BYTES+bytes.size()>MESSAGE_LIMIT: return null
+	var inbox=state_parts_in if state else parts_in
+	if not inbox.has(sender): inbox[sender]={}
+	var waiting: Dictionary=inbox[sender]
 	if index==0:
 		# A sender builds one message at a time; an unfinished older one is gone.
 		waiting.clear();waiting[serial]={"count":count,"next":0,"bytes":PackedByteArray()}
@@ -445,7 +457,8 @@ func take_part(sender: int,message: Dictionary):
 	if entry.next<count: return null
 	waiting.erase(serial)
 	var whole=bytes_to_var(entry.bytes)
-	if not whole is Dictionary or whole.get("type","")=="part": return null
+	if not whole is Dictionary or whole.get("type","") in ["part","state_part"]: return null
+	if state and whole.get("type","") not in STATE_TYPES: return null
 	return whole
 
 func send_to(id: int,message: Dictionary,reliable: bool=true):
@@ -460,9 +473,12 @@ func send_to(id: int,message: Dictionary,reliable: bool=true):
 		return
 	if hosting and members.has(id) and members[id].get("disconnected",false): return
 	if transport=="lan" and transport_peer_connected(id):
-		# World snapshots and poses stay unreliable at any size: a newer one supersedes
-		# a lost one, and reliable delivery would stall events behind stale state.
-		var unreliable=not reliable and (bytes.size()<=1000 or message.get("type","") in ["world","world_actors","world_orbs","world_players","world_ids","pose"])
+		var state=message.get("type","") in STATE_TYPES
+		if not reliable and state and bytes.size()>STATE_LIMIT:
+			part_serial+=1
+			for part in split_message(bytes,part_serial,true): send_to(id,part,false)
+			return
+		var unreliable=not reliable and (bytes.size()<=1000 or state or message.get("type","")=="state_part")
 		peer.set_target_peer(id);peer.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED if unreliable else MultiplayerPeer.TRANSFER_MODE_RELIABLE;peer.put_packet(bytes)
 
 func broadcast(message: Dictionary,reliable: bool=true):
@@ -738,7 +754,7 @@ func snapshot() -> Dictionary:
 	for member in poses.values():
 		var stats=member.get("stats",{})
 		member.vitals={"max_hp":stats.get("maxHp",100),"armor":stats.get("armor",0),"shield_capacity":float(stats.get("shield",0))+float(stats.get("jumpShield",0))}
-		member.erase("stats");member.erase("last_seen")
+		member.erase("stats");member.erase("last_seen");member.erase("token")
 	return {"type":"world","seq":snapshot_seq,"actors":actors,"players":poses,"seconds":game.realm_time,"elapsed":game.elapsed,"realm":game.realm,"journey":game.events,"wardens":game.realm_bosses,"level":game.level,"xp":game.xp,"xp_target":game.xp_target,"run_xp":game.update.run_xp,"pause":frozen() or game.mode not in ["playing","ended"],"big_update":game.update.world_state(),"xp_orbs":xp_state()}
 
 # XP orbs as packed numbers (id, position, value, heap flag), nearest to any hero
@@ -846,7 +862,7 @@ func apply_reward_choice(player_id: int,reward_id: String,selected_id: String,se
 
 func receive(sender: int,message):
 	if not message is Dictionary or not message.get("type","") is String: return
-	if message.type=="part":
+	if message.type in ["part","state_part"]:
 		# Only from someone in the party (the host, for a guest).
 		if not (members.has(sender) if hosting else sender==owner_id): return
 		var whole=take_part(sender,message)

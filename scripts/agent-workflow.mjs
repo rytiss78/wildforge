@@ -17,7 +17,7 @@ const godot = godotPath();
 // steps with longer limits; the checks themselves do not change.
 const timeoutScale = Math.max(1, Number(process.env.WILDFORGE_TIMEOUT_SCALE) || 1);
 const stage = join(root, '.build-staging/agent-workflow');
-const fatal = /SCRIPT ERROR:|Parse Error:|Compile Error:/;
+const fatal = /SCRIPT ERROR:|Parse Error:|Compile Error:|Sending \d+ bytes unreliably which is above the MTU/;
 
 // A staged executable can make a binary diff exceed spawnSync's capture limit.
 // Hash every byte as it streams; never certify a truncated prefix as source evidence.

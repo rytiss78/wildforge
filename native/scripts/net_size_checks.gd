@@ -14,8 +14,10 @@ static func run(game: Node3D) -> Dictionary:
 	var owned=game.owned.duplicate()
 	for card in game.rules.data.loot.slice(0,40): game.owned.append(card.duplicate(true))
 	for id in ["ember_hit","storm_crit","frost_kill","venom_dash","bloom_jump","comet_slam","wild_echo","ember_mastery"]: MutationBook.take(game,MutationBook.card(id,1));game.owned.append(MutationBook.card(id,1))
-	game.coop.members[2]=game.coop.pose().merged({"hp":100.0},true)
-	var world=var_to_bytes(game.coop.snapshot()).size();var pose=var_to_bytes(game.coop.pose()).size()
+	game.coop.members[2]=game.coop.pose().merged({"hp":100.0,"token":"host-only"},true)
+	var snapshot=game.coop.snapshot()
+	checks.net_token_stays_on_host=not snapshot.players[2].has("token") and game.coop.members[2].token=="host-only"
+	var world=var_to_bytes(snapshot).size();var pose=var_to_bytes(game.coop.pose()).size()
 	# Split for sending: every packet fits the 1,392-byte ENet MTU (no fragments).
 	var packets=game.coop.snapshot_packets();var largest=0
 	var sizes={}
@@ -35,7 +37,27 @@ static func run(game: Node3D) -> Dictionary:
 	for i in range(blob.size()): blob[i]=(i*31+7)%251
 	var big={"type":"test_big","blob":blob,"note":"whole"}
 	var pieces=CoopSession.split_message(var_to_bytes(big),7);var rebuilt=null;var early=false;var part_max=0
-	for part in pieces:
+	# Lose the middle of a large pose while a reliable transfer is in progress.
+	# The next pose must arrive intact without cancelling the reliable transfer.
+	var large=game.coop.pose()
+	for i in range(90): large.build.skills.append("Long skill name for a crowded loadout %d" % i)
+	var lost=CoopSession.split_message(var_to_bytes(large),8,true)
+	large.hp=37
+	var fresh=CoopSession.split_message(var_to_bytes(large),9,true)
+	rebuilt=game.coop.take_part(99,pieces[0])
+	part_max=var_to_bytes(pieces[0]).size()
+	var gap_ok=lost.size()>=3
+	var state_max=0;var recovered=null
+	for i in range(lost.size()):
+		if i!=1 and game.coop.take_part(99,lost[i])!=null: gap_ok=false
+	for part in fresh:
+		state_max=maxi(state_max,var_to_bytes(part).size())
+		if recovered!=null: gap_ok=false
+		recovered=game.coop.take_part(99,part)
+	checks.net_state_recovered=gap_ok and recovered==large
+	checks.net_state_mtu=state_max<=CoopSession.STATE_LIMIT
+	print("NET_STATE raw=%d parts=%d largest=%d" % [var_to_bytes(large).size(),fresh.size(),state_max])
+	for part in pieces.slice(1):
 		part_max=maxi(part_max,var_to_bytes(part).size())
 		if rebuilt!=null: early=true
 		rebuilt=game.coop.take_part(99,part)
