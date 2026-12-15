@@ -107,12 +107,15 @@ static func mesh(world: Node3D,biome: int,variant: int) -> ArrayMesh:
 	var height=[9.0,6.0,3.0][variant]
 	if biome==6:
 		junk(root,variant,height,glow,bark)
-	elif variant==2 and biome in [0,3,5]:
+	elif biome==0 and variant==2:
+		# A young tree around the existing narrow, three-metre trunk collider.
+		branch(root,Vector3.ZERO,Vector3.UP*2.85,.29,bark,.32)
 		for i in range(5):
-			var tip=Vector3(cos(i*2.4)*1.3,1.1+float(i%3)*.55,sin(i*2.4)*1.3)
-			branch(root,tip*Vector3(1,0,1),tip,.07,Color("4f9a73"))
-			blossom(root,tip,BLOOM[biome],1.0)
-			var leaf=stone(root,Color("3da77e"),tip*.5,Vector3(.4,.18,1.6));leaf.rotation.y=i*2.4
+			var start=Vector3.UP*(.95+i*.34)
+			var tip=start+Vector3.RIGHT.rotated(Vector3.UP,i*2.4)*(1.15-.21*i)+Vector3.UP*.63
+			branch(root,start,tip,.095,bark)
+			var leaf=stone(root,Color("762236").lerp(Color("b64323"),i*.22),tip,Vector3(1.6,.57,1.2))
+			leaf.rotation.y=i*2.4;leaf.rotation.z=.14
 	elif biome in [0,3,4,5]:
 		# Bent, tapering trunks and splayed roots, never a stacked cylinder tower.
 		var previous=Vector3.ZERO
@@ -134,16 +137,6 @@ static func mesh(world: Node3D,biome: int,variant: int) -> ArrayMesh:
 					var tint=[Color("762236"),Color("932831"),Color("b64323"),Color("662539"),Color("c55222")][(i+k)%5]
 					var leaf=stone(root,tint,tip+shift,Vector3(2.6,.99,1.9))
 					leaf.rotation.y=angle+.41*k;leaf.rotation.z=.12
-				for k in range(3):
-					var edge=tip+Vector3(cos(angle+k),.56+.23*sin(i+k),sin(angle+k))*1.28
-					var tuft=stone(root,Color("df6529") if k%2 else Color("ad3c21"),edge,Vector3(1.48,.61,1.27))
-					tuft.rotation.z=.31*sin(angle+k)
-				if (i+variant)%2==0:
-					var stem=tip+Vector3(.59,0,.21)
-					var pod=stem-Vector3.UP*(1.18+.45*sin(i))
-					branch(root,stem,pod,.042,Color("815036"))
-					stone(root,glow,pod,Vector3(.32,.54,.32),true)
-					stone(root,Color("ab4522"),pod+Vector3.UP*.23,Vector3(.39,.17,.39))
 			elif biome==3:
 				var crown=stone(root,Color("68aeb0"),tip,Vector3(2.5,.7,2));crown.rotation.y=angle
 				if i%2==0: blossom(root,tip+Vector3.UP*.3,BLOOM[biome],.8)

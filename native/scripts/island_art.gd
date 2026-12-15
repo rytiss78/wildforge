@@ -21,7 +21,7 @@ var blades: ArrayMesh
 var fauna
 
 func setup(w):
-	if w.realm!=RealmWorld.ARENA and DisplayServer.get_name()!="headless":
+	if w.realm>0 and w.realm!=RealmWorld.ARENA and DisplayServer.get_name()!="headless":
 		fauna=preload("res://scripts/island_fauna.gd").new()
 		fauna.setup(w.realm)
 	if w.realm==0: return

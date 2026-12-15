@@ -24,10 +24,6 @@ void fragment(){
  EMISSION=COLOR.rgb*.06*height_blend;
  if (wind_strength>2.0){
   ALBEDO*=.91+.26*light_wave;
-  if(UV.x>.5){
-   ALBEDO=UV.x>.9?vec3(1.,.32,.014):mix(vec3(1.,.25,.04),vec3(1.,.91,.54),light_wave);
-   EMISSION=ALBEDO*.23;
-  }
  }
  if(mineral){
   EMISSION+=vec3(.09,.31,.52)*height_blend*height_blend*(.35+.65*light_wave);

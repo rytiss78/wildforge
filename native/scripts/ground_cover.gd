@@ -35,16 +35,6 @@ static func mesh(kind: int=0) -> ArrayMesh:
 			var middle=root.lerp(tip,.55)+Vector3.UP*.07
 			for v in [root-side,middle-side*.6,root+side,root+side,middle-side*.6,middle+side*.6,middle-side*.6,tip,middle+side*.6]:
 				surface.set_uv(Vector2(0,v.y/.56));surface.add_vertex(v)
-			if i in [4,13]:
-				# Folded petals, each anchored to the same bent stem.
-				for petal in range(5):
-					var axis=Vector3.RIGHT.rotated(Vector3.UP,petal*TAU/5+angle)
-					var rim=tip+axis*.105+Vector3.UP*.035
-					var wing=axis.cross(Vector3.UP)*.055
-					for v in [tip,rim-wing,rim+axis*.055,tip,rim+axis*.055,rim+wing]:
-						surface.set_uv(Vector2(.7,tip.y/.56));surface.add_vertex(v)
-					for v in [tip+Vector3.UP*.065,tip+axis*.062,tip+axis.rotated(Vector3.UP,TAU/5)*.062]:
-						surface.set_uv(Vector2(1,tip.y/.56));surface.add_vertex(v)
 	elif kind==3:
 		# Junkyard litter (October 31, replacing cone shards): a bent sheet of metal, a
 		# bolt, a dented can and a nut, low on the ground.
@@ -100,9 +90,9 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		var color=COLORS[biome].lightened(rng.randf_range(0,.15))
 		if biome==0:
 			color=Color("8f1934").lerp(Color("f46522"),clampf(.42+patch*.22+sin(p.z*.8+p.x*.28)*.24,0,1))
-		if i%19==0: color=NatureScenery.BLOOM[biome]
+		if biome!=0 and i%19==0: color=NatureScenery.BLOOM[biome]
 		if biome==0 and sin(p.x*.62+cos(p.z*.73))+sin(p.z*.46)>1.16:
-			color=Color("f7ad32") if i%3 else Color("ffdb68")
+			color=Color("ca6028") if i%3 else Color("e78e35")
 		# Junk comes in every faded paint, not one grey.
 		if kind==3: color=NatureScenery.JUNK_PAINTS[rng.randi()%NatureScenery.JUNK_PAINTS.size()].darkened(rng.randf_range(.45,.65))
 		groups[kind].colors.append(color.srgb_to_linear())
