@@ -1124,6 +1124,7 @@ func receive(sender: int,message):
 			elif kind=="world_actors": apply_actors(message.get("actors"),seq)
 			elif kind=="world_orbs": apply_orbs(message.get("xp_orbs"),seq)
 			else: apply_players(message.get("players"),seq)
+		elif kind=="trial_reward" and game.run_active and int(message.get("realm",-1))==game.realm: game.Journey.reward(game)
 		elif kind=="journey_announcement": game.Journey.announce(game,str(message.title),str(message.detail))
 		elif kind=="shot": show_shot(message)
 		elif kind=="hazard" and int(message.get("realm",-1))==game.realm:

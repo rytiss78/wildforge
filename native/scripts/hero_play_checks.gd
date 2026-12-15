@@ -21,6 +21,11 @@ static func run(game: Node3D) -> Dictionary:
 	var checks={}
 	var saved_hero=game.hero
 	# White Supra: no jump, no jump/slam cards, a drift that keeps speed in a turn.
+	# Leave a collider in the next run's drift lane immediately before restarting.
+	use(game,"white-supra")
+	game.spawn_enemy(12,false,Vector3.INF,false,false,-1,0)
+	game.enemies.back().node.position=Vector3(0,0,-1.2)
+	await game.get_tree().physics_frame
 	use(game,"white-supra")
 	var before_y=game.player.velocity.y;game.try_jump()
 	checks.supra_no_jump=game.player.velocity.y==before_y and not game.try_slam() and game.rules.banished.has("airJumps") and game.rules.banished.has("slamPower")

@@ -103,7 +103,7 @@ static func drive(g,running: Vector3,delta: float) -> Vector3:
 	var now=Vector3(g.player.velocity.x,0,g.player.velocity.z)
 	var want=Vector3(running.x,0,running.z)
 	var v=now.lerp(want,1.0-exp(-(DRIFT_GRIP if held else SUPRA_GRIP)*delta))
-	if held and now.length()>4.0: v=v.normalized()*maxf(v.length(),now.length()*.99)
+	if held and now.length()>4.0: v=v.normalized()*maxf(v.length(),now.length()*pow(.99,delta*60.0))
 	drifting=held and v.length()>5.0 and (want.length()<.5 or absf(now.signed_angle_to(want,Vector3.UP))>.2)
 	return Vector3(v.x,running.y,v.z)
 

@@ -63,6 +63,11 @@ static func pattern(id: int,origin: Vector3,target: Vector3,phase: int) -> Array
 	for mark in marks: result.append({"position":mark[0],"radius":mark[1],"delay":mark[2],"damage_scale":1.1 if phase==2 else 1.0,"style":entry(id).style})
 	return result
 
+static func warn_party(g,point: Vector3,radius: float,delay: float,damage: float,style: String):
+	if g.coop.active and not g.coop.hosting: return
+	g.warn_at(point,radius,delay,damage,style)
+	if g.coop.active: g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(point),"radius":radius,"delay":delay,"damage":damage,"style":style})
+
 static func attack(g,enemy: Dictionary):
 	if g.coop.active and not g.coop.hosting: return
 	var id=int(enemy.boss_id);var boss=entry(id)
@@ -71,8 +76,7 @@ static func attack(g,enemy: Dictionary):
 	enemy.node.get_meta("rig").attack=1.4
 	for mark in pattern(id,enemy.node.position,g.coop.target(enemy.node.position).position,enemy.phase):
 		var damage=roundi((22+g.tier*8)*g.realm_difficulty*mark.damage_scale)
-		g.warn_at(mark.position,mark.radius,mark.delay,damage,mark.style)
-		if g.coop.active: g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(mark.position),"radius":mark.radius,"delay":mark.delay,"damage":damage,"style":mark.style})
+		warn_party(g,mark.position,mark.radius,mark.delay,damage,mark.style)
 	enemy.recovery=g.realm_time+1.5;enemy.attack=boss.cooldown*(.82 if enemy.phase==2 else 1.0)
 	g.sound.say("attack_warn",25)
 

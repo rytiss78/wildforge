@@ -494,6 +494,11 @@ func clear_entities():
 	for drop in consumables:
 		if is_instance_valid(drop.node): drop.node.queue_free()
 	consumables.clear()
+	# A new run can move the player before queued bodies leave the physics world.
+	for enemy in enemies:
+		if is_instance_valid(enemy.node) and enemy.node is CharacterBody3D:
+			enemy.node.collision_layer=0
+			enemy.node.collision_mask=0
 	for list in [enemies,projectiles,pickups,chests,pots,harvestables,pools,effects,hazards,flowers,skills,barrels]:
 		for item in list:
 			if is_instance_valid(item.node): item.node.queue_free()
@@ -1943,6 +1948,7 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	if int(enemy.get("formation_id",-1))>=0: career.bump("formation_breaks")
 	if cause != "hit" and cause != "melee": career.bump(cause+"Kills")
 	var p = enemy.node.position
+	if realm<3: Journey.on_kill(self,enemy)
 	if realm==5 and not enemy.boss and not enemy.get("flying",false) and Lava.at(self,p):
 		Journey.progress(self,5)
 	spawn_pickup(p+Vector3.UP*.35,"xp",float(enemy.get("xp_reward",enemy_xp_reward(enemy))))

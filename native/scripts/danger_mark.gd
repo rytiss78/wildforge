@@ -18,6 +18,7 @@ static func make(game,point: Vector3,radius: float,style: String) -> MeshInstanc
 	# request, October 24: what hurts must read as red, what is safe must not).
 	var ink=Color("ffd35a") if style=="ally" else Color("bfe6ff") if style=="caution" else DANGER
 	paint.set_shader_parameter("ink",ink)
+	if style in ["storm","roots"]: paint.set_shader_parameter("warning_boost",.19)
 	paint.set_shader_parameter("fill",ink if style in ["ally","caution"] else Color("ff354f") if style=="annihilation" else Color("ff6a5a") if style=="orbital" else Color("ff4a7a") if style=="void" else Color("ff7a3d") if style in ["roots","lava","meteor"] else Color("ff5a4a") if style=="storm" else Color("e8402a"))
 	node.material_override=paint;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;game.add_child(node)
 	return node

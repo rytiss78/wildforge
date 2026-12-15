@@ -1,13 +1,33 @@
 extends RefCounted
 
-# One optional route per late island. Keep the actual warden kill count
-# intact for stats, and replicate only one integer in the journey snapshot.
+# Each island offers a shortcut without changing the actual warden tally.
 const TRIALS={
+	0: ["Defeat foes",25],
+	1: ["Defeat flying foes",6],
+	2: ["Defeat distinct species",5],
 	3: ["Gusts hitting 3+ foes",3],
 	4: ["Foes crushed by presses",4],
 	5: ["Kills in hot water",8],
 	6: ["Open field chests",5],
 }
+
+static func on_kill(g,enemy: Dictionary):
+	if enemy.boss or enemy.get("structure",false) or enemy.get("magnet_guard",false): return
+	if g.realm>2 or state(g)!="sealed" or completed(g) or (g.coop.active and not g.coop.hosting): return
+	if g.realm==1 and not enemy.get("flying",false): return
+	if g.realm==2:
+		var species=int(enemy.get("species",-1))
+		if species<0 or species>=32: return
+		var seen=int(g.events.get("trial_species",0))
+		if seen & (1<<species): return
+		g.events.trial_species=seen | (1<<species)
+	progress(g,g.realm)
+
+static func reward(g):
+	var coins=15+5*g.realm
+	g.gold+=coins
+	g.update.run_coins+=coins
+	g.sound.effect("coin")
 
 static func completed(g) -> bool:
 	return TRIALS.has(g.realm) and int(g.events.get("trial",0))>=TRIALS[g.realm][1]
@@ -19,15 +39,14 @@ static func trial_text(g) -> String:
 	return "%s   %d/%d" % [task[0],g.events.get("trial",0),task[1]]
 
 static func progress(g,island:int):
-	if g.realm!=island or (g.coop.active and not g.coop.hosting): return
+	if g.realm!=island or not TRIALS.has(island) or (g.coop.active and not g.coop.hosting): return
 	if state(g)!="sealed" or completed(g): return
 	g.events.trial=int(g.events.get("trial",0))+1
 	if not completed(g): return
-	if state(g)=="ready":
-		awaken(g)
-	else:
-		sync_marker(g)
-		announce(g,"ISLAND TRIAL COMPLETE","Defeat one warden to awaken the portal")
+	reward(g)
+	if g.coop.active: g.coop.broadcast({"type":"trial_reward","realm":island})
+	sync_marker(g)
+	announce(g,"ISLAND TRIAL COMPLETE","+%d gold · " % (15+5*island)+("Summon the guardian" if state(g)=="ready" else "Defeat one warden to awaken the portal"))
 
 static func sync_marker(g):
 	if not TRIALS.has(g.realm) or not is_instance_valid(g.gate) or not g.gate.has_meta("marker"): return
@@ -73,7 +92,7 @@ static func activate(g):
 	var before=g.enemies.size();g.spawn_enemy(15,true,g.gate_position,true)
 	if g.enemies.size()==before: g.hud.tell("The portal is obstructed. Move into open ground and try again.");return
 	var enemy=g.enemies[-1];enemy.guardian=true;enemy.maxHp*=1.6;enemy.hp=enemy.maxHp;enemy.damage*=1.2
-	g.events.guardian_summoned=true;g.events.guardian_attack=g.realm_time+4
+	g.events.guardian_summoned=true;g.events.guardian_attack=g.realm_time+4;g.events.guardian_stage=1
 	g.gate.get_meta("marker").text="GUARDIAN AWAKENED"
 
 # Species slots from CreatureBook. Late islands also use their pack in timed rushes.
@@ -122,13 +141,41 @@ static func tick(g):
 		var stage=1+int((g.realm_time-RealmWorld.MAP_SECONDS)/40)
 		if stage>int(g.events.get("eclipse_stage",0)):
 			tide(g,stage,RealmWorld.MAP_SECONDS+(stage-1)*40,false)
-	if state(g)=="fighting" and g.realm_time>=float(g.events.get("guardian_attack",0)):
-		g.events.guardian_attack=g.realm_time+8
-		for i in range(6):
-			var p=g.player.position+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7+g.realm_time)*6
-			var dmg=roundi((22+g.tier*8)*g.realm_difficulty)
-			g.warn_at(p,2.2,1.8,dmg,"void")
-			if g.coop.active: g.coop.broadcast({"type":"hazard","realm":g.realm,"position":g.coop.array(p),"radius":2.2,"delay":1.8,"damage":dmg,"style":"void"})
+	if state(g)=="fighting":
+		for enemy in g.enemies:
+			if enemy.get("guardian",false) and not enemy.dead:
+				guardian_tick(g,enemy)
+				break
+
+static func guardian_tick(g,enemy: Dictionary):
+	var fraction=enemy.hp/float(enemy.maxHp)
+	var stage=3 if fraction<=.30 else (2 if fraction<=.65 else 1)
+	if stage>int(g.events.get("guardian_stage",1)):
+		g.events.guardian_stage=stage
+		g.events.guardian_attack=g.realm_time+2.5
+		if stage==2: announce(g,"GUARDIAN · THORN LANES","Stay between the two rows of thorns")
+		else: announce(g,"GUARDIAN · STORM BREAK","Dodge the center strike, then step back inside")
+	if g.realm_time<float(g.events.guardian_attack) or enemy.freeze>0: return
+	var target=g.coop.target(enemy.node.position)
+	if target.id<0: return
+	var center: Vector3=target.position
+	var damage=roundi((22+g.tier*8)*g.realm_difficulty)
+	g.events.guardian_attack=g.realm_time+9-stage
+	match int(g.events.guardian_stage):
+		1:
+			for i in range(6):
+				BossBook.warn_party(g,center+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7+g.realm_time)*6,2.2,1.8,damage,"void")
+		2:
+			var forward=((center-enemy.node.position)*Vector3(1,0,1)).normalized()
+			if forward.is_zero_approx(): forward=Vector3.FORWARD
+			for i in range(3):
+				for side in [-1,1]:
+					var point=center+forward*(i-1)*3.6+forward.cross(Vector3.UP)*side*3.4
+					BossBook.warn_party(g,point,1.9,1.6+i*.35,damage,"roots")
+		3:
+			BossBook.warn_party(g,center,2.6,1.6,damage,"storm")
+			for i in range(7):
+				BossBook.warn_party(g,center+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7)*5,2.3,2.9,damage,"storm")
 
 static func defeated(g,enemy):
 	if g.realm==RealmWorld.ARENA and enemy.get("boss_id",-1)==8:

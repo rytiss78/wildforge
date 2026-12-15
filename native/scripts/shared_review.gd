@@ -158,6 +158,12 @@ static func run(g,host: bool):
 		g.update_combat(.04)
 		checks.contact_fired=float(attacker.get("contact",0))>0
 		checks.remote_contact_hurt=await wait_for(g,func():return g.coop.test_messages.has("contact_seen"))
+		g.events.trial=24
+		attacker.hp=1
+		var before_trial=g.gold
+		send(g,"trial_target",{"id":attacker.net_id})
+		checks.guest_trial=await wait_for(g,func():return g.coop.test_messages.has("trial_won") and attacker.dead and g.Journey.completed(g))
+		checks.trial_host_reward=g.gold==before_trial+15
 		# Drop 1: the guest disconnects mid-reward while the host opens another chest.
 		var free_chest=func():
 			var free=g.chests.filter(func(c):return not c.opened)[0];free.mimic=false;free.free=true;free.rolled_free=true
@@ -274,11 +280,19 @@ static func run(g,host: bool):
 		g.invulnerable=0;var taken_before=g.health_damage;send(g,"contact_ready")
 		checks.contact_damage_received=await wait_for(g,func():return g.health_damage>taken_before)
 		send(g,"contact_seen",{"hurt":checks.contact_damage_received})
+		var before_trial=g.gold
+		checks.trial_target=await wait_for(g,func():return g.coop.test_messages.has("trial_target") and g.enemies.any(func(e):return e.net_id==g.coop.test_messages.trial_target.id))
+		if checks.trial_target:
+			var victim=g.enemies.filter(func(e):return e.net_id==g.coop.test_messages.trial_target.id)[0]
+			g.hurt_enemy(victim,20,"hit","gun")
+		checks.trial_guest_reward=await wait_for(g,func():return g.gold==before_trial+15 and g.Journey.completed(g) and g.gate.get_meta("marker").text=="PORTAL · 1 WARDEN")
+		send(g,"trial_won")
 		# Drop 1: disconnect mid-reward; the choice must survive the rejoin.
 		checks.pre_drop_offer=await wait_for(g,func():return g.mode=="offer" and g.offer_source=="chest")
 		g.coop.test_messages.erase("reconnected");send(g,"pre_drop_offer")
 		var drop1={}
 		drop1.rejoined=await wait_for(g,func():return g.coop.test_messages.has("reconnected"),42)
+		drop1.trial_kept=await wait_for(g,func():return g.Journey.completed(g) and g.gate.get_meta("marker").text=="PORTAL · 1 WARDEN")
 		drop1.offer_kept=g.mode=="offer" and g.hud.modal.visible and not g.offers.is_empty()
 		var kept_reward=g.party_reward_id
 		await choose(g)
@@ -304,6 +318,7 @@ static func run(g,host: bool):
 		drop2.realm=await wait_for(g,func():return g.realm==1,6)
 		# The host may still be streaming the new realm; require snapshots to resume.
 		drop2.snapshots=await wait_for(g,func():return g.coop.snapshots_received-rejoin_start>=5,5)
+		drop2.trial_reset=not g.events.has("trial") and g.gate.get_meta("marker").text=="PORTAL · 2 WARDENS"
 		drop2.earlier_island_chest=await wait_for(g,func():return g.mode=="offer" and g.offer_source=="chest",8)
 		await choose(g)
 		drop2.mode=await wait_for(g,func():return g.mode=="playing",4)

@@ -15,13 +15,16 @@ const MODS={
 	"splitting":{"label":"⧉ SPLITTING","color":Color("b6f06a")},
 	"blinking":{"label":"↯ BLINKING","color":Color("c49bff")},
 	"berserk":{"label":"‼ BERSERK","color":Color("ff5a3c")},
+	"stormcaller":{"label":"STORMCALLER","color":Color("ffe788")},
+	"briar":{"label":"BRIAR","color":Color("8affae")},
 }
-const ORDER=["shielded","splitting","blinking","berserk"]
+const ORDER=["shielded","splitting","blinking","berserk","stormcaller","briar"]
 
 static func assign(g,enemy: Dictionary,forced: String=""):
 	var id=forced if MODS.has(forced) else ORDER[g.rules.rng.randi_range(0,ORDER.size()-1)]
 	enemy.modifier=id
 	match id:
+		"stormcaller","briar": enemy.cast_clock=g.rules.rng.randf_range(3.0,5.0)
 		"shielded": enemy.shield_max=enemy.maxHp*.6;enemy.shield=enemy.shield_max;enemy.shield_clock=0.0;enemy.elite_shield=1.0
 		"blinking": enemy.blink_clock=g.rules.rng.randf_range(4.0,6.0)
 	badge(g,enemy)
@@ -58,6 +61,24 @@ static func absorb(g,enemy: Dictionary,damage: float) -> float:
 # Host, once per enemy update.
 static func tick(g,enemy: Dictionary,delta: float):
 	match str(enemy.get("modifier","")):
+		"stormcaller","briar":
+			if (g.coop.active and not g.coop.hosting) or enemy.freeze>0 or enemy.blind>0 or enemy.get("thrown",false): return
+			enemy.cast_clock-=delta
+			if enemy.cast_clock>0: return
+			var victim=g.coop.target(enemy.node.position)
+			var point: Vector3=victim.position
+			if victim.id<0 or point.distance_to(enemy.node.position)>18: return
+			var damage=roundi((9+g.tier*3)*g.realm_difficulty)
+			if enemy.modifier=="stormcaller":
+				# A stationary strike. Moving out of the first warning evades it.
+				BossBook.warn_party(g,point,2.4,1.65,damage,"storm")
+			else:
+				# Two bramble patches leave a safe corridor toward the caster.
+				var side=(point-enemy.node.position).cross(Vector3.UP).normalized()
+				if side.is_zero_approx(): side=Vector3.RIGHT
+				for sign_value in [-1,1]:
+					BossBook.warn_party(g,point+side*3.1*sign_value,2.0,1.9,damage,"roots")
+			enemy.cast_clock=8.0
 		"shielded":
 			enemy.shield_clock=float(enemy.get("shield_clock",0))-delta
 			if enemy.shield_clock<=0 and float(enemy.shield)<float(enemy.shield_max):

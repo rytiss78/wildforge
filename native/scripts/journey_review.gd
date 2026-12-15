@@ -65,6 +65,7 @@ static func run(game):
 	game.world.eclipse=true;game.world.weather_tick(8,game.player.position)
 	game.camera.position=guardian.node.position+Vector3(14,13,25);game.camera.look_at(guardian.node.position+Vector3.UP*4)
 	checks.captures=await capture(game,"boss") and checks.captures
+	await guardian_phases(game,guardian,checks)
 	game.kill_enemy(guardian,"diagnostic");checks.guardian_unlocks=game.Journey.state(game)=="cleared"
 	game.Journey.activate(game);checks.marsh_restored=not game.gate.has_node("BrokenArch") and not game.world.sky_paint.get_shader_parameter("clover")
 	checks.travel=game.realm==1 and game.Journey.state(game)=="sealed"
@@ -80,6 +81,7 @@ static func run(game):
 			4: checks.scrap_armour=pack.any(func(e):return e.behavior=="armored")
 			5: checks.candy_rush=pack.any(func(e):return e.behavior=="skitter")
 			6: checks.star_crossfire=pack.any(func(e):return e.behavior=="spit")
+	await early_trials(game,checks)
 	await trials(game,checks)
 	game.enter_realm(6)
 	game.level=15
@@ -99,6 +101,76 @@ static func run(game):
 	game.events.guardian_defeated=true;game.Journey.activate(game);checks.final_portal=game.realm==RealmWorld.ARENA and game.events.get("final_arena",false) and game.mode!="ended"
 	print("JOURNEY_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
 
+static func guardian_phases(g,guardian,checks):
+	g.camera.position=g.player.position+Vector3(0,14,12)
+	g.camera.look_at(g.player.position)
+	guardian.freeze=0
+	for phase in range(1,4):
+		for hazard in g.hazards: hazard.node.queue_free()
+		g.hazards.clear()
+		guardian.hp=guardian.maxHp*[1.0,.6,.25][phase-1]
+		g.Journey.tick(g)
+		checks["windup_"+str(phase)]=g.hazards.is_empty() and g.events.guardian_stage==phase
+		g.realm_time=g.events.guardian_attack
+		g.Journey.tick(g)
+		var count=[6,6,8][phase-1]
+		var style=["void","roots","storm"][phase-1]
+		checks["pattern_"+str(phase)]=g.hazards.size()==count and g.hazards.all(func(h):return h.style==style and h.duration>=1.5 and h.damage>0)
+		g.Journey.tick(g)
+		checks["cooldown_"+str(phase)]=g.hazards.size()==count
+		if phase==3 and g.hazards.size()==8:
+			checks.storm_escape=g.hazards[0].duration+1.0<g.hazards[1].duration and g.hazards.slice(1).all(func(h):return h.node.position.distance_to(g.player.position)>h.radius)
+		if phase>1: checks["phase_view_"+str(phase)]=await capture(g,"phase-"+str(phase))
+
+static func early_trials(g,checks):
+	for island in range(3):
+		g.enter_realm(island)
+		g.mode="playing";g.spawn_clock=1e9
+		var start=g.gold
+		var total=[25,6,5][island]
+		var flyer=CreatureBook.FLYING[RealmWorld.biome_of(island)][0]
+		if island==1:
+			g.spawn_enemy(12,false,Vector3.INF,false,false,-1,0)
+			g.kill_enemy(g.enemies.back(),"diagnostic")
+			checks.ground_excluded=not g.events.has("trial")
+		for i in range(total):
+			var species=flyer if island==1 else i%5
+			g.spawn_enemy(12,false,Vector3.INF,false,false,-1,species)
+			g.kill_enemy(g.enemies.back(),"diagnostic")
+			if island==2 and i==0:
+				g.spawn_enemy(12,false,Vector3.INF,false,false,-1,species)
+				g.kill_enemy(g.enemies.back(),"diagnostic")
+				checks.repeat_excluded=g.events.get("trial",0)==1
+		g.Journey.progress(g,island)
+		checks["early_reward_"+str(island)]=g.gold==start+15+5*island and g.Journey.completed(g) and g.gate.get_meta("marker").text=="PORTAL · 1 WARDEN"
+		if island==0: await elite_casts(g,checks)
+		g.spawn_enemy(15,true)
+		g.kill_enemy(g.enemies.back(),"diagnostic")
+		checks["early_ready_"+str(island)]=g.Journey.state(g)=="ready" and g.realm_bosses==1
+
+static func elite_casts(g,checks):
+	for enemy in g.enemies: enemy.node.queue_free()
+	g.enemies.clear()
+	g.camera.position=g.player.position+Vector3(0,8,11)
+	g.camera.look_at(g.player.position+Vector3.UP)
+	for id in ["stormcaller","briar"]:
+		g.spawn_enemy(12,false,Vector3.INF,false,false,-1,0)
+		var enemy=g.enemies.back()
+		enemy.node.position=g.player.position+Vector3(-3 if id=="stormcaller" else 3,0,-4)
+		enemy.elite=true
+		EliteMods.assign(g,enemy,id)
+		enemy.cast_clock=.01
+		var before=g.hazards.size()
+		enemy.freeze=1
+		g.update_combat(.02)
+		checks[id+"_frozen"]=g.hazards.size()==before
+		enemy.freeze=0
+		g.update_combat(.02)
+		g.update_combat(.02)
+		var marks=g.hazards.slice(before)
+		checks[id+"_cast"]=marks.size()==(1 if id=="stormcaller" else 2) and marks.all(func(h):return h.life>1.4 and h.style==("storm" if id=="stormcaller" else "roots"))
+	checks.elite_view=await capture(g,"elites")
+
 static func trials(g,checks):
 	for island in range(3,7):
 		g.enter_realm(island)
@@ -109,6 +181,7 @@ static func trials(g,checks):
 		g.camera.look_at(g.player.position+Vector3.UP)
 		checks["fresh_"+str(island)]=not g.events.has("trial") and g.Journey.state(g)=="sealed"
 		var biome=RealmWorld.biome_of(island)
+		var original_coins=g.update.run_coins
 		var spot=Vector3(0,g.world.height_at(0,-9),-9)
 		var pack=[]
 		if island!=6:
@@ -161,6 +234,8 @@ static func trials(g,checks):
 				if island==5:
 					for enemy in pack: g.kill_enemy(enemy,"diagnostic")
 		checks["complete_"+str(island)]=g.Journey.completed(g)
+		g.Journey.progress(g,island)
+		checks["reward_"+str(island)]=g.update.run_coins==original_coins+15+5*island
 		if island%2==1:
 			g.Journey.activate(g)
 			checks["trial_locked_"+str(island)]=g.Journey.state(g)=="sealed" and g.realm_bosses==0
