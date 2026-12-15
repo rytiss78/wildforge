@@ -40,7 +40,14 @@ var boss_history: Array = []
 var network_test_realms: Array = []
 var run_chests = 0
 var paid_chests = 0
-var gold = 0
+const Rushes=preload("res://scripts/rushes.gd")
+var last_rush=""
+var deals={}
+var journal=preload("res://scripts/island_log.gd").new()
+var gold = 0:
+	set(value):
+		journal.wallet(value-gold)
+		gold=value
 var level = 1
 var xp = 0.0
 var xp_target = 41
@@ -52,7 +59,10 @@ const BANKED_LEVEL_GAP=3.0
 var hp = 100.0
 var health_damage = 0.0
 var death_count = 0
-var shield_hp = 0.0
+var shield_hp = 0.0:
+	set(value):
+		if not journal.current.is_empty(): journal.current.restore+=maxf(0,value-shield_hp)
+		shield_hp=value
 var shield_delay = 0.0
 var invulnerable = 0.0
 var dash_time = 0.0
@@ -519,6 +529,9 @@ func start_run(shared_seed: int=-1):
 	clear_entities()
 	conditional_bonuses.clear();condition_times.clear();condition_clock=0
 	pending_chest=false
+	journal=preload("res://scripts/island_log.gd").new()
+	last_rush=""
+	deals.clear()
 	update.new_run()
 	force_clocks.clear();damage_sources.clear();kill_types.clear()
 	seed_value = randi() if shared_seed<0 else shared_seed
@@ -598,6 +611,8 @@ var hero_growth = 1
 var relic = {}
 
 func enter_realm(index: int,broadcast_transition: bool=true):
+	if events.has("rush"): Rushes.expire(self)
+	if index!=realm: journal.finish(self,true,true)
 	pending_chest=false
 	if network_test_role!="": network_test_realms.append(index)
 	clear_entities()
@@ -647,6 +662,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 		make_harvestables()
 		ExplosiveBarrels.setup(self)
 	make_gate()
+	journal.begin(self)
 	update.realm_started()
 	HeroPlay.realm_started(self);Dropai.clear_island()
 	if realm<RealmWorld.ARENA: Hunt.setup(self)
@@ -809,6 +825,7 @@ func buy_chest(chest: Dictionary,payer: int=-1):
 	var high=chest.node.position.y > world.height_at(chest.node.position.x,chest.node.position.z)+1
 	if local_payer:
 		chest_achievements(price,gold,chest.free,chest.elite,high)
+		journal.wallet_reason="Chests"
 		gold-=price
 		if price>0: paid_chests+=1
 	else:
@@ -828,10 +845,11 @@ func buy_chest(chest: Dictionary,payer: int=-1):
 	career.bump("chests")
 	career.best("chestRewards",3)
 	offer_event=chest.get("event",false)
-	offers = WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers("item",float(payer_stats.get("luck",0))+float(payer_stats.get("chestBonus",0))*.2,chest.elite,stats,equipped,[],"",EventLoot.MIN_TIER if offer_event else -1),"chest",offer_event),"chest")
+	offers = WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers("item",(stat("luck") if local_payer else float(payer_stats.get("luck",0)))+float(payer_stats.get("chestBonus",0))*.2,chest.elite,stats,equipped,[],"",EventLoot.MIN_TIER if offer_event else -1),"chest",offer_event),"chest")
 	offer_kind="item";offer_elite=chest.elite;offer_rerolls=0
 	if local_payer: chest_benefits()
 	offer_source = "chest"
+	offers=Bargains.inject(self,offers,[])
 	reveal_tier = offers.map(func(item):return item.tier).max()
 	if reveal_tier == 3: achievement_event("LEGENDARY")
 	# Co-op: the chest is shared. The opener already spent their own gold (per-player,
@@ -908,7 +926,10 @@ func choose_offer(index: int):
 	else:
 		var previous_hp = stats.maxHp
 		var item_effects=item.get("effects",[])
-		rules.apply_effects(stats,item_effects)
+		if item.has("deal"):
+			if not Bargains.valid(item.deal,hero,equipped,stats,deals): return
+			Bargains.toggle(self,item.deal,true)
+		else: update.apply_item(item)
 		hp += maxf(0,stats.maxHp-previous_hp)
 		shield_hp = maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+float(item_effects.filter(func(e):return e.key=="shield").reduce(func(sum,e):return sum+e.amount,0))))
 		owned.append(item)
@@ -926,7 +947,7 @@ func choose_offer(index: int):
 
 # This player's level-up choices from their own weapons and cards.
 func level_pool(excluded: Array=[]) -> Array:
-	return rules.level_offers(stats.luck,stats,equipped,cards,excluded,level==2 or level%3==0)
+	return rules.level_offers(stat("luck"),stats,equipped,cards,excluded,level==2 or level%3==0)
 
 # Weapons from the last few runs sit out a new run's first weapon offers (levels
 # 2, 3 and 6), so runs do not keep starting with the same picks (October 24 request).
@@ -942,7 +963,7 @@ func reroll_price() -> int:
 func roll_offers(excluded: Array=[]) -> Array:
 	if offer_kind=="level": return WeaponEvolution.inject(self,MutationBook.mix(self,level_pool(excluded+early_avoid()),"level"),"level")
 	var event=offer_event and offer_source=="chest"
-	return WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers(offer_kind,stats.luck+(stats.chestBonus*.2 if offer_source=="chest" else 0),offer_elite,stats,equipped,excluded+early_avoid(),"",EventLoot.MIN_TIER if event else -1),offer_source,event),offer_source)
+	return Bargains.inject(self,WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers(offer_kind,stat("luck")+(stats.chestBonus*.2 if offer_source=="chest" else 0),offer_elite,stats,equipped,excluded+early_avoid(),"",EventLoot.MIN_TIER if event else -1),offer_source,event),offer_source),excluded)
 
 func reroll_offers():
 	if mode!="offer": return
@@ -950,7 +971,7 @@ func reroll_offers():
 	if gold<price: return
 	var new_offers=roll_offers(offers.map(func(item):return item.id))
 	if new_offers.is_empty(): return
-	gold-=price;offer_rerolls+=1;offers=new_offers
+	journal.wallet_reason="Rerolls";gold-=price;offer_rerolls+=1;offers=new_offers
 	sound.ui_effect("reroll");hud.show_offers(offers,offer_source,true,1)
 
 func skip_offer():
@@ -986,6 +1007,7 @@ func equip_weapon(item: Dictionary):
 func replace_weapon(index: int, item: Dictionary):
 	achievement_event("REPLACE")
 	var previous = equipped[index]
+	WeaponActs.unequip(previous.id)
 	if is_instance_valid(previous.node): previous.node.queue_free()
 	sound.weapon_loop(previous.id,false,player.position)
 	equipped.remove_at(index)
@@ -1023,10 +1045,16 @@ func vibrate(weak: float, strong: float, duration: float):
 func heal(amount: float,allow_overheal: bool=true):
 	if update.downed: return
 	var actual = maxf(0,minf(stats.maxHp-hp,amount))
+	if not journal.current.is_empty():
+		journal.current.heal+=actual
+		journal.current.excess+=maxf(0,amount-actual)
 	hp += actual
 	# Only explicit perks can convert direct healing. Passive regen and
 	# lifesteal stop at full HP, even with Plump Pillow equipped.
-	if allow_overheal and amount>actual: Relics.overheal(self,amount-actual)
+	if allow_overheal and amount>actual:
+		var before=shield_hp
+		Relics.overheal(self,amount-actual)
+		if not journal.current.is_empty(): journal.current.excess=maxf(0,journal.current.excess-(shield_hp-before))
 	if actual > 0:
 		if actual>=5: sound.effect("heal");CombatInk.burst(self,player.position+Vector3.UP,Color("65f8bd"),6)
 		career.bump("healing",actual)
@@ -1049,7 +1077,8 @@ func record_run(win: bool, abandoned: bool = false):
 	for id in career.data.get("recentWeapons",[]):
 		if not recent.has(id) and recent.size()<8: recent.append(id)
 	career.data.recentWeapons=recent
-	career.score({"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
+	journal.finish(self,win or events.get("guardian_defeated",false))
+	career.score({"islands":journal.pages,"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
 	# Career totals: sum kills and deaths across all runs
 	career.bump("deaths",death_count)
 	# Best run time and max level
@@ -1058,8 +1087,9 @@ func record_run(win: bool, abandoned: bool = false):
 	career.save()
 
 func end_run(win: bool):
-	if coop.active and coop.hosting and win: coop.broadcast({"type":"finish","win":true})
+	Rushes.expire(self)
 	record_run(win)
+	if coop.active and coop.hosting: coop.broadcast({"type":"finish","win":win})
 	avatar.visible = true
 	avatar.finale(win)
 	sound.say("victory" if win else "defeat",0)
@@ -1199,7 +1229,7 @@ func random_spawn(radius: float,anchor: Vector3=Vector3.INF) -> Vector3:
 	p.y = world.height_at(p.x,p.z)
 	return p
 
-func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1,pack_species: int=-1):
+func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1,pack_species: int=-1,variant: String=""):
 	if coop.active and not coop.hosting: return
 	if not boss and not make_spawn_room(): return
 	var p=random_spawn(radius,anchor)
@@ -1214,9 +1244,12 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	# Elites ramp in: none in the first island's opening 90 seconds, then 4% rising to 8%.
 	var elite_chance=0.0 if realm==0 and realm_time<90 else lerpf(.04,.08,clampf(realm_time/300.0,0,1))
 	var elite=not boss and not structure and rules.rng.randf()<elite_chance
+	if variant!="": elite=variant=="Elite Night"
 	var boss_id=(8 if realm==RealmWorld.ARENA else BossBook.choose(seed_value,realm,biome,boss_history)) if boss else -1
 	var boss_entry=BossBook.entry(boss_id) if boss else {}
 	var body_scale=rules.rng.randf_range(.90,1.12) if not boss else 1.0
+	if variant=="Giant Invasion": body_scale*=1.65
+	if variant=="Double Trouble": body_scale*=1.8
 	var height=boss_entry.height if boss else species.height*body_scale*(1.25 if elite else 1.0)
 	var radius_value=boss_entry.radius if boss else species.radius*body_scale*(1.25 if elite else 1.0)
 	var valid_spawn=false
@@ -1274,7 +1307,8 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 		sound.say("boss",0);update.quip("boss")
 		vibrate(.5,.8,.35)
 		Journey.boss_arrived(self,enemy)
-	if elite: EliteMods.assign(self,enemy)
+	if elite: EliteMods.assign(self,enemy,("stormcaller" if events.get("special_left",0)==2 else "briar") if variant=="Elite Night" else "")
+	Rushes.setup(self,enemy,variant)
 	enemies.append(enemy)
 	if crowd_live: crowd_add(enemy)
 
@@ -1544,6 +1578,8 @@ func spawn_network_enemy(actor: Dictionary) -> Dictionary:
 	var collision=CollisionShape3D.new();var capsule=CylinderShape3D.new();capsule.radius=1.05 if actor.boss else .53;capsule.height=3.4 if actor.boss else 1.7;collision.shape=capsule;collision.position.y=capsule.height*.5;node.add_child(collision)
 	var entry=CreatureBook.entry(int(actor.biome),int(actor.species));var height=float(actor.get("height",9.0+tier*2 if actor.boss else entry.height*(1.25 if actor.elite else 1.0)));capsule.height=height;capsule.radius=float(actor.get("radius",2.8 if actor.boss else entry.radius));collision.position.y=height*.5;var rig=preload("res://scripts/magnet_guard_rig.gd").new() if actor.get("magnet_guard",false) else world.model("boss_"+str(clampi(int(actor.get("boss_id",0)),0,8)) if actor.boss else entry.model,height);node.add_child(rig);node.set_meta("rig",rig);node.position=CoopSession.vector(actor.position);add_child(node)
 	var enemy={"net_id":int(actor.id),"node":node,"hp":float(actor.hp),"maxHp":float(actor.maxHp),"boss":bool(actor.boss),"elite":bool(actor.elite),"biome":int(actor.biome),"dead":false,"speed":0.0,"fire":0.0,"poison":0.0,"status_time":0.0,"freeze":0.0,"blind":0.0,"slow":0.0,"phase":1,"startDamage":health_damage,"contact":0.0,"attack":2.5};enemy.merge(entry);enemy.height=height;enemy.radius=capsule.radius;enemy.flying=entry.flying and not enemy.boss;enemy.xp_reward=float(actor.get("xp_reward",enemy_xp_reward(enemy)))
+	Rushes.badge(enemy,actor.get("rush",""))
+	if actor.has("rush"): node.set_meta("rush",actor.rush)
 	if actor.get("magnet_guard",false): rig.setup("magnet_guard")
 	enemy.magnet_guard=bool(actor.get("magnet_guard",false))
 	if enemy.magnet_guard: enemy.flying=false;enemy.behavior="turret"
@@ -1637,6 +1673,7 @@ func fire(weapon: Dictionary, origin: Vector3):
 		if node.mesh==brass_mesh:
 			node.scale*=2.5;node.look_at(origin+aim)
 		var spread = (i-(shot_count-1)*.5)*float(mods.get("spread",.12))
+		spread=Bargains.spread(self,spread)
 		var critical = rules.rng.randf()<stat("crit")
 		if critical: career.bump("crits")
 		var rage = 1+stats.berserk*(1-hp/stats.maxHp)
@@ -1673,6 +1710,9 @@ func remote_weapon_effect(id: String,origin: Vector3,target: Vector3,duration: f
 	else: beam(origin,target,PowerIcon.color_for(id))
 
 func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
+	if shot.has("critical") and not enemy.dead and not journal.current.is_empty():
+		journal.current.eligible+=1
+		if shot.critical: journal.current.crits+=1
 	if shot.get("critical",false): cause="crit"
 	var kind: String = shot.kind
 	var damage = shot.damage
@@ -1719,7 +1759,9 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 		if not enemy.boss and stat("knockback")>0:
 			enemy.node.move_and_collide((enemy.node.position-player.position).normalized()*minf(3,stat("knockback")))
 		if stats.execute > 0 and not enemy.boss and enemy.hp < enemy.maxHp*stats.execute: hurt_enemy(enemy,enemy.hp+1,"hit")
+	var before_leech=hp
 	heal(damage*stat("lifesteal"),false)
+	if deals.has("blood"): journal.proc("Blood Contract · extra HP restored",hp-before_leech-damage*maxf(0,stat("lifesteal")-.15))
 	MutationBook.event(self,"hit",enemy.node.position,{"enemy":enemy})
 	if cause=="crit": MutationBook.event(self,"crit",enemy.node.position,{"enemy":enemy})
 	if kind=="bomb":
@@ -1873,6 +1915,10 @@ func kill_status_indicator(enemy: Dictionary, name: String):
 		enemy.node.get_meta("status_fx").erase(name)
 
 func credit_damage(source: String,amount: float):
+	if not journal.current.is_empty():
+		var sources=journal.current.damage
+		if sources.size()>=64 and not sources.has(source): source="effect:other"
+		sources[source]=sources.get(source,0.0)+amount
 	damage_sources[source]=float(damage_sources.get(source,0))+maxf(0,amount)
 
 func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String="",mechanic_origin: Vector3=Vector3.ZERO):
@@ -1904,12 +1950,22 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 		PartyCombo.on_hit(self,enemy,damage,cause,int(enemy.get("hit_owner",coop.local_id)))
 		if enemy.dead: return
 	if enemy.has("modifier"):
+		var initial=damage
 		damage=EliteMods.absorb(self,enemy,damage)
+		if initial>damage:
+			if enemy.has("hit_owner"): coop.send_to(enemy.hit_owner,{"type":"big_blocked","realm":realm,"amount":initial-damage})
+			elif not journal.current.is_empty(): journal.current.blocked+=initial-damage
 		if damage<=0: return
 	# The Colossus takes more damage while open after a heavy blow.
 	if enemy.get("boss_id",-1)==8: damage*=ColossusFight.damage_scale(self,enemy)
 	var credited=minf(enemy.hp,damage)
 	var owner=int(enemy.get("hit_owner",enemy.get(cause+"_owner",enemy.get("status_owner",coop.local_id)) if cause in ["poison","fire"] else coop.local_id))
+	if not journal.current.is_empty():
+		var actor=journal.member(self,owner)
+		actor.damage+=credited
+		if credited>=enemy.hp:
+			actor.kills+=1
+			if enemy.boss: actor.bosses+=1
 	update.party_damage+=credited
 	# Every player sees only their own damage (user report, October 24: the host saw
 	# teammates' numbers). Clients get their own confirmed totals via big_damage below.
@@ -1918,6 +1974,7 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 	if owner==coop.local_id:
 		update.run_damage+=credited;credit_damage(mechanic if not mechanic.is_empty() else "effect:"+cause,credited)
 	elif coop.hosting and coop.members.has(owner): coop.send_to(owner,{"type":"big_damage","enemy_id":enemy.net_id,"position":coop.array(enemy_center(enemy)),"cause":cause,"amount":credited,"source":mechanic if not mechanic.is_empty() else "effect:"+cause,"realm":realm})
+	enemy.node.set_meta("last_hit",realm_time)
 	enemy.hp -= damage
 	enemy.node.get_meta("rig").set_health(enemy.hp/enemy.maxHp,enemy.boss or enemy.health>=1.8)
 	if enemy.node.has_meta("rig"): enemy.node.get_meta("rig").hurt=.18
@@ -1928,6 +1985,7 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	condition_times.kill=elapsed
 	if enemy.dead: return
 	enemy.hp=0;enemy.node.get_meta("rig").set_health(0,enemy.boss or enemy.health>=1.8)
+	Rushes.reward(self,enemy)
 	coop.died(enemy,cause)
 	enemy.dead = true
 	CreatureVoice.died(self,enemy)
@@ -1939,17 +1997,23 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	kills += 1
 	Relics.killed(self,enemy)
 	if hud.combo: hud.combo.kill()
+	if not journal.current.is_empty():
+		journal.current.kills+=1
+		journal.current.peak=maxi(journal.current.peak,hud.combo.count)
+		if enemy.boss: journal.event(self,"Guardian defeated" if enemy.get("guardian",false) else "Warden defeated" if realm<RealmWorld.ARENA else "Final boss defeated")
 	var enemy_kind="Boss" if enemy.boss else str(enemy.get("name",enemy.get("model","Unknown")))
 	kill_types[enemy_kind]=int(kill_types.get(enemy_kind,0))+1
 	career.bump("kills")
 	if int(enemy.get("formation_id",-1))>=0: career.bump("formation_breaks")
 	if cause != "hit" and cause != "melee": career.bump(cause+"Kills")
 	var p = enemy.node.position
-	if realm<3: Journey.on_kill(self,enemy)
-	if realm==5 and not enemy.boss and not enemy.get("flying",false) and Lava.at(self,p):
+	if realm<3 and enemy.node.get_meta("rush","")!="Double Trouble": Journey.on_kill(self,enemy)
+	if realm==5 and not enemy.boss and not enemy.get("flying",false) and enemy.node.get_meta("rush","")!="Double Trouble" and Lava.at(self,p):
 		Journey.progress(self,5)
 	spawn_pickup(p+Vector3.UP*.35,"xp",float(enemy.get("xp_reward",enemy_xp_reward(enemy))))
-	spawn_pickup(p+Vector3.UP*.4,"gold",roundi((1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.2)*(40 if enemy.boss else (2+tier)*(3 if enemy.get("elite",false) else 1))*stat("goldGain")))
+	var drop=roundi((1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.2)*(40 if enemy.boss else (2+tier)*(3 if enemy.get("elite",false) else 1))*stat("goldGain")*(2 if enemy.node.get_meta("rush","")=="Giant Invasion" else 1) )
+	if deals.has("heart"): journal.proc("Golden Heart · extra gold dropped",drop);drop*=2
+	spawn_pickup(p+Vector3.UP*.4,"gold",drop)
 	# Pet Treats come only from the final boss (October 31).
 	if int(enemy.get("boss_id",-1))==8: spawn_pickup(p+Vector3.UP*.5,"treat",float(Pet.FINAL_BOSS_TREATS))
 	# Kill feedback: elite/boss get big explosion, regular get dust puff
@@ -2010,7 +2074,7 @@ func damage_area(origin: Vector3,radius: float,damage: float,cause: String,exclu
 	elif damage > 3: hit_stop = .012
 	if cause in ["explosion","burrow"]: burst(origin+Vector3.UP,Color("f2b777"),8);explosion_fx(origin,radius)
 
-func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String="hit"):
+func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String="hit",threat: String=""):
 	if update.downed or underside.active(): return
 	update.rescue_hold=false
 	update.rescue_interrupt_until=elapsed+.4
@@ -2038,6 +2102,7 @@ func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String
 	# Admiral Bubbles has no health: while his bubble holds he takes nothing; a
 	# hit that breaks through it is the end (a full bubble always survives one).
 	if HeroRules.no_health(hero): taken=hp if taken>0 else 0.0
+	journal.incoming(threat if threat!="" else (voice_type.capitalize() if voice_type!="hit" else "Unknown"),minf(hp,taken),absorbed)
 	hp -= taken
 	hud.hero_number(absorbed,"shield");hud.hero_number(taken,"damage")
 	last_damage_taken=taken;damage_feedback_time=.65
@@ -2070,6 +2135,7 @@ func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String
 	if hp <= 0:
 		death_count += 1
 		if stats.revive >= 1:
+			if not journal.current.is_empty(): journal.current.revives+=1
 			achievement_event("REVIVE");stats.revive-=1;hp=stats.maxHp*.6;invulnerable=3;hud.tell("♥  ANOTHER LIFE")
 		elif coop.active: update.knocked_down()
 		else: hp=0;end_run(false)
@@ -2253,7 +2319,7 @@ func update_pickups(delta: float):
 				pickup.settled=false;pickup.bounced=true;pickup.velocity=Vector3.ZERO;resize_xp(pickup)
 				continue
 			if pickup.kind=="gold":
-				update.run_coins+=pickup.value;gold+=roundi(pickup.value);heal(stats.coinHeal*pickup.get("units",1));sound.effect("coin")
+				update.run_coins+=pickup.value;journal.wallet_reason="Pickups";gold+=roundi(pickup.value);heal(stats.coinHeal*pickup.get("units",1));sound.effect("coin")
 				MutationBook.event(self,"pickup",player.position)
 			elif pickup.kind=="treat":
 				if is_instance_valid(pet): pet.feed(roundi(pickup.value))
@@ -2333,16 +2399,18 @@ func update_combat(delta: float):
 		# competent player survive the opening island.
 		var count = (1 if realm_time<90 else 2)+realm+(2 if swarm else 0)
 		var budget=int(update.beacon_budget) if update.beacon_state=="defending" else int(events.get("wave_budget",0))
-		if swarm: count=mini(count,budget)
+		if swarm:
+			if events.get("rush","")=="Giant Invasion" and update.beacon_state!="defending": count=ceili(count*.5)
+			count=mini(count,budget)
 		# Further out than the old 18-25 m, so the hero sees them coming.
 		for i in range(count):
 			var pick=-1
 			if swarm and realm>=3 and update.beacon_state!="defending":
 				pick=Journey.PACKS[realm][(budget-i)%4]
-			spawn_enemy(randf_range(28,38),false,Vector3.INF,false,false,-1,pick)
+			spawn_enemy(randf_range(28,38),false,Vector3.INF,false,false,-1,pick,Rushes.variant(self,budget-i) if swarm and update.beacon_state!="defending" else "")
 		if update.beacon_state=="defending": update.beacon_budget=maxi(0,update.beacon_budget-count)
 		elif swarm: events.wave_budget=maxi(0,budget-count)
-		spawn_clock = maxf(.4,.95-realm_time*.0005)*(1.0/1.35 if swarm else 1.7)/(1.0+dare())
+		spawn_clock = maxf(.4,.95-realm_time*.0005)*(1.0/1.35 if swarm else 1.7)/(1.0+dare())/(1.35 if events.get("deal_disaster",false) and update.beacon_state!="defending" else 1.0)
 	if realm<RealmWorld.ARENA and (not coop.active or coop.hosting):
 		if not overtime: formation_clock-=delta
 		if not overtime and formation_clock<=0:
@@ -2356,7 +2424,7 @@ func update_combat(delta: float):
 		if underside.active() and not weapon.turret:
 			if weapon.id in ["saw","flame","fire-turret"]: sound.weapon_loop(weapon.id,false,player.position)
 			continue
-		weapon.clock -= delta
+		weapon.clock -= delta/(.7 if deals.has("clock") and ContentExpansion.kind(weapon.id) in SkillBook.KINDS else 1.0)
 		weapon.deploy_clock -= delta
 		var origin = player.position+Vector3.UP*.9
 		if weapon.turret:
@@ -2408,6 +2476,7 @@ func update_combat(delta: float):
 				var slip_rig=enemy.node.get_meta("rig")
 				slip_rig.rotation.z=sin((enemy.slip_until-realm_time)*9)*.4
 			continue
+		if events.has("rush"): Rushes.tick(self,enemy,enemy_delta)
 		enemy.freeze = maxf(0,enemy.freeze-enemy_delta)
 		enemy.blind = maxf(0,enemy.blind-enemy_delta)
 		# Hit stun: briefly freeze enemy on hit for combat feedback
@@ -2491,6 +2560,7 @@ func update_combat(delta: float):
 			if enemy.get("recovery",0)>realm_time: aim=Vector3.ZERO
 		if enemy.get("contact_windup",0)>0: aim=Vector3.ZERO
 		var is_stunned=enemy.freeze>0
+		if events.get("deal_clock",false) and not enemy.boss: move_speed*=1.2
 		var velocity=(aim*move_speed*(2 if enemy.get("charge",0)>0 else 1)*(1-minf(.7,enemy.slow))+separation.limit_length(enemy.speed*1.4)) if not is_stunned else Vector3.ZERO
 		# Spell pulls (SkillBook) ride on this movement step instead of extra physics moves.
 		var pull: Vector3=enemy.get("pull",Vector3.ZERO)
@@ -2548,7 +2618,7 @@ func update_combat(delta: float):
 		if preload("res://scripts/combat_tactics.gd").contact_tick(self,enemy,target_player,touching,enemy_delta):
 			enemy.node.get_meta("rig").attack=.25
 			# The Eclipse hits harder island by island: 1.5x, 2x, then 2.5x contact damage.
-			coop.damage_player(target_player.id,(18+tier*5 if enemy.boss else (11+tier*4)*ENEMY_DAMAGE_SCALE)*enemy.damage*(1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.12)*((1.5+minf(tier,2.0)*.5) if events.get("eclipse",false) else 1.0),enemy.node.position,enemy.sound)
+			coop.damage_player(target_player.id,(18+tier*5 if enemy.boss else (11+tier*4)*ENEMY_DAMAGE_SCALE)*enemy.damage*(1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.12)*((1.5+minf(tier,2.0)*.5) if events.get("eclipse",false) else 1.0),enemy.node.position,enemy.sound,"",enemy.get("name",enemy.model))
 			if target_player.id==coop.local_id:
 				sound.enemy_effect("enemy-bite",enemy.node.position)
 				if enemy.get("biome",0)==1 and not buffs.has("poison"): player_poison=3
@@ -2646,7 +2716,7 @@ func update_combat(delta: float):
 		if hazard.life<=0:
 			if hazard.get("friendly",false): damage_area(hazard.node.position,hazard.radius,hazard.damage,"meteor",{},str(hazard.get("weapon_id","meteor")))
 			elif not hazard.get("visual_only",false) and player.position.distance_to(hazard.node.position)<hazard.radius:
-				take_damage(hazard.damage,hazard.node.position,"blast")
+				take_damage(hazard.damage,hazard.node.position,"blast",str(hazard.get("style","blast")).capitalize())
 				# A mark of the Noggin's performance found a player: the show is ruined.
 				if hazard.get("perform",false): ColossusFight.perform_hit(self)
 			if not hazard.get("friendly",false) and coop.active and coop.hosting:
@@ -2720,6 +2790,7 @@ func update_events():
 	Journey.tick(self)
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return
+	if not Rushes.allowed(self) or realm_time>=events.get("swarm_until",INF) and events.has("rush"): Rushes.expire(self)
 	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("REGROUP" if events.get("eclipse",false) else "WAVE CLEARED",3)
 	# Six-minute maps (big update MB): two wardens and two waves per map.
 	for item in EVENT_SCHEDULE:
@@ -2727,9 +2798,14 @@ func update_events():
 			events[item[1]]=true
 			if item[2]=="spawn": spawn_enemy(18,true)
 			if item[2] in ["boss","swarm"]: sound.say(item[2],0);hud.tell("☠  00:30" if item[2]=="boss" else "☠☠☠  00:30",4)
+			if item[2]=="swarm": Rushes.warn(self,item[0]==220)
 			# Waves surge but build: the first is a test (70 enemies on the first island),
 			# the second a real push; later islands add to both.
-			if item[2]=="rush": events.swarm_until=realm_time+25;events.wave_active=true;events.wave_budget=(70+tier*40) if item[1]=="swarm_one" else (120+tier*50);hud.tell("WAVE!",2)
+			if item[2]=="rush" and not events.get("eclipse",false) and realm_time<item[0]+25:
+				events.swarm_until=item[0]+25;events.wave_active=true
+				events.wave_budget=(70+tier*40) if item[1]=="swarm_one" else (120+tier*50)
+				Rushes.start(self)
+				hud.tell("WAVE!",2)
 
 func _physics_process(delta: float):
 	var pads = Input.get_connected_joypads()
@@ -2739,6 +2815,7 @@ func _physics_process(delta: float):
 		realm_time+=delta;elapsed+=delta;update_events();update_combat(delta);return
 	if mode != "playing": return
 	if coop.frozen(): return
+	journal.tick(self,delta)
 	condition_clock-=delta
 	if condition_clock<=0: ContentExpansion.refresh(self);condition_clock=.1
 	update.tick(delta)
@@ -2839,7 +2916,11 @@ func _physics_process(delta: float):
 	walking_gold+=previous.distance_to(player.position)*stats.walkGold
 	if walking_gold>=1: achievement_event("WALK_PAY");gold+=int(walking_gold);walking_gold-=int(walking_gold)
 	shield_delay=maxf(0,shield_delay-delta)
-	if shield_delay==0 and shield_hp<stats.shield: shield_hp=minf(stats.shield,shield_hp+maxf(2,stats.shield*.1)*delta)
+	if shield_delay==0 and shield_hp<stats.shield:
+		var gain=maxf(2,stats.shield*.1)*delta
+		var normal=minf(stats.shield,shield_hp+gain)
+		shield_hp=minf(stats.shield,normal+(gain if deals.has("battery") else 0))
+		journal.proc("Overcharged Battery · extra shield restored",shield_hp-normal)
 	heal(stat("regen")*delta,false)
 	if hp>stats.maxHp*.45: low_health_warned=false
 	var minute=int(realm_time)/60
@@ -2930,6 +3011,7 @@ func _process(delta: float):
 		if wants_rain:
 			blood_rain.global_position=player.global_position+Vector3(0,13,0)
 	world.weather_tick(delta,player.position)
+	Rushes.lighting(self)
 	world.art.update(self,world,player.position,delta)
 	if profile_crowd: process_mark=profile_mark("p_world",process_mark)
 	sound.weapon_loop("steam",world.edge_near,player.position)
@@ -3288,7 +3370,7 @@ func check_landing(was_grounded: bool):
 				if not enemy.dead and enemy.node.position.distance_to(player.position)<4*stats.slamRadius+enemy.radius:
 					set_damage_status(enemy,"fire",stats.slamFire,coop.local_id);set_damage_status(enemy,"poison",stats.slamPoison,coop.local_id);enemy.status_time=4
 		heal(stats.landingHeal)
-		if drop>7: take_damage(fall_damage(drop))
+		if drop>7: take_damage(fall_damage(drop),Vector3.ZERO,"hit","Fall")
 		if slamming and stats.bounceJump>0: player.velocity.y=8.5*sqrt(1+stats.bounceJump);air_jumps=0
 	air_jumps=0;slamming=false;landing_ready=false;peak_height=player.position.y
 	last_safe=player.position
@@ -3318,8 +3400,8 @@ func update_exploration(delta: float):
 	status_tick+=delta
 	if status_tick>=.6:
 		status_tick=0
-		if player_poison>0: take_damage(1.2)
-		elif player_fire>0: take_damage(1.8)
+		if player_poison>0: take_damage(1.2,Vector3.ZERO,"hit","Poison")
+		elif player_fire>0: take_damage(1.8,Vector3.ZERO,"hit","Burn")
 	# Molten rivers are ground hazards, not instant kills. Jumping clears them.
 	# Lava (rivers and vent pools) also sets the hero on fire for a moment
 	# (user request, November 1), and monsters too; see Lava.
@@ -3471,7 +3553,7 @@ func stat(key: String) -> float:
 	# A hero trick's timed boost (HeroTricks frenzy).
 	if trick_boosts.has(key) and elapsed<float(trick_boosts[key][1]): value*=float(trick_boosts[key][0])
 	if key=="rate": value*=Relics.attack_speed(self)
-	return value
+	return Bargains.adjust(deals,key,value)
 
 func slam_wave():
 	CombatInk.wave(self,player.position,4*stats.slamRadius,Color("ffbd35"))

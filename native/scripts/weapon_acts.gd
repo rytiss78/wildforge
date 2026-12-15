@@ -236,7 +236,7 @@ static func bullet_stream(g,weapon: Dictionary,origin: Vector3,target: Dictionar
 	for i in range(n):
 		var node=MeshInstance3D.new();node.mesh=mesh;node.material_override=paint
 		node.scale=Vector3.ONE*1.2
-		var dir=aim.rotated(Vector3.UP,(i-(n-1)*.5)*fan)
+		var dir=aim.rotated(Vector3.UP,Bargains.spread(g,(i-(n-1)*.5)*fan))
 		shot(g,weapon,"gun",node,origin,dir*g.stat("projectileSpeed"),damage,reach,.08)
 		node.rotate_object_local(Vector3.RIGHT,-PI/2)  # the cylinder lies along the flight line
 	ShotFx.muzzle(g,origin,aim,"gun")
@@ -253,7 +253,7 @@ static func shotgun_shot(g,weapon: Dictionary,origin: Vector3,target: Dictionary
 	for i in range(n):
 		var node=MeshInstance3D.new();node.mesh=mesh;node.material_override=paint
 		node.scale=Vector3.ONE*0.9
-		var dir=aim.rotated(Vector3.UP,(i-(n-1)*.5)*fan)
+		var dir=aim.rotated(Vector3.UP,Bargains.spread(g,(i-(n-1)*.5)*fan))
 		shot(g,weapon,"shotgun",node,origin,dir*g.stat("projectileSpeed"),damage*0.6,reach,.12)
 	ShotFx.muzzle(g,origin,aim,"shotgun")
 
@@ -278,7 +278,7 @@ static func harpoon_shot(g,weapon: Dictionary,origin: Vector3,target: Dictionary
 		var head_node=MeshInstance3D.new();head_node.mesh=head;head_node.material_override=mat2
 		head_node.rotation.x=-PI/2;head_node.position=Vector3(0,0,-0.32);node.add_child(head_node)
 		node.scale=Vector3.ONE*2.5
-		var dir=aim.rotated(Vector3.UP,(i-(n-1)*.5)*fan)
+		var dir=aim.rotated(Vector3.UP,Bargains.spread(g,(i-(n-1)*.5)*fan))
 		shot(g,weapon,"harpoon",node,origin,dir*g.stat("projectileSpeed")*1.3,damage,reach,.15,5)
 	ShotFx.muzzle(g,origin,aim,"harpoon")
 
@@ -290,7 +290,7 @@ static func blood_pulse(g,weapon: Dictionary,damage: float):
 	var before=g.enemies_near(g.player.position,radius).filter(func(e):return not e.dead and g.player.position.distance_to(g.melee_contact(e,g.player.position))<radius)
 	for enemy in before: strike(g,enemy,weapon,"blood-pump",power)
 	for enemy in before:
-		if enemy.dead and g.rules.rng.randf()<.05: g.stats.maxHp+=1;g.hp+=1
+		if enemy.dead and g.rules.rng.randf()<.05: g.stats.maxHp+=Bargains.capacity(g.deals);g.hp+=Bargains.capacity(g.deals)
 	CombatInk.wave(g,g.player.position+Vector3.UP*.2,radius,Color("e8384f"))
 	g.burst(g.player.position+Vector3.UP,Color("e8384f"),6)
 
@@ -352,6 +352,14 @@ static func tick(g,delta: float):
 				"fire-trail","frost-trail": trail(g,weapon,hallmark,hs,delta,resting)
 				"bomb": mines(g,weapon,hs,delta,resting)
 	advance(g,delta)
+
+static func unequip(id):
+	for key in [id,id+"#hallmark"]:
+		if state.has(key): drop_state(key)
+	for attack in live.duplicate():
+		if attack.weapon.get("id","")==id:
+			if is_instance_valid(attack.node): attack.node.queue_free()
+			live.erase(attack)
 
 static func drop_state(id: String):
 	var s: Dictionary=state[id]

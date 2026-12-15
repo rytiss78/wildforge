@@ -57,6 +57,7 @@ const READY_GREEN=Color("7dff9a")
 var damage_feedback: Control
 var prompt: Label
 var alert: Label
+var summary_strip: Label
 var toast: Label
 var toast_time = 0.0
 var blast: ColorRect
@@ -394,6 +395,13 @@ func setup(owner_game):
 	for text in [health_text,shield_text,armor_text,dodge_text,coins,slam_status,dash_status,trick_status,rope_status,root.find_child("EdgeLevel",true,false),root.find_child("EdgeXP",true,false)]:
 		if text is Label: text.add_theme_color_override("font_outline_color",Color(0,0,0,.85));text.add_theme_constant_override("outline_size",5)
 	# The combo meter on the right edge, under the map and timer.
+	summary_strip=label("",17,Color.WHITE)
+	summary_strip.position=Vector2(465,720)
+	summary_strip.add_theme_stylebox_override("normal",style(Color("14212c"),Color("bb9459"),6))
+	summary_strip.add_theme_color_override("font_outline_color",Color("14212c"))
+	summary_strip.add_theme_constant_override("outline_size",2)
+	summary_strip.hide()
+	root.add_child(summary_strip)
 	combo=ComboMeter.new();combo.position=Vector2(1660,470);root.add_child(combo)
 	# The co-op rescue code, centred above the interaction prompt.
 	rescue_code=RescueCode.new();rescue_code.position=Vector2(960-rescue_code.size.x*.5,610);root.add_child(rescue_code)
@@ -771,6 +779,10 @@ func update(delta: float):
 	if toast_time > 0:
 		toast_time -= delta
 		if toast_time <= 0: toast.text = ""
+	summary_strip.visible=game.journal.summary_left>0 and not _ach_note_active and _ach_note_queue.is_empty() and game.mode=="playing" and not modal.visible
+	if summary_strip.visible:
+		game.journal.summary_left-=delta
+		summary_strip.text=game.journal.summary(game,game.journal.pages.back())+"    •    Pause → Islands"
 	combo.visible=not modal.visible and game.mode=="playing";combo.tick(delta)
 	rescue_code.visible=not modal.visible and game.mode=="playing" and rescue_code.target!=0
 	tune_code.visible=not modal.visible and game.mode=="playing" and WrenchTune.active
@@ -1193,6 +1205,7 @@ func pause_menu(ended: bool = false, win: bool = false):
 		var actions=VBoxContainer.new();actions.add_theme_constant_override("separation",10);actions.custom_minimum_size.x=430;columns.add_child(actions)
 		var report=VBoxContainer.new();report.size_flags_horizontal=Control.SIZE_EXPAND_FILL;columns.add_child(report)
 		report.add_child(label("RUN REPORT  ·  "+run_report_summary(),17))
+		islands_link(report,game.journal.pages,func():pause_menu(true,win))
 		run_report_rows(report_scroll(report))
 		if game.run_recorded and game.run_active: game.career.bump("run_reports_viewed")
 		box=actions
@@ -1201,6 +1214,7 @@ func pause_menu(ended: bool = false, win: bool = false):
 	if not ended: box.add_child(button("▶  CONTINUE",close,true))
 	if not ended and not game.update.downed: box.add_child(button("▦  BLOCK DROP",block_drop_menu))
 	box.add_child(button("HERO STATS & EQUIPMENT",func():build_menu(true)))
+	if not ended: islands_link(box,game.journal.pages,pause_menu)
 	if not ended: box.add_child(button("RUN REPORT",run_report_menu))
 	if not ended: box.add_child(button("↻  NEW RUN",game.start_run))
 	box.add_child(button("★  ACHIEVEMENTS",func(): career_menu(false)))
@@ -1346,6 +1360,7 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	column.add_child(title)
 	var effect_desc=""
 	if item.kind!="weapon" and item.has("effects") and item.effects.size()>0: effect_desc=game.rules.describe(item.effects[0])
+	if item.has("deal"): effect_desc=item.terms
 	# Dare and Wild Card (big update MB) list everything a level does.
 	if item.kind=="card" and str(item.stat) in ["curse","chaos"]: effect_desc=" · ".join(item.effects.slice(1 if item.stat=="chaos" else 0).map(func(e):return game.rules.describe(e)))
 	var text=WeaponDetails.describe(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
@@ -1417,6 +1432,7 @@ func preview_offer(item: Dictionary):
 		comparison+=" · "+UpgradeFit.describe(game,item).text
 		if effect and not str(effect.key).begins_with("augment-") and not str(effect.key).begins_with("mut:"): comparison+="  ·  Current %s → %s" % [snappedf(game.stats.get(effect.key,0),.01),snappedf(candidate.get(effect.key,0),.01)]
 		if not source.is_empty() and item.tier>0 and source.has("effects") and source.effects.size()>0: comparison+="  ·  Common version: "+game.rules.describe(source.effects[0])
+	if item.has("deal"): comparison=item.terms+"    "+Bargains.preview(game,item.deal)
 	var detail=label(comparison,15,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
 
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
@@ -1576,7 +1592,7 @@ func build_menu(return_to_pause: bool=false,detailed: bool=false):
 			var entry=label(line,14,Color("9fe7ff"));entry.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(entry)
 	rows.add_child(label("OWNED ITEMS & SKILLS",18))
 	for item in game.owned:
-		icon_text_row(rows,icon_key(item),false,item.name+(" · "+game.rules.describe(item.effects[0]) if detailed else ""))
+		icon_text_row(rows,icon_key(item),false,item.name+(" · "+item.get("terms",game.rules.describe(item.effects[0])) if detailed else ""))
 	var back=button("BACK",func():pause_menu(game.run_recorded) if return_to_pause else close(),true);box.add_child(back);back.grab_focus()
 
 func run_report_summary() -> String:
@@ -1586,11 +1602,29 @@ func run_report_summary() -> String:
 		summary+=" · Score %d · Local rank #%d" % [score[0].score,game.career.data.scores.find(score[0])+1]
 	return summary
 
+func islands_link(box,pages,back):
+	if not pages.is_empty(): box.add_child(button("ISLANDS",func():island_page(pages,pages.size()-1,back)))
+
+func island_page(pages,index,back):
+	game.mode="build"
+	var page=pages[index]
+	var box=open("ISLANDS   %d / %d" % [index+1,pages.size()],game.journal.summary(game,page))
+	game.journal.render(self,page,report_scroll(box))
+	var nav=HBoxContainer.new()
+	box.add_child(nav)
+	for step in [-1,1]:
+		var move=button("PREVIOUS" if step<0 else "NEXT",func():island_page(pages,posmod(index+step,pages.size()),back))
+		nav.add_child(move)
+		move.disabled=pages.size()<2
+	var exit_button=button("BACK",back,true)
+	nav.add_child(exit_button)
+	exit_button.grab_focus()
+
 func run_report_menu():
 	game.mode="build"
 	if game.run_recorded and game.run_active: game.career.bump("run_reports_viewed")
 	var score=game.career.data.scores.filter(func(entry):return entry.id==game.run_id)
-	var box=open("RUN REPORT",run_report_summary());run_report_rows(report_scroll(box))
+	var box=open("RUN REPORT",run_report_summary());islands_link(box,game.journal.pages,run_report_menu);run_report_rows(report_scroll(box))
 	var back=button("BACK",func():pause_menu(game.run_recorded,not score.is_empty() and score[0].win),true);box.add_child(back);back.grab_focus()
 
 func run_report_rows(rows: VBoxContainer):
@@ -1600,7 +1634,7 @@ func run_report_rows(rows: VBoxContainer):
 	for entry in RunReport.ranked_damage(game):
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
-		key={"fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0"}.get(key,key)
+		key={"pet":"damage","relic_rockets":"explosion","relic_wisps":"chain","fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0"}.get(key,key)
 		if not weapon:
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)
 			if not matching.is_empty(): key=matching[0].id
@@ -1646,7 +1680,7 @@ func last_run_menu():
 	var hero_name=heroes[0].name if not heroes.is_empty() else str(run.hero).capitalize()
 	var outcome="VICTORY" if run.get("win",false) else "LEFT RUN" if run.get("abandoned",false) else "DEFEATED"
 	var summary="%s · %s · %d:%02d · Level %d · Deaths %d" % [hero_name,outcome,int(run.seconds)/60,int(run.seconds)%60,run.level,run.get("deaths",0)]
-	var box=open("LAST RUN",summary);var rows=report_scroll(box)
+	var box=open("LAST RUN",summary);islands_link(box,run.get("islands",[]),last_run_menu);var rows=report_scroll(box)
 	rows.add_child(label("%s · %d kills · %d coins · Score %d" % [run.get("date",""),run.kills,run.get("gold",0),run.score],18))
 	rows.add_child(label("%d boss phases · %d damage dealt" % [int(run.get("bossPhases",0)),int(run.get("localDamage",0))],15))
 	if int(run.get("revives",0))+int(run.get("rescues",0))>0: rows.add_child(label("♥ GOT BACK UP ×%d · ✚ FRIENDS SAVED ×%d · PARTY DAMAGE %d" % [int(run.get("revives",0)),int(run.get("rescues",0)),int(run.get("partyDamage",0))],15))
@@ -1685,6 +1719,7 @@ func settings_menu():
 	var controls=settings_section(right,"CONTROLS")
 	settings_slider(controls,"Camera speed",float(game.career.data.settings.lookSensitivity),.3,2.0,func(value): game.career.data.settings.lookSensitivity=value;game.career.dirty=true)
 	settings_toggle(controls,"Invert camera",bool(game.career.data.settings.invertLook),func(value): game.career.data.settings.invertLook=value;game.career.dirty=true)
+	settings_toggle(controls,"Reduce blackout",bool(game.career.data.settings.get("reduceEffects",false)),func(value): game.career.data.settings.reduceEffects=value;game.career.dirty=true)
 	settings_toggle(controls,"Vibration",bool(game.career.data.settings.rumble),func(value): game.career.data.settings.rumble=value;game.career.dirty=true;game.vibrate(.4,.3,.25) if value else null)
 	settings_row(controls,"Keys & buttons",button("Remap",bindings_menu))
 	var look=settings_section(right,"LOOK")

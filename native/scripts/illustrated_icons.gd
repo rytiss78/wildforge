@@ -34,6 +34,7 @@ const POWERS = {
 }
 
 static func texture(key: String, weapon: bool=false) -> Texture2D:
+	if key.begins_with("deal-"): key=Bargains.LIST[key.trim_prefix("deal-")][1]
 	var path="res://assets/illustrated/weapon-icons/"+key+".png" if weapon else "res://assets/illustrated/content/"+key+".svg"
 	if not ResourceLoader.exists(path): path="res://assets/illustrated/effects/"+key+".svg"
 	if not ResourceLoader.exists(path):

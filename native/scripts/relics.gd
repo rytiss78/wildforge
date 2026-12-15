@@ -118,7 +118,7 @@ static func killed(g,enemy: Dictionary):
 	g.relic.kills=int(g.relic.get("kills",0))+1
 	if s(g,"relicTrophy")>0: g.relic.trophy=int(g.relic.get("trophy",0))+1
 	if s(g,"relicStew")>0 and float(g.relic.get("stew",0.0))<100.0*s(g,"relicStew"):
-		g.relic.stew=float(g.relic.get("stew",0.0))+.5;g.stats.maxHp+=.5;g.hp+=.5
+		g.relic.stew=float(g.relic.get("stew",0.0))+.5;g.stats.maxHp+=.5*Bargains.capacity(g.deals);g.hp+=.5*Bargains.capacity(g.deals)
 	var p: Vector3=enemy.node.position
 	if g.rules.rng.randf()<s(g,"relicTwin"): g.spawn_pickup(p+Vector3(.6,.4,0),"xp",float(enemy.get("xp_reward",3.0)))
 	if g.rules.rng.randf()<s(g,"relicRockets"): seek(g,p,3,g.stats.damage*6.0,"explosion",Color("ff9a4a"))
@@ -131,8 +131,8 @@ static func seek(g,from: Vector3,count: int,damage: float,cause: String,color: C
 	for target in targets.slice(0,count):
 		var to: Vector3=target.node.position+Vector3.UP*.8
 		for k in range(4): g.burst(from.lerp(to,(k+1)/4.0)+Vector3.UP*(.8+sin((k+1)/4.0*PI)*1.2),color,2)
-		if cause=="explosion": g.damage_area(target.node.position,2.5,damage,"explosion")
-		else: g.hurt_enemy(target,damage,cause)
+		if cause=="explosion": g.damage_area(target.node.position,2.5,damage,"explosion",{},"effect:relic_rockets")
+		else: g.hurt_enemy(target,damage,cause,"effect:relic_wisps")
 
 # Called when hurt, before the damage lands. Returns the damage still taken.
 static func hurt(g,amount: float,source: Vector3) -> float:

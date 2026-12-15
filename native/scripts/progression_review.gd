@@ -65,11 +65,37 @@ static func run(game):
 	game.hurt_enemy(enemy,50,"hit","gun")
 	checks.credited_not_overkill=is_equal_approx(game.damage_sources.get("gun",0),10) and is_equal_approx(game.update.run_damage,10)
 	checks.kill_types=game.kill_types.values().reduce(func(a,b):return a+b,0)==game.kills
-	game.elapsed=120;game.gold=55;game.record_run(false)
+	game.elapsed=120;game.gold=55
+	game.mode="playing";game.invulnerable=0;game.stats.dodge=0;game.shield_hp=12
+	game.take_damage(5)
+	checks.shield_only=game.journal.current.shield==5 and game.journal.current.hp==0
+	game.invulnerable=0;game.take_damage(10);game.heal(10,false)
+	checks.same_frame=game.journal.current.hp>0 and game.journal.current.heal>0
+	game.enter_realm(1);game.record_run(false)
 	var loaded=CareerProfile.new(game.rules.data,true)
 	checks.persisted=loaded.data.scores.any(func(r):return r.id==game.run_id and r.get("damageSources",{}).get("gun",0)==10 and not r.get("killTypes",{}).is_empty())
 	game.hud.run_report_menu();checks.recap_capture=await capture(game,"recap")
 	checks.recap_detail=game.career.data.total.get("run_reports_viewed",0)==1 and game.hud.modal.find_children("*","Label",true,false).any(func(node):return node.text.contains("BOSS PHASES") and node.text.contains("DAMAGE"))
+	var pages=loaded.data.lastRun.islands
+	checks.pages=pages.size()==2 and pages[0].clear and not pages[1].clear and pages[0].start+pages[0].earned-pages[0].spent==pages[0].gold
+	for action in ["ISLANDS","PREVIOUS","NEXT","BACK","ISLANDS","PREVIOUS"]:
+		var buttons=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text==action)
+		if buttons.is_empty(): checks.navigation=false;break
+		buttons[0].pressed.emit()
+		await game.get_tree().process_frame
+	checks.island_capture=await capture(game,"island")
+	game.hud.controller_move(Vector2.LEFT)
+	game.hud.controller_accept()
+	await game.get_tree().process_frame
+	checks.controller_page=game.hud.modal.find_children("*","Label",true,false).any(func(l):return l.text.contains("2 / 2"))
+	game.hud.last_run_menu()
+	await game.get_tree().process_frame
+	var links=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text=="ISLANDS")
+	checks.last_pages=not links.is_empty()
+	if not links.is_empty():
+		links[0].pressed.emit()
+		await game.get_tree().process_frame
+		checks.last_unfinished=game.hud.modal.find_children("*","Label",true,false).any(func(l):return l.text.contains("unfinished"))
 	# The end-of-run window carries the report beside its buttons (October 25).
 	game.hud.pause_menu(true);checks.game_over_capture=await capture(game,"game-over")
 	var over_labels=game.hud.modal.find_children("*","Label",true,false)

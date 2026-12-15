@@ -100,7 +100,10 @@ func score(run: Dictionary):
 	run.date = Time.get_datetime_string_from_system()
 	run.player = data.settings.name
 	data.lastRun=run.duplicate(true)
-	data.scores.append(run)
+	# Detailed island pages belong to Last Run. Keep the 100-score table compact.
+	var entry=run.duplicate()
+	entry.erase("islands")
+	data.scores.append(entry)
 	data.scores.sort_custom(func(a,b): return a.score > b.score)
 	if data.scores.size() > 100: data.scores.resize(100)
 	if run.win:

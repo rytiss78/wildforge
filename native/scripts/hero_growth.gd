@@ -35,5 +35,5 @@ static func sync(g):
 	while int(g.hero_growth)<int(g.level):
 		g.hero_growth=int(g.hero_growth)+1
 		var max_hp=float(g.stats.maxHp)
-		g.rules.apply_effects(g.stats,step(g.hero,int(g.hero_growth)))
+		Bargains.apply(g,step(g.hero,int(g.hero_growth)))
 		if g.stats.maxHp>max_hp: g.hp=minf(g.stats.maxHp,g.hp+g.stats.maxHp-max_hp)

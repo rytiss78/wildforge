@@ -87,7 +87,7 @@ static func take(g,item: Dictionary):
 	item.taken=true
 	var data=entry(item.id);found.append(item.id)
 	var effects=data.effects.map(func(e):return {"key":e[0],"amount":e[1],"mode":e[2]})
-	if not effects.is_empty(): g.rules.apply_effects(g.stats,effects)
+	if not effects.is_empty(): Bargains.apply(g,effects)
 	if item.id=="heart": g.hp=minf(g.stats.maxHp,g.hp)
 	if is_instance_valid(item.node):
 		g.burst(item.node.position+Vector3.DOWN*1.3,Color(data.color),14);item.node.queue_free()

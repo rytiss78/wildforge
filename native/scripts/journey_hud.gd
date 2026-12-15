@@ -7,6 +7,20 @@ func _draw():
 		draw_style_box(game.hud.style(Color("17293d"),Color("d6b474"),12),Rect2(32,380,680,70))
 		draw_string(font,Vector2(48,408),str(game.events.get("announcement","")),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdf9a"))
 		draw_string(font,Vector2(48,435),str(game.events.get("announcement_detail","")),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("fff8de"))
+	if game.events.get("deal_clock",false) or game.events.get("deal_disaster",false):
+		var penalties=[]
+		if game.events.get("deal_clock",false): penalties.append("+20% enemy speed")
+		if game.events.get("deal_disaster",false): penalties.append("+35% spawns")
+		draw_style_box(game.hud.style(Color("362742"),Color("bb9459"),5),Rect2(32,238,340,30))
+		draw_string(font,Vector2(42,259),"  ·  ".join(penalties),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("ffdf9a"))
+	if game.events.has("rush") or game.events.has("rush_next"):
+		var active=game.events.has("rush")
+		var title=game.events.get("rush",game.events.get("rush_next",""))
+		var end=game.events.get("swarm_until",0) if active else game.events.rush_start
+		var text=("%s   %ds" if active else "%s in %ds") % [title,maxi(0,ceili(end-game.realm_time))]
+		if active and game.events.get("targets",0)>0: text+="   ×%d" % game.events.targets
+		draw_style_box(game.hud.style(Color("362742"),Color("e38d6c"),5),Rect2(32,332,340,30))
+		draw_string(font,Vector2(42,354),text,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("ffdf9a"))
 	if game.events.get("eclipse",false):
 		draw_style_box(game.hud.style(Color("592e47"),Color("e38d6c"),5),Rect2(32,332,310,30))
 		var stage=maxi(1,int(game.events.get("eclipse_stage",1)))

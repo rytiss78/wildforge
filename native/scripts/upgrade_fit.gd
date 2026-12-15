@@ -39,6 +39,7 @@ static func for_key(game,key: String) -> Dictionary:
 	return {"useful":false,"text":"NO CURRENT BENEFIT · needs "+requires}
 
 static func describe(game,item: Dictionary) -> Dictionary:
+	if item.has("deal"): return {"useful":Bargains.valid(item.deal,game.hero,game.equipped,game.stats,game.deals),"text":item.terms}
 	if item.get("kind","")=="mutation":
 		var definition=MutationBook.entry(str(item.id).trim_prefix("mut:"))
 		var level=int(game.mutations.get(definition.get("id",""),0))

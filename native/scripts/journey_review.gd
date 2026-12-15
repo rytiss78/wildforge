@@ -99,7 +99,56 @@ static func run(game):
 	game.camera.look_at(game.player.position+Vector3.UP)
 	checks.rank_capture=await capture(game,"rank")
 	game.events.guardian_defeated=true;game.Journey.activate(game);checks.final_portal=game.realm==RealmWorld.ARENA and game.events.get("final_arena",false) and game.mode!="ended"
+	await rushes(game,checks)
 	print("JOURNEY_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
+
+static func rushes(g,checks):
+	g.enter_realm(0)
+	g.mode="playing"
+	g.realm_time=140;g.update_events()
+	checks.clover_plain=not g.events.has("rush_next")
+	for id in g.Rushes.HINTS:
+		if id=="Giant Invasion": g.enter_realm(3)
+		if id=="Elite Night": g.enter_realm(0)
+		g.clear_entities()
+		g.events={"warn_one":true,"boss_one":true,"warn_swarm":true,"swarm_one":true}
+		g.realm_time=220
+		g.last_rush=""
+		for seed_id in range(500):
+			g.seed_value=seed_id
+			g.events.erase("warn_swarm_two")
+			g.update_events()
+			if g.events.get("rush_next","")==id: break
+		g.realm_time=250;g.update_events()
+		var active=g.events.get("rush","")==id
+		g.spawn_clock=0;g.update_combat(.05)
+		if g.enemies.is_empty(): checks[id]=false;continue
+		var enemy=g.enemies.front()
+		var point=enemy.node.position
+		g.camera.position=point+Vector3(5,4,8);g.camera.look_at(point+Vector3.UP*enemy.height*.5)
+		if id in ["Treasure Rush","Blackout","Giant Invasion","Double Trouble"]: checks["capture_"+id]=await capture(g,id.replace(" ","-"))
+		match id:
+			"Treasure Rush":
+				g.kill_enemy(enemy,"hit");g.kill_enemy(enemy,"hit")
+				active=active and g.events.rush_gold==15
+			"Double Trouble": active=active and enemy.node.has_meta("echo") and not enemy.boss
+			"Elite Night": active=active and enemy.elite
+			"Blood Moon":
+				enemy.hp=enemy.maxHp*.5
+				g.Rushes.tick(g,enemy,1.)
+				active=active and is_equal_approx(enemy.hp,enemy.maxHp*.52)
+			"Blackout": active=active and g.has_meta("dark_rush")
+			"Stampede": active=active and g.enemies.any(func(e):return e.node.has_meta("rush_speed"))
+			"Giant Invasion": active=active and enemy.node.get_child(0).shape.radius>=enemy.radius-.001
+		g.realm_time=275;g.update_events()
+		checks[id]=active and not g.events.has("rush") and not g.has_meta("dark_rush") and g.events.warn_two
+	# Clearing the encounter also removed the portal. Exercise the real portal in a fresh realm.
+	g.enter_realm(0)
+	g.events={"rush":"Blackout","rush_gold":0}
+	g.realm_bosses=2
+	g.Rushes.lighting(g)
+	g.Journey.activate(g)
+	checks.guardian_cancels=g.events.get("guardian_summoned",false) and not g.events.has("rush") and not g.has_meta("dark_rush")
 
 static func guardian_phases(g,guardian,checks):
 	g.camera.position=g.player.position+Vector3(0,14,12)

@@ -287,10 +287,34 @@ static func run(game):
 	# Dyleris' reworked shelf (December 6): icon rows, gold counter, price tags.
 	game.update.realm_started()
 	game.gold=250
-	game.update.merchant_menu()
+	game.player.position=game.update.merchant.position
+	game.update.interact()
+	await game.get_tree().process_frame
 	var shelf_tags=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text.ends_with("COINS"))
-	okay=expect(game.update.stock.size()==3 and shelf_tags.size()==3,"merchant shelf shows three price tags") and okay
+	okay=expect(game.update.stock.size()==3 and shelf_tags.size()==4,"three normal prices and one fixed legendary price") and okay
 	okay=expect(await capture(game,"merchant"),"merchant shelf capture") and okay
+	var held=game.update.merchant_item(0,game.equipped).id
+	for action in ["LOCK","REROLL   10","LEAVE","REOPEN","RELEASE","SELL / RECYCLE","BACK"]:
+		if action=="REOPEN": game.update.interact()
+		else:
+			var matches=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text==action and not b.disabled)
+			if matches.is_empty(): okay=expect(false,"merchant "+action);break
+			matches[0].pressed.emit()
+		await game.get_tree().process_frame
+	okay=expect(game.gold==240 and game.update.merchant_item(0,game.equipped).id==held,"reservation retained") and okay
+	var bargain=game.update.merchant_item(3,game.equipped)
+	var amount=game.update.merchant_price(3)
+	var before_sale=game.gold
+	for action in ["BUY LEGENDARY","SELL / RECYCLE","SELECT","CANCEL","SELECT","CONFIRM SALE","BACK"]:
+		var buttons=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return not b.disabled)
+		var match_action=buttons.filter(func(b):return b.name=="Purchase3" if action=="BUY LEGENDARY" else b.text.begins_with(bargain.name+"    +") if action=="SELECT" else b.text==action)
+		if match_action.is_empty(): okay=expect(false,"salvage "+action);break
+		match_action[0].grab_focus()
+		game.hud.controller_accept()
+		await game.get_tree().process_frame
+		if action=="CANCEL": okay=expect(game.deals.has(bargain.deal) and game.gold==before_sale-amount,"cancel keeps bargain") and okay
+		if action=="SELECT": okay=expect(await capture(game,"confirm-sale"),"sale preview") and okay
+	okay=expect(not game.deals.has(bargain.deal) and game.gold>before_sale-amount and game.gold<before_sale and game.update.shelf.sold.has(3),"salvage payout and sold state") and okay
 	game.hud.close()
 	game.hud.pause_menu();okay=expect(await capture(game,"pause"),"ui assertion 106") and okay
 	game.hud.pause_menu(true);okay=expect(await capture(game,"ended"),"ui assertion 107") and okay

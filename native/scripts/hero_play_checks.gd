@@ -368,9 +368,84 @@ static func run(game: Node3D) -> Dictionary:
 	ClutchPlay.ammo=ClutchPlay.MAG;ClutchPlay.reload_left=0.0
 	ClutchPlay.reset()
 	check_recovery(game,checks)
+	check_progression(game,checks)
 	game.clear_entities()
 	game.select_hero(saved_hero)
 	return checks
+
+static func check_progression(g,checks):
+	use(g,"white-supra")
+	var shop=g.update
+	g.gold=1000
+	g.player.position=shop.merchant.position
+	shop.interact()
+	shop.shop_action("lock",1)
+	var held=shop.merchant_item(1,g.equipped)
+	var cost=shop.merchant_price(1)
+	for i in range(5): shop.shop_action("roll",0)
+	checks.escalating_cost=g.gold==770 and shop.shelf.cost()==80
+	g.enter_realm(1);g.mode="merchant"
+	checks.reserve_travel=shop.merchant_price(1)==cost and shop.merchant_item(1,g.equipped)==held and shop.shelf.cost()==10
+	shop.purchase(1);shop.purchase(1)
+	checks.reserved_once=g.gold==770-cost and shop.shelf.locked==-1
+	var legend=shop.merchant_item(3,g.equipped)
+	var coins=g.gold
+	g.gold=0;shop.purchase(3)
+	checks.empty_wallet=not shop.shelf.sold.has(3)
+	g.gold=coins;shop.purchase(3)
+	checks.fixed_legend=shop.shelf.sold.has(3) and g.deals.has(legend.deal)
+	if checks.fixed_legend: shop.sell(g.owned.back())
+	var turret=g.rules.data.weapons.filter(func(w):return w.id=="turret")[0].duplicate(true)
+	turret.kind="weapon";turret.strength=1.0;g.equip_weapon(turret)
+	var deployed=g.equipped.back().node
+	shop.sell(g.equipped.back())
+	checks.sell_turret=is_instance_valid(deployed) and deployed.is_queued_for_deletion() and not g.equipped.any(func(w):return w.id=="turret")
+	var base=g.stats.armor
+	shop.grant({"id":"test","name":"Armor","kind":"item","family":"Test","effects":[{"key":"armor","amount":3.0}]})
+	g.stats.armor+=5
+	shop.sell(g.owned.back())
+	checks.recycle_stack=g.stats.armor==base+5
+	g.stats.shield=40;g.stats.regen=2;g.stats.lifesteal=0
+	var max_hp=g.stats.maxHp
+	var initial=g.stat("damage")
+	var speed=g.stat("speed")
+	var armor=g.stat("armor")
+	var rate=g.stat("rate")
+	var luck=g.stat("luck")
+	for id in Bargains.LIST:
+		var item=Bargains.make(id)
+		shop.grant(item)
+		match id:
+			"glass": checks.glass=is_equal_approx(g.stat("damage"),initial*2) and is_equal_approx(g.stats.maxHp,max_hp*.6) and g.hp<=g.stats.maxHp
+			"crown": checks.crown=is_equal_approx(g.stat("speed"),speed*.75) and g.stat("armor")==armor+30
+			"heart": checks.heart=is_equal_approx(g.stat("damage"),initial*.75)
+			"blood": checks.blood=g.stat("regen")==0 and g.stat("lifesteal")>=.15
+			"engine": checks.engine=g.stat("rate")>rate
+			"battery":
+				g.mode="playing";g.shield_hp=10;g.shield_delay=0;g._physics_process(1./60.)
+				checks.battery=is_equal_approx(g.stats.maxHp,max_hp*.7) and is_equal_approx(g.shield_hp,10.+8./60.)
+				g.mode="merchant"
+			"clock": checks.clock_penalty=g.events.deal_clock
+			"disaster": checks.disaster=g.stat("luck")>luck and g.events.deal_disaster
+		var hp=g.hp
+		shop.sell(item)
+		checks["undo_"+id]=not g.deals.has(id) and is_equal_approx(g.stats.maxHp,max_hp) and g.hp==hp
+	g.offer_kind="item";g.offer_source="chest";g.offer_elite=true
+	var choices=[]
+	for roll in range(75):
+		g.offer_rerolls=roll
+		choices=g.roll_offers()
+		if choices.size()>1 and choices.back().has("deal"): break
+	checks.chest_option=choices.size()>1 and choices.back().has("deal") and not choices.front().has("deal")
+	if checks.chest_option:
+		g.mode="offer";g.offers=choices;g.choose_offer(choices.size()-1)
+		checks.chest_granted=g.deals.has(choices.back().deal)
+	checks.no_bubble_cost=not Bargains.valid("glass","bathtub",g.equipped,g.stats,{})
+	g.mode="playing";g.clear_entities();g.spawn_enemy(12)
+	var enemy=g.enemies.back()
+	enemy.hp=7
+	g.hurt_enemy(enemy,100,"hit","pet")
+	checks.pet_effective=g.journal.current.damage.get("pet",0)==7
 
 static func check_recovery(game,checks):
 	use(game,"white-supra")

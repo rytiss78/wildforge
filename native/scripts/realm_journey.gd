@@ -25,6 +25,7 @@ static func on_kill(g,enemy: Dictionary):
 
 static func reward(g):
 	var coins=15+5*g.realm
+	g.journal.wallet_reason="Trial"
 	g.gold+=coins
 	g.update.run_coins+=coins
 	g.sound.effect("coin")
@@ -92,6 +93,7 @@ static func activate(g):
 	var before=g.enemies.size();g.spawn_enemy(15,true,g.gate_position,true)
 	if g.enemies.size()==before: g.hud.tell("The portal is obstructed. Move into open ground and try again.");return
 	var enemy=g.enemies[-1];enemy.guardian=true;enemy.maxHp*=1.6;enemy.hp=enemy.maxHp;enemy.damage*=1.2
+	g.Rushes.expire(g)
 	g.events.guardian_summoned=true;g.events.guardian_attack=g.realm_time+4;g.events.guardian_stage=1
 	g.gate.get_meta("marker").text="GUARDIAN AWAKENED"
 

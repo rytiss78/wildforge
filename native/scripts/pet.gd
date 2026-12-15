@@ -327,7 +327,7 @@ func perform(job: String):
 
 func bite():
 	var damage=BITE[stage]*(1.0+float(game.tier)*.6)
-	game.hurt_enemy(target,damage,"melee")
+	game.hurt_enemy(target,damage,"melee","pet")
 	game.burst(position,Color("ff8ac6"),6)
 	work=BITE_EVERY[stage];target={};state="follow"
 

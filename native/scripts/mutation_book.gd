@@ -182,10 +182,10 @@ static func take(g,item: Dictionary):
 	g.mutations[id]=int(g.mutations.get(id,0))+1
 	if g.mutations[id]==1:
 		for key in definition.get("stats",{}):
-			g.rules.apply_effects(g.stats,[{"key":key,"amount":definition.stats[key],"mode":"multiply"}])
+			Bargains.apply(g,[{"key":key,"amount":definition.stats[key],"mode":"multiply"}])
 			if key=="maxHp": g.hp=minf(g.hp,g.stats.maxHp)
 	if g.mutations.has("wild_vigor"):
-		g.stats.maxHp+=10;g.heal(25)
+		g.stats.maxHp+=10*Bargains.capacity(g.deals);g.heal(25)
 	g.update_hero_vitals()
 
 static func reset(g):

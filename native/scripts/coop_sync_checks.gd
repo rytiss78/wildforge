@@ -38,6 +38,31 @@ static func run(game: Node3D) -> Dictionary:
 	var live=coop.pose();live.mode="playing"
 	coop.receive(77,live)
 	checks.coop_start_resumes_when_loaded=int(live.run)==game.seed_value and not coop.frozen() and str(coop.members[77].get("mode",""))=="playing"
+	# Two guests can take the same slot. A repeat receipt must never double-charge.
+	var shop=game.update
+	for peer in [77,78]:
+		var data={"mode":"playing","position":coop.array(shop.merchant.position),"hp":100,"gold":500,"hero":game.hero.id,"stats":game.stats.duplicate(),"weapons":live.weapons}
+		coop.members[peer]=data
+		var stock=shop.guest_shelf(peer)
+		var purchase={"type":"big_action","action":"purchase","index":1,"rev":0,"price":stock.price(game,1,data.stats),"offer":stock.offer(game,1,data.weapons,game.hero,data.stats,[]).id,"realm":game.realm,"banished":[]}
+		purchase.price+=1
+		coop.receive(peer,purchase)
+		checks["reject_price_"+str(peer)]=data.gold==500 and stock.revision==0
+		purchase.price-=1
+		coop.receive(peer,purchase);coop.receive(peer,purchase)
+		checks["personal_stock_"+str(peer)]=data.gold==500-purchase.price and stock.sold.has(1) and stock.revision==1
+	shop.shelf.votes.clock=true
+	shop.guest_shelf(77).votes.clock=true
+	checks.vote_waits=not shop.agreed("clock")
+	shop.guest_shelf(78).votes.clock=true
+	checks.vote_all=shop.agreed("clock")
+	var victim=game.enemies.front()
+	victim.hp=7;victim.hit_owner=77;victim.erase("modifier")
+	game.hurt_enemy(victim,100,"hit","pet")
+	var credit=game.journal.member(game,77)
+	shop.remap_peer_id(77,79)
+	checks.guest_damage=credit.damage==7 and credit.kills==1 and is_same(credit,game.journal.member(game,79))
+	checks.merchant_rejoin=shop.guest_shelf(79).revision==1 and shop.guest_shelf(79).sold.has(1)
 	if coop.avatars.has(77): coop.avatars[77].queue_free();coop.avatars.erase(77)
 	for turret in coop.turret_models.values(): turret.queue_free()
 	coop.turret_models.clear()

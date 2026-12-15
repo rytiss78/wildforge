@@ -11,6 +11,9 @@ var rescue_progress={}
 var downed_ids={}
 var merchant: Node3D
 var merchant_position=Vector3.ZERO
+const Shelf=preload("res://scripts/dyleris_shelf.gd")
+var shelf=Shelf.new()
+var guests={}
 var stock=[]
 var purchased={}
 var pending_purchase=-1
@@ -45,6 +48,7 @@ var mimic_clock=0.0
 func setup(owner_game): game=owner_game
 
 func new_run():
+	shelf=Shelf.new();guests.clear()
 	game.rules.banished.clear();game.rules.no_weapons=false;downed=false;downed_ids.clear();rescue_progress.clear()
 	run_damage=0;party_damage=0;run_xp=0;run_coins=0;run_revives=0;run_rescues=0;memories.clear();quip_times.clear();quip_clock=0
 	if is_instance_valid(magnet_node): magnet_node.queue_free();magnet_node=null
@@ -56,7 +60,7 @@ func realm_started():
 	if downed: game.hp=game.stats.maxHp*.4;game.invulnerable=3
 	for node in [merchant,beacon]:
 		if is_instance_valid(node): node.queue_free()
-	merchant=null;beacon=null;stock.clear();purchased.clear();beacon_claimed.clear()
+	merchant=null;beacon=null;stock=[];purchased.clear();beacon_claimed.clear()
 	if is_instance_valid(magnet_node): magnet_node.queue_free();magnet_node=null
 	magnet_turrets=[];magnet_active=false;magnet_spent=false;magnet_hold=0.0
 	banish_charges=5;pending_purchase=-1;downed=false;downed_ids.clear();rescue_progress.clear()
@@ -82,21 +86,10 @@ func realm_started():
 	crash_position=Vector3(cos(cangle),0,sin(cangle))
 	crash_position*=minf(300.0,game.world.shore_radius(crash_position*300.0)-RealmWorld.RIM_START-20.0)
 	crash_position.y=game.world.height_at(crash_position.x,crash_position.z)
-	# Catalog-only stock; each purchase has one positive bonus. Different realms visit once.
-	var pools=game.rules.data.loot.filter(func(i):return i.kind=="item")
-	var offered_families={}
-	for i in range(3):
-		var item=pools[rng.randi_range(0,pools.size()-1)].duplicate(true)
-		# Dyleris sells variety (user rework): no two offers from one family.
-		var tries=0
-		while tries<40 and offered_families.has(str(item.family)):
-			item=pools[rng.randi_range(0,pools.size()-1)].duplicate(true);tries+=1
-		offered_families[str(item.family)]=true
-		item.effects=[item.effects[0]];item.tier=1;item.strength=2.0;item.effects[0].amount*=2
-		item.name=item.title
-		stock.append(item)
-	var weapon=game.rules.data.weapons[rng.randi_range(0,game.rules.data.weapons.size()-1)].duplicate(true)
-	weapon.kind="weapon";weapon.tier=1;weapon.strength=2.0;stock[0]=weapon
+	shelf.travel(game)
+	stock=shelf.slots
+	for s in guests.values(): s.travel(game)
+	sync_deals()
 	# Inside the playable ground: at 310 m it could sit past the edge of a
 	# smaller island, and "Signal Served" could not be earned there.
 	angle+=1.9;beacon_position=Vector3(cos(angle),0,sin(angle))
@@ -297,79 +290,238 @@ func crash_broadcast(message: Dictionary):
 func merchant_menu():
 	quip("discovery")
 	game.mode="merchant"
-	# The shop is Dyleris now (user, November 2): talking to him also reveals
-	# where three dropai lie hidden under this island.
-	var first_talk=Dropai.reveal(game)
-	var box=game.hud.open("DYLERIS","Three dropai lie under this island, free for whoever goes down for them · marked on your map" if first_talk or not Dropai.hidden.is_empty() else "One positive purchase per offer · coins stay yours")
-	# Reworked shelf (user): every offer is a row with its picture, a plain
-	# description and a price tag, under a gold counter Dyleris can see too.
-	var top=HBoxContainer.new();top.add_theme_constant_override("separation",20);box.add_child(top)
-	top.add_child(game.hud.label("YOUR COINS  "+str(game.gold),20,ThemeTokens.STAR_GOLD))
-	var discount=float(game.stats.get("discount",0.0))
-	if discount>0.0: top.add_child(game.hud.label("Dyleris trusts you: -%d%% on everything" % roundi(discount*100),16))
-	var focus_target: Button=null
-	for i in range(stock.size()):
+	var first=Dropai.reveal(game)
+	var box=game.hud.open("DYLERIS    ·    %d COINS" % game.gold,"Three dropai marked on your map   ·   Reserve one offer through travel" if first else "Reserve one offer through travel   ·   Legendary bargains never reroll")
+	box.add_theme_constant_override("separation",16)
+	var focus_target=null
+	for i in range(4):
 		var item=merchant_item(i,game.equipped)
 		var price=merchant_price(i)
-		var sold=purchased.has(str(game.coop.local_id)+":"+str(i)) or pending_purchase>=0
-		var row=HBoxContainer.new();row.add_theme_constant_override("separation",16);box.add_child(row)
+		var sold=shelf.sold.has(i)
+		var valid=shelf.available(game,item,game.equipped,game.hero,game.stats,game.rules.banished)
+		var consent=agreed(item.get("deal",""))
+		var panel=PanelContainer.new()
+		var surface=game.hud.menu_style(Color("282316") if i==3 else ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_GOLD if i==3 else ThemeTokens.MENU_BORDER,12)
+		surface.content_margin_left=16;surface.content_margin_right=16
+		surface.content_margin_top=12;surface.content_margin_bottom=12
+		panel.add_theme_stylebox_override("panel",surface)
+		box.add_child(panel)
+		var row=HBoxContainer.new();row.add_theme_constant_override("separation",20);panel.add_child(row)
 		var icon=PowerIcon.new()
-		icon.key=str(item.id);icon.weapon_icon=str(item.kind)=="weapon"
+		icon.key=str(item.get("id","luck"));icon.weapon_icon=item.get("kind","")=="weapon"
 		icon.custom_minimum_size=Vector2(76,76);row.add_child(icon)
-		var col=VBoxContainer.new();col.size_flags_horizontal=Control.SIZE_EXPAND_FILL;col.add_theme_constant_override("separation",2);row.add_child(col)
-		var head=str(item.name)
-		if str(item.kind)!="weapon" and str(item.get("family",""))!="": head+=" · "+str(item.family)
-		col.add_child(game.hud.label(head,18))
-		col.add_child(game.hud.label(str(WeaponDetails.describe(item.id) if item.kind=="weapon" else game.rules.describe(item.effects[0])),15))
-		var button=game.hud.button("SOLD OUT" if sold else "%d COINS" % price,func():purchase(i),not sold and game.gold>=price)
-		button.disabled=sold or game.gold<price
-		button.custom_minimum_size=Vector2(230,64);row.add_child(button)
-		if focus_target==null and not button.disabled: focus_target=button
-	box.add_child(game.hud.button("LEAVE",game.hud.close))
-	if focus_target!=null: focus_target.grab_focus()
+		var col=VBoxContainer.new();col.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(col)
+		col.alignment=BoxContainer.ALIGNMENT_CENTER
+		col.add_child(game.hud.label(("★ LEGENDARY    " if i==3 else "")+item.get("name","No compatible offer"),19,ThemeTokens.STAR_GOLD if i==3 else ThemeTokens.MENU_TEXT))
+		if not item.is_empty():
+			var desc=preview(item)
+			var line=game.hud.label(desc,15)
+			line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(line)
+		if i<3 and not sold:
+			var lock=game.hud.button("RELEASE" if shelf.locked==i else "LOCK",func():shop_action("lock",i))
+			lock.disabled=pending_purchase>=0 or shelf.locked!=i and (not valid or shelf.locked>=0)
+			row.add_child(lock)
+		var caption="SOLD" if sold else "INCOMPATIBLE" if not valid else "NEEDS PARTY VOTE" if not consent else "%d COINS" % price
+		if not sold and valid and consent and game.gold<price: col.add_child(game.hud.label("Need %d more coins" % (price-game.gold),14,ThemeTokens.STAR_GOLD))
+		var buy=game.hud.button(caption,func():purchase(i),true)
+		buy.name="Purchase"+str(i)
+		buy.disabled=sold or not valid or not consent or pending_purchase>=0 or game.gold<price
+		buy.custom_minimum_size=Vector2(210,60);row.add_child(buy)
+		if not buy.disabled and focus_target==null: focus_target=buy
+	var actions=HBoxContainer.new();box.add_child(actions)
+	actions.add_theme_constant_override("separation",14)
+	var roll=game.hud.button("REROLL   %d" % shelf.cost(),func():shop_action("roll",0))
+	roll.disabled=pending_purchase>=0 or game.gold<shelf.cost() or shelf.replacements(game,game.equipped,game.hero,game.stats,game.rules.banished).is_empty()
+	actions.add_child(roll)
+	var sell=game.hud.button("SELL / RECYCLE",sell_menu)
+	sell.disabled=pending_purchase>=0
+	actions.add_child(sell)
+	if game.coop.active:
+		for id in Bargains.SHARED:
+			var vote=game.hud.button(("✓ " if shelf.votes.has(id) else "ALLOW ")+Bargains.LIST[id][0],func():vote_deal(id))
+			vote.tooltip_text=Bargains.LIST[id][2]
+			actions.add_child(vote)
+		box.add_child(game.hud.label("Voting allows faster enemies (Clock) or extra spawns (Disaster) for everyone. All players must agree.",15))
+	var leave=game.hud.button("LEAVE",game.hud.close)
+	actions.add_child(leave)
+	(focus_target if focus_target!=null else leave).grab_focus()
+
+func preview(item):
+	if item.has("deal"): return item.terms+"\n"+Bargains.preview(game,item.deal)
+	if item.kind=="weapon":
+		var same=game.equipped.filter(func(w):return w.id==item.id)
+		var change="New weapon" if same.is_empty() else "Rank %d → %d    ·    Power %.2f → %.2f" % [same[0].rank,same[0].rank+1,same[0].power,same[0].power+item.strength*.3]
+		return change+"    ·    "+WeaponDetails.describe(item.id)
+	var after=game.stats.duplicate(true)
+	game.rules.apply_effects(after,item.effects)
+	var effect=item.effects[0]
+	var current=Bargains.adjust(game.deals,effect.key,game.stats.get(effect.key,0))
+	var next=Bargains.adjust(game.deals,effect.key,after.get(effect.key,0))
+	return game.rules.describe(effect)+"    %.2f → %.2f" % [current,next]
+
+func shop_stats():
+	var stats=game.stats.duplicate()
+	stats.luck=game.stat("luck")
+	return stats
 
 func merchant_price(i: int) -> int:
-	# Reworked shelf: realm depth and slot order set the base, the weapon slot
-	# is the premium one, and Dyleris' discount (ledger, cards) cuts up to 60%.
-	var premium=15 if i==0 else 0
-	return roundi((30+game.tier*12+i*12+premium)*(1.0-minf(.6,float(game.stats.get("discount",0.0)))))
+	return shelf.price(game,i,shop_stats())
 
 func merchant_item(i: int,weapons: Array) -> Dictionary:
-	var item=stock[i].duplicate(true)
-	if item.kind!="weapon" and game.rules.banished.has(item.effects[0].key):
-		item=game.rules.data.weapons.filter(func(w):return w.id==game.hero.weapon)[0].duplicate(true);item.kind="weapon";item.tier=1;item.strength=2.0
-	if item.kind=="weapon" and game.rules.no_weapons:
-		var cards=game.rules.offers("skill",0.0)
-		if not cards.is_empty(): return cards[0]
-	if item.kind=="weapon" and weapons.size()>=3 and not weapons.any(func(w):return w.id==item.id):
-		item=game.rules.data.weapons.filter(func(w):return w.id==weapons[0].id)[0].duplicate(true)
-		item.kind="weapon";item.tier=1;item.strength=2.0
-	return item
+	return shelf.offer(game,i,weapons,game.hero,game.stats,game.rules.banished)
 
 func purchase(i: int):
-	if game.mode!="merchant" or pending_purchase>=0 or i<0 or i>=stock.size() or game.gold<merchant_price(i): return
+	shop_action("purchase",i)
+
+func shop_action(action,i):
+	if game.mode!="merchant" or pending_purchase>=0 or i<0 or i>3: return
+	var price=merchant_price(i) if action=="purchase" else shelf.cost() if action=="roll" else 0
+	if price>game.gold: return
+	var msg={"type":"big_action","action":action,"index":i,"price":price,"realm":game.realm,"offer":merchant_item(i,game.equipped).get("id",""),"rev":shelf.revision,"banished":game.rules.banished}
 	if game.coop.active and not game.coop.hosting:
 		pending_purchase=i
-		# Position and funds must arrive before the transaction on the reliable channel.
+		game.coop.send_stats(true)
 		game.coop.send_to(game.coop.owner_id,game.coop.pose())
-		game.coop.send_to(game.coop.owner_id,{"type":"big_action","action":"purchase","index":i,"realm":game.realm});merchant_menu();return
-	grant_purchase(i)
+		game.coop.send_to(game.coop.owner_id,msg)
+		merchant_menu()
+		return
+	var result=shelf.transact(game,msg,game.equipped,game.hero,shop_stats(),game.gold,game.rules.banished)
+	if not result.is_empty(): apply_receipt(result)
 
-func grant_purchase(i: int):
-	if i<0 or i>=stock.size(): return
-	var key=str(game.coop.local_id)+":"+str(i)
+func apply_receipt(msg):
+	var i=int(msg.index)
 	pending_purchase=-1
-	if purchased.has(key) or game.gold<merchant_price(i): return
-	purchased[key]=true;game.gold-=merchant_price(i)
-	grant(merchant_item(i,game.equipped));note("MERCHANT");merchant_menu()
+	shelf.revision=int(msg.rev);shelf.locked=int(msg.locked);shelf.frozen_price=int(msg.frozen);shelf.rolls=int(msg.rolls)
+	shelf.slots=msg.slots;stock=shelf.slots
+	if msg.action!="lock":
+		game.journal.wallet_reason="Purchases" if msg.action=="purchase" else "Rerolls"
+		game.gold-=int(msg.price)
+	if msg.action=="purchase":
+		shelf.sold[i]=int(msg.price)
+		purchased[str(game.coop.local_id)+":"+str(i)]=true
+		var item=msg.item.duplicate(true)
+		item.paid=int(msg.price)
+		grant(item);note("MERCHANT")
+	if game.mode=="merchant": merchant_menu()
 
 func grant(item: Dictionary):
 	if item.kind=="weapon": game.equip_weapon(item)
 	else:
-		var hp=game.stats.maxHp;game.rules.apply_effects(game.stats,item.effects)
+		var hp=game.stats.maxHp
+		if item.has("deal"): Bargains.toggle(game,item.deal,true)
+		else: apply_item(item)
 		game.hp+=maxf(0,game.stats.maxHp-hp);game.owned.append(item)
 		game.families[item.family]=int(game.families.get(item.family,0))+1
 	game.hud.tell("+ "+item.name)
+
+func apply_item(item):
+	var before=game.stats.duplicate()
+	Bargains.apply(game,item.get("effects",[]))
+	if item.kind!="item" or item.get("effects",[]).size()!=1: return
+	var effect=item.effects[0]
+	if effect.key in ["damage","rate","speed","armor","regen","luck","crit","lifesteal","range","pickup","goldGain","xpGain","critPower","bossDamage","dodge","knockback","projectileSpeed","discount","walkGold","coinHeal","hurtGold"]:
+		if effect.get("mode","add")!="multiply": item.salvage_delta=game.stats[effect.key]-before[effect.key]
+
+func eligible_sale(item):
+	if item.get("paid",1)<=0 or item.get("quest",false): return false
+	if item.kind=="weapon": return game.equipped.size()>1 and not item.get("required",false) and item.id!=game.hero.weapon and not item.get("evolved",false)
+	return item.has("deal") or item.has("salvage_delta")
+
+func payout(item):
+	return floori(.3*minf(item.paid,30+game.tier*12+(35 if item.has("deal") else 0))) if item.has("paid") else 5
+
+func sell_menu():
+	var box=game.hud.open("SALVAGE    ·    %d COINS" % game.gold,"One stack per sale   ·   Starters, last weapons and permanent upgrades are protected")
+	var rows=game.hud.report_scroll(box)
+	for item in game.equipped+game.owned:
+		if eligible_sale(item):
+			rows.add_child(game.hud.button("%s    +%d gold" % [item.name,payout(item)],func():confirm_sale(item)))
+	var back=game.hud.button("BACK",merchant_menu,true);box.add_child(back);back.grab_focus()
+
+func confirm_sale(item):
+	var box=game.hud.open("SELL "+item.name,"Receive %d gold   ·   Cannot be undone" % payout(item))
+	if item.has("deal"): box.add_child(game.hud.label("Remove "+item.terms+"\n"+Bargains.preview(game,item.deal)))
+	elif item.kind=="weapon": box.add_child(game.hud.label("Lose rank %d and deployed equipment" % item.rank))
+	else:
+		var key=item.effects[0].key
+		box.add_child(game.hud.label("%s    %.2f → %.2f" % [key,game.stats[key],game.stats[key]-item.salvage_delta]))
+	box.add_child(game.hud.button("CONFIRM SALE",func():sell(item)))
+	var cancel=game.hud.button("CANCEL",sell_menu,true);box.add_child(cancel);cancel.grab_focus()
+
+func sell(item):
+	if game.mode!="merchant" or pending_purchase>=0 or not eligible_sale(item): return
+	var inventory=game.equipped if item.kind=="weapon" else game.owned
+	var index=inventory.find_custom(func(entry):return is_same(entry,item))
+	if index<0: return
+	inventory.remove_at(index)
+	if item.kind=="weapon":
+		WeaponActs.unequip(item.id)
+		if is_instance_valid(item.node): item.node.queue_free()
+		game.sound.weapon_loop(item.id,false,game.player.position)
+		game.avatar.sync_equipment(game.equipped)
+	else:
+		if item.has("deal"):
+			Bargains.toggle(game,item.deal,false)
+			shelf.deals.erase(item.deal)
+			if game.coop.active and not game.coop.hosting: game.coop.send_to(game.coop.owner_id,{"type":"big_action","action":"release_deal","deal":item.deal,"realm":game.realm})
+		else: game.stats[item.effects[0].key]-=item.salvage_delta
+		game.families[item.family]=maxi(0,game.families.get(item.family,0)-1)
+	game.journal.wallet_reason="Sales"
+	game.gold+=payout(item)
+	sell_menu()
+
+func guest_shelf(id):
+	if not guests.has(id):
+		guests[id]=Shelf.new()
+		guests[id].travel(game)
+	return guests[id]
+
+func agreed(id):
+	if id not in Bargains.SHARED or not game.coop.active: return true
+	if not game.coop.hosting: return game.events.get("vote_"+id,false)
+	if not shelf.votes.has(id): return false
+	for peer in game.coop.members:
+		if peer!=game.coop.local_id and not guest_shelf(peer).votes.has(id): return false
+	return true
+
+func vote_deal(id):
+	if shelf.votes.has(id): shelf.votes.erase(id)
+	else: shelf.votes[id]=true
+	if game.coop.hosting: sync_deals()
+	else: game.coop.send_to(game.coop.owner_id,{"type":"big_action","action":"vote","realm":game.realm,"deal":id,"on":shelf.votes.has(id)})
+	merchant_menu()
+
+func share_deal(id,on):
+	if on: shelf.deals[id]=true
+	else: shelf.deals.erase(id)
+	sync_deals()
+
+func sync_deals():
+	if game.coop.active and not game.coop.hosting: return
+	for id in Bargains.SHARED:
+		game.events["vote_"+id]=agreed(id)
+		game.events["deal_"+id]=game.deals.has(id) or guests.values().any(func(s):return s.deals.has(id))
+
+func remote_shop(sender,message,member,p):
+	var s=guest_shelf(sender)
+	var result={}
+	if int(message.get("rev",-2))==s.revision-1 and not s.receipt.is_empty(): result=s.receipt
+	elif is_instance_valid(merchant) and p.distance_to(merchant.position)<4 and member.get("hp",0)>0 and message.has_all(["index","rev","offer","price","banished"]) and message.banished is Array:
+		var heroes=game.rules.data.heroes.filter(func(h):return h.model==member.get("model",""))
+		var hero=member.get("hero",heroes[0] if not heroes.is_empty() else {})
+		var weapons=[]
+		for w in member.get("weapons",[]):
+			var found=game.rules.data.weapons.filter(func(entry):return entry.id==w.id)
+			if not found.is_empty(): weapons.append(found[0])
+		result=s.transact(game,message,weapons,hero,member.get("stats",{}),member.get("gold",0),message.banished)
+		if not result.is_empty():
+			member.gold=result.balance
+			if message.action=="purchase":
+				purchased[str(sender)+":"+str(message.index)]=true
+				sync_deals()
+	if game.coop.test_mode: print("SHOP_TEST host ",message.action," distance ",p.distance_to(merchant.position)," hp ",member.get("hp",0)," accepted ",not result.is_empty())
+	game.coop.send_to(sender,result if not result.is_empty() else {"type":"big_purchase_rejected","realm":game.realm})
 
 func activate_beacon():
 	if beacon_state!="idle": return
@@ -433,6 +585,7 @@ func rescue_target(p: Vector3,helper: int) -> int:
 
 func knocked_down():
 	if downed: return
+	if not game.journal.current.is_empty(): game.journal.current.downs+=1
 	downed=true;game.hp=0;game.player.velocity=Vector3.ZERO
 	game.melee_attacks.clear();game.avatar.finish_melee();game.avatar.body.rotation.z=.9
 	game.hud.tell("DOWNED",3)
@@ -449,6 +602,7 @@ func revive(id: int):
 
 func revived():
 	if not downed: return
+	if not game.journal.current.is_empty(): game.journal.current.revives+=1
 	run_revives+=1;downed=false;game.hp=game.stats.maxHp*.4;game.invulnerable=3;game.avatar.body.rotation.z=0
 	game.hud.tell("BACK UP!",2)
 
@@ -469,13 +623,14 @@ func host_tick(delta: float):
 		rescue_progress[target]=maxf(share,float(rescue_progress.get(target,0)) if working.has(target) else 0.0)
 		working[target]=true
 		if done:
+			if not game.journal.current.is_empty(): game.journal.member(game,int(helper)).saved+=1
 			revive(target)
 			if int(helper)==game.coop.local_id: run_rescues+=1;note("RESCUE")
 			else: game.coop.send_to(int(helper),{"type":"big_memory","key":"RESCUE"})
 	for id in rescue_progress.keys():
 		if not working.has(id): rescue_progress.erase(id)
 	if not downed_ids.is_empty() and helpers.values().all(func(m):return float(m.get("hp",0))<=0):
-		game.coop.broadcast({"type":"finish","win":false});game.end_run(false)
+		game.end_run(false)
 	if beacon_state=="defending":
 		var present=helpers.values().any(func(m):return float(m.get("hp",0))>0 and CoopSession.vector(m.get("position",[])).distance_to(beacon_position)<14)
 		beacon_absent=0 if present else beacon_absent+delta
@@ -503,6 +658,13 @@ func apply_state(state: Dictionary):
 
 func remap_peer_id(old_id: int,new_id: int):
 	if old_id<=0 or old_id==new_id: return
+	if guests.has(old_id):
+		if new_id>0: guests[new_id]=guests[old_id]
+		guests.erase(old_id)
+		sync_deals()
+	if game.journal.roster.has(old_id):
+		if new_id>0: game.journal.roster[new_id]=game.journal.roster[old_id]
+		game.journal.roster.erase(old_id)
 	if downed_ids.has(old_id):
 		downed_ids.erase(old_id)
 		if new_id>0: downed_ids[new_id]=true
@@ -528,16 +690,28 @@ func receive(sender: int,message: Dictionary) -> bool:
 			elif action=="magnet" and p.distance_to(magnet_position)<5 and float(member.get("hp",0))>0: activate_magnet()
 			elif action=="crash":
 				if crash_state=="open" and not crash_claimed and p.distance_to(crash_position)<4.5 and float(member.get("hp",0))>0: claim_crash()
-			elif action=="purchase":
-				var i=int(message.get("index",-1));var key=str(sender)+":"+str(i)
-				if is_instance_valid(merchant) and p.distance_to(merchant.position)<4 and i>=0 and i<stock.size() and not purchased.has(key) and int(member.get("gold",0))>=merchant_price(i):
-					purchased[key]=true;member.gold-=merchant_price(i);game.coop.send_to(sender,{"type":"big_purchase","index":i,"realm":game.realm})
-				else: game.coop.send_to(sender,{"type":"big_purchase_rejected","realm":game.realm})
+			elif action in ["purchase","roll","lock"]: remote_shop(sender,message,member,p)
+			elif action=="vote" and message.get("deal","") in Bargains.SHARED:
+				if message.get("on",false): guest_shelf(sender).votes[message.deal]=true
+				else: guest_shelf(sender).votes.erase(message.deal)
+				sync_deals()
+				if game.mode=="merchant": merchant_menu()
+			elif action=="release_deal":
+				guest_shelf(sender).deals.erase(message.get("deal",""))
+				sync_deals()
 	else:
 		if sender!=game.coop.owner_id: return true
+		if type=="big_island": game.journal.sync_party({str(message.realm):message.party});return true
 		if type=="big_memory": note(str(message.key));return true
 		if int(message.get("realm",-1))!=game.realm: return true
-		if type=="big_damage":
+		if type=="big_treasure":
+			var key="courier_"+str(message.target)
+			if not game.journal.current.is_empty() and not game.journal.current.has(key):
+				game.journal.current[key]=true
+				game.journal.event(game,"Treasure Rush  +15 gold dropped")
+				game.spawn_pickup(CoopSession.vector(message.at)+Vector3.UP*.5,"gold",15)
+		elif type=="big_blocked" and not game.journal.current.is_empty(): game.journal.current.blocked+=float(message.amount)
+		elif type=="big_damage":
 			var amount=float(message.get("amount",0));var position_value=CoopSession.vector(message.get("position",[]))
 			if not is_finite(amount) or amount<=0 or not position_value.is_finite(): return true
 			run_damage+=amount;game.credit_damage(str(message.get("source","effect:coop")),amount)
@@ -547,8 +721,10 @@ func receive(sender: int,message: Dictionary) -> bool:
 		elif type=="big_revive": revived()
 		elif type=="big_rescued": downed_ids.erase(int(message.id))
 		elif type=="big_beacon_reward": award_beacon()
-		elif type=="big_purchase": grant_purchase(int(message.index))
-		elif type=="big_purchase_rejected": pending_purchase=-1;game.hud.tell("Purchase unavailable");merchant_menu()
+		elif type=="big_purchase" and int(message.rev)==shelf.revision+1: apply_receipt(message)
+		elif type=="big_purchase_rejected":
+			pending_purchase=-1;game.hud.tell("Purchase unavailable")
+			if game.mode=="merchant": merchant_menu()
 		elif type=="big_crash": crash_broadcast(message)
 	return true
 

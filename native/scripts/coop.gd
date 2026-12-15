@@ -7,7 +7,7 @@ var party_seen={}
 
 # Transport-independent authoritative world. Important events are reliable;
 # poses/snapshots use unreliable ordered delivery. Never deserialize objects.
-const PROTOCOL="wildforge-shared-world-27"
+const PROTOCOL="wildforge-shared-world-28"
 # The exact build a player runs: the source commit in the build-info.json beside an
 # exported game, "dev" in the editor. Two different downloads with the same
 # PROTOCOL played different games and desynced (user report, October 25), so the
@@ -662,6 +662,7 @@ func update_avatar_vitals(rig,state: Dictionary):
 # permanent stats dictionary, so the host gets the live values.
 func effective_stats() -> Dictionary:
 	var effective=game.stats.duplicate()
+	for key in ["damage","rate","speed","armor","regen","lifesteal","luck"]: effective[key]=game.stat(key)
 	effective.xpGain=game.stat("xpGain")
 	for key in effective.keys():
 		if str(key).begins_with("augment-"): effective.erase(key)
@@ -718,7 +719,7 @@ func pose() -> Dictionary:
 
 # Everything a client needs to construct a replica of a host enemy.
 func actor_descriptor(enemy: Dictionary) -> Dictionary:
-	return {"id":enemy.net_id,"position":array(enemy.node.position),"biome":enemy.biome,"species":enemy.species,"height":enemy.height,"radius":enemy.radius,"hp":enemy.hp,"maxHp":enemy.maxHp,"xp_reward":enemy.xp_reward,"boss":enemy.boss,"boss_id":enemy.get("boss_id",-1),"guardian":enemy.get("guardian",false),"magnet_guard":enemy.get("magnet_guard",false),"title":enemy.get("title",""),"modifier":enemy.get("modifier",""),"elite":enemy.elite,"corruption":enemy.get("corruption",0),"surface_up":array(enemy.node.basis.y),"surface_forward":array(-enemy.node.basis.z),"fire":enemy.fire,"poison":enemy.poison,"freeze":enemy.freeze,"blind":enemy.blind,"slip_until":enemy.get("slip_until",0),"windup":enemy.get("windup",0),"contact_windup":enemy.get("contact_windup",0)}
+	return {"rush":enemy.node.get_meta("rush",""),"id":enemy.net_id,"position":array(enemy.node.position),"biome":enemy.biome,"species":enemy.species,"height":enemy.height,"radius":enemy.radius,"hp":enemy.hp,"maxHp":enemy.maxHp,"xp_reward":enemy.xp_reward,"boss":enemy.boss,"boss_id":enemy.get("boss_id",-1),"guardian":enemy.get("guardian",false),"magnet_guard":enemy.get("magnet_guard",false),"title":enemy.get("title",""),"modifier":enemy.get("modifier",""),"elite":enemy.elite,"corruption":enemy.get("corruption",0),"surface_up":array(enemy.node.basis.y),"surface_forward":array(-enemy.node.basis.z),"fire":enemy.fire,"poison":enemy.poison,"freeze":enemy.freeze,"blind":enemy.blind,"slip_until":enemy.get("slip_until",0),"windup":enemy.get("windup",0),"contact_windup":enemy.get("contact_windup",0)}
 
 func request_actors(ids: Array):
 	var now=Time.get_ticks_msec()
@@ -924,7 +925,7 @@ func receive(sender: int,message):
 				status="A player reconnected · %d / 4." % (members.size()+1)
 				# Everything one-off broadcasts changed while the member was away.
 				var opened=game.chests.filter(func(c):return c is Dictionary and c.get("opened",false) and is_instance_valid(c.get("node"))).map(func(c):return array(c.node.position))
-				send_to(sender,{"type":"welcome","reconnected":true,"realm":game.realm,"opened_chests":opened,"event_chests":event_chest_list(),"hunt_rewarded":hunt_rewarded()})
+				send_to(sender,{"type":"welcome","reconnected":true,"receipt":game.update.guest_shelf(sender).receipt,"reports":game.journal.archive,"realm":game.realm,"opened_chests":opened,"event_chests":event_chest_list(),"hunt_rewarded":hunt_rewarded()})
 				# Level-ups and chests shared while the player was away; their game
 				# skips any it already opened.
 				for entry in reward_log:
@@ -936,6 +937,7 @@ func receive(sender: int,message):
 				members[sender]={"mode":"loading","player_name":"Player","token":token,"last_seen":Time.get_ticks_msec()/1000.0,"drop_in":true}
 				var opened=game.chests.filter(func(c):return c is Dictionary and c.get("opened",false) and is_instance_valid(c.get("node"))).map(func(c):return array(c.node.position))
 				send_to(sender,{"type":"welcome","reconnected":false,"drop_in":true,"seed":game.seed_value,"realm":game.realm,"opened_chests":opened,"event_chests":event_chest_list(),"hunt_rewarded":hunt_rewarded()})
+				game.update.sync_deals()
 				status="A player is joining the run · %d / 4." % (members.size()+1);game.hud.tell("A friend is joining…",3)
 			else:
 				members[sender]={"mode":"loading","player_name":"Player","token":token,"last_seen":Time.get_ticks_msec()/1000.0};status="%d / 4" % (members.size()+1)
@@ -1084,15 +1086,20 @@ func receive(sender: int,message):
 			welcomed=true;reset_actor_sync();stats_sent.clear();stats_clock=0.0
 			if bool(message.get("reconnected",false)):
 				var host_realm=int(message.get("realm",game.realm))
+				game.journal.sync_party(message.get("reports",{}))
 				if host_realm!=game.realm: game.enter_realm(host_realm)
 				apply_event_chests(message.get("event_chests",[]),message.get("hunt_rewarded",false)==true)
 				for position in message.get("opened_chests",[]): apply_chest_hide(position)
+				var receipt=message.get("receipt",{})
+				if int(receipt.get("realm",-1))==game.realm and int(receipt.rev)==game.update.shelf.revision+1: game.update.apply_receipt(receipt)
+				game.update.pending_purchase=-1
 				reconnecting=false;paused=false;game.mode=mode_before_drop;game.career.bump("coop_reconnects");status="Rejoined the active run.";game.hud.tell(status,5)
 				sync_local_nameplate()
 				if test_mode:
 					test_messages["reconnected"]={"mode":game.mode};send_to(owner_id,{"type":"test_shared","phase":"reconnected","data":{"mode":game.mode}})
 			elif bool(message.get("drop_in",false)):
 				reset_actor_sync();game.start_run(int(message.seed))
+				if int(message.realm)>0: game.journal.current={}
 				var host_realm=int(message.get("realm",0))
 				if host_realm!=game.realm: game.enter_realm(host_realm)
 				apply_event_chests(message.get("event_chests",[]),message.get("hunt_rewarded",false)==true)
@@ -1140,7 +1147,7 @@ func receive(sender: int,message):
 		elif kind=="boss_voice" and int(message.get("realm",-1))==game.realm:
 			game.sound.boss_curse(vector(message.get("position",[])),int(message.get("index",10)),true)
 		elif kind=="damage":
-			game.take_damage(float(message.amount),vector(message.position),str(message.sound))
+			game.take_damage(float(message.amount),vector(message.position),str(message.sound),str(message.get("threat","")))
 			if message.get("status","")=="poison" and not game.buffs.has("poison"): game.player_poison=3
 		elif kind=="kill":
 			kills_received+=1
@@ -1179,6 +1186,7 @@ func receive(sender: int,message):
 		elif kind=="chest_paid" and int(message.get("realm",-1))==game.realm:
 			game.pending_chest=false;var price=int(message.get("price",0))
 			game.chest_achievements(price,game.gold,message.get("free",false)==true,message.get("elite",false)==true,message.get("high",false)==true)
+			game.journal.wallet_reason="Chests"
 			game.gold=maxi(0,game.gold-price)
 			if price>0: game.paid_chests+=1
 			game.run_chests+=1;game.career.bump("chests");game.chest_benefits()
@@ -1305,7 +1313,17 @@ func apply_world(message: Dictionary):
 	# only the live ids here, with the orbs, players and enemies in their own packets.
 	if message.has("xp_orbs"): apply_orbs(message.xp_orbs,seq);remove_missing_orbs(ids_in(message.xp_orbs,6))
 	game.update.apply_state(message.get("big_update",{}))
+	var previous_votes=[game.events.get("vote_clock",false),game.events.get("vote_disaster",false)]
+	var previous_rush=game.events.get("rush","")
 	game.events=message.get("journey",game.events).duplicate(true);game.realm_bosses=int(message.get("wardens",game.realm_bosses))
+	if game.mode=="merchant" and previous_votes!=[game.events.get("vote_clock",false),game.events.get("vote_disaster",false)]: game.update.merchant_menu()
+	if previous_rush!=game.events.get("rush",""):
+		if game.events.has("rush"): game.journal.event(game,game.events.rush)
+		else:
+			for enemy in game.enemies:
+				if not enemy.dead and enemy.node.has_meta("rush_label"):
+					enemy.node.get_meta("rush_label").queue_free()
+					enemy.node.remove_meta("rush_label")
 	game.Journey.sync_marker(game)
 	snapshots_received+=1;paused=bool(message.pause);saw_pause=saw_pause or paused
 	var hunt_state=str(game.events.get("hunt_state","idle"))
@@ -1441,9 +1459,9 @@ func rim_spot(p: Vector3) -> Vector3:
 	if flat.length()>coast-3.0: flat=flat.normalized()*(coast-3.0)
 	return Vector3(flat.x,game.world.height_at(flat.x,flat.y),flat.y)
 
-func damage_player(id: int,amount: float,origin: Vector3,sound: String,status: String=""):
+func damage_player(id: int,amount: float,origin: Vector3,sound: String,status: String="",threat: String=""):
 	if id<0: return
-	if id==local_id: game.take_damage(amount,origin,sound)
+	if id==local_id: game.take_damage(amount,origin,sound,threat)
 	elif hosting:
 		# Someone who has just left the party (a late friendly-fire report names them).
 		if not members.has(id): return
@@ -1451,7 +1469,7 @@ func damage_player(id: int,amount: float,origin: Vector3,sound: String,status: S
 		members[id].rescue_hold=false;members[id].rescue_step=0
 		members[id].rescue_interrupt_until=game.elapsed+.4
 		game.update.rescue_progress.clear()
-		send_to(id,{"type":"damage","amount":amount,"position":array(origin),"sound":sound,"status":status})
+		send_to(id,{"type":"damage","amount":amount,"position":array(origin),"sound":sound,"status":status,"threat":threat})
 
 func shot(weapon: String,origin: Vector3,target_position: Vector3,duration: float=.44):
 	if not active: return

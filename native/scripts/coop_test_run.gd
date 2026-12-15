@@ -72,7 +72,7 @@ static func run(g):
 		maximum_avatars=maxi(maximum_avatars,g.coop.avatars.size())
 		moved=moved or g.player.position.x>2
 		saw_down=saw_down or g.update.downed or not g.update.downed_ids.is_empty()
-		saw_rescue=saw_rescue or saw_down and not g.update.downed and g.update.downed_ids.is_empty()
+		saw_rescue=saw_rescue or (g.update.run_rescues>0 if g.coop.hosting else g.update.run_revives>0)
 		saw_ping=saw_ping or not g.update.pings.is_empty()
 		saw_purchase=saw_purchase or g.update.memories.has("MERCHANT") or not g.update.purchased.is_empty()
 		saw_supply=saw_supply or g.update.beacon_state=="complete" or g.update.memories.has("BEACON")
@@ -130,12 +130,18 @@ static func run(g):
 				down_sent=true;g.player.position=Vector3(2,.1,0);g.invulnerable=1000
 				# First hit: one-hit protection caps at 85% maxHP; second hit will be lethal after .55s invuln
 				g.coop.send_to(g.coop.members.keys()[0],{"type":"damage","amount":100000,"position":[2,.1,0],"sound":"hit"})
-			if seconds>2.6 and seconds<6.0 and not g.coop.members.is_empty() and not g.update.downed_ids.has(g.coop.members.keys()[0]) and seconds>=down_retry:
+			if seconds>2.6 and seconds<6.0 and not saw_down and not g.coop.members.is_empty() and not g.update.downed_ids.has(g.coop.members.keys()[0]) and seconds>=down_retry:
 				# Follow-up hits every 0.7 s until the client is down (each lands
 				# once its 0.55 s invulnerability is over, whatever the frame timing).
 				down_done=true;down_retry=seconds+.7;g.player.position=Vector3(2,.1,0)
 				g.coop.send_to(g.coop.members.keys()[0],{"type":"damage","amount":100000,"position":[2,.1,0],"sound":"hit"})
-			if seconds>2.6 and seconds<6.7 and down_sent: Input.action_press("interact")
+			if seconds>2.6 and seconds<6.7 and down_sent and not g.update.downed_ids.is_empty():
+				var friend=g.update.downed_ids.keys()[0]
+				g.player.position=CoopSession.vector(g.coop.members[friend].position)+Vector3.RIGHT*1.6
+				g.player.velocity=Vector3.ZERO
+				Input.action_press("interact")
+				var pad=g.hud.rescue_code
+				if pad.target==friend and not pad.complete(): pad.press(pad.code[pad.step])
 			else: Input.action_release("interact")
 			if seconds>9 and not supply_sent:
 				supply_sent=true;g.player.position=g.update.beacon_position;g.update.activate_beacon();g.update.beacon_seconds=24.8
@@ -148,7 +154,11 @@ static func run(g):
 			if seconds>1 and not down_sent: down_sent=true;g.update.send_ping()
 			if seconds>8 and not purchase_sent:
 				g.player.position=g.update.merchant.position;g.gold=500;gold_before=g.gold
-				if seconds>8.3: purchase_sent=true;g.update.merchant_menu();g.update.purchase(1)
+				if seconds>8.3 and saw_rescue and not g.update.downed:
+					purchase_sent=true
+					g.update.interact()
+					print("SHOP_TEST guest ",g.mode," hp ",g.hp," price ",g.update.merchant_price(1))
+					g.update.purchase(1)
 			if g.mode=="merchant" and g.update.pending_purchase<0 and seconds>8.6: g.hud.close()
 			if g.mode=="offer": g.choose_offer(0)
 		if DisplayServer.get_name()!="headless" and seconds>5 and seconds<5.2:
