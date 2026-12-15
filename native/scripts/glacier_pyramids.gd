@@ -35,6 +35,7 @@ func occupied(p:Vector3,margin:float) -> bool:
 func setup(w):
 	# The foliage outline pass deforms differently from rigid ice faces.
 	w.scenery_material.next_pass=null
+	w.scenery_material.set_shader_parameter("glacier",true)
 	# Keep the distant group at full world scale for parallax. Its shader
 	# projects just the skyline behind streamed terrain.
 	var horizon=CartoonMesh.new()

@@ -35,11 +35,16 @@ static func mesh(kind: int=0) -> ArrayMesh:
 			var middle=root.lerp(tip,.55)+Vector3.UP*.07
 			for v in [root-side,middle-side*.6,root+side,root+side,middle-side*.6,middle+side*.6,middle-side*.6,tip,middle+side*.6]:
 				surface.set_uv(Vector2(0,v.y/.56));surface.add_vertex(v)
-			if i%6==0:
-				# Small flower heads share the tuft's wind and draw call.
-				var a=Vector3(.09,.015,0);var b=Vector3(0,.01,.067)
-				for v in [tip-a,tip+b,tip+a,tip+a,tip-b,tip-a]:
-					surface.set_uv(Vector2(1,tip.y/.56));surface.add_vertex(v)
+			if i in [4,13]:
+				# Folded petals, each anchored to the same bent stem.
+				for petal in range(5):
+					var axis=Vector3.RIGHT.rotated(Vector3.UP,petal*TAU/5+angle)
+					var rim=tip+axis*.105+Vector3.UP*.035
+					var wing=axis.cross(Vector3.UP)*.055
+					for v in [tip,rim-wing,rim+axis*.055,tip,rim+axis*.055,rim+wing]:
+						surface.set_uv(Vector2(.7,tip.y/.56));surface.add_vertex(v)
+					for v in [tip+Vector3.UP*.065,tip+axis*.062,tip+axis.rotated(Vector3.UP,TAU/5)*.062]:
+						surface.set_uv(Vector2(1,tip.y/.56));surface.add_vertex(v)
 	elif kind==3:
 		# Junkyard litter (October 31, replacing cone shards): a bent sheet of metal, a
 		# bolt, a dented can and a nut, low on the ground.
@@ -107,6 +112,8 @@ static func build(world,root: Node3D,cell: Vector2i,rng: RandomNumberGenerator):
 		for i in range(transforms.size()): batch.set_instance_transform(i,transforms[i]);batch.set_instance_color(i,colors[i])
 		if not paints.has(kind):
 			var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/flora.gdshader")
-			paint.set_shader_parameter("wind_strength",0.0 if kind>=2 else 2.2 if kind==0 else 1.0);paints[kind]=paint
+			paint.set_shader_parameter("wind_strength",0.0 if kind>=2 else 2.2 if kind==0 else 1.0)
+			paint.set_shader_parameter("mineral",kind==2)
+			paints[kind]=paint
 		var node=MultiMeshInstance3D.new();node.name="GroundCover";node.multimesh=batch;node.material_override=paints[kind]
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.visibility_range_end=world.GRASS_RANGE*world.view_scale;node.visibility_range_end_margin=8;root.add_child(node)

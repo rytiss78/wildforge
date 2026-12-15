@@ -18,6 +18,12 @@ void fragment(){
  float current=sin(flow.y*.38+flow.x*.92+sin(pos.x*.3+travel)*.8);
  float wake=exp(-abs(current)*23.)*.12;
  float fade=1.-smoothstep(20.,57.,t);
+ // A fainter second layer of stars gives the transparent deck depth.
+ vec2 far_flow=(pos.xz+ray.xz*4.+vec2(.72,-1.7)*travel)*.61;
+ vec2 id=floor(far_flow);
+ float seed=fract(sin(dot(id,vec2(71.6,37.2)))*2457.);
+ vec2 spark=fract(far_flow)-vec2(.18+.64*seed,.2+.6*fract(seed*9.));
+ float far_dust=exp(-dot(spark,spark)*615.)*(.25+.22*sin(seed*51.+travel*1.35));
  ALBEDO=mix(vec3(.43,.62,1.),vec3(.94,.48,1.),.5+.5*current);
- ALPHA=(line*.75+step_glow*.58+.014+(dust*.83+wake)*fade)*(1.-smoothstep(110.,185.,t));
+ ALPHA=(line*.75+step_glow*.58+.014+(dust*.83+wake+far_dust)*fade)*(1.-smoothstep(110.,185.,t));
 }

@@ -58,12 +58,23 @@ static func formation(biome: int,variant: int) -> ArrayMesh:
 			m.spike(tip,tip+Vector3.UP*h*.41,.4,Color("d8dffe"))
 			m.box((base+tip)*.5+Vector3.FORWARD*.34,Vector3(.13,tip.y,.08),Color("3747ae"))
 			m.ring(tip,.54,.07,Color("e2ad51"))
+			for j in range(3):
+				var jewel=base.lerp(tip,.42+.14*j)+Vector3.FORWARD*.4
+				m.box(jewel,Vector3(.14,.14,.05),Color("79faff",.9),CartoonMesh.BODY,Vector3(0,0,PI*.25))
 	elif biome==2:
 		m.can(Vector3.DOWN*.4,Vector3.UP*h*.86,.31,Color("44393a"))
 		for i in range(6):
 			var y=h*(.26+.122*i)
 			m.spike(Vector3.UP*y,Vector3.UP*(y+h*.41),h*(.24-.027*i),Color("253e43").lightened(.025*i))
 			m.spike(Vector3.UP*(y+.17),Vector3.UP*(y+h*.416),h*(.212-.027*i),Color("8aa9ab"))
+			# Branches hang below the snow line, breaking up each cone's rim.
+			for j in range(5):
+				var axis=Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5+i*1.35)
+				var limb=Vector3.UP*y+axis*h*(.21-.024*i)
+				var end=limb+axis*h*.074-Vector3.UP*h*.035
+				m.spike(limb+Vector3.UP*h*.044,end,h*.049,Color("54888e"))
+				m.spike(limb+Vector3.UP*h*.078,end+Vector3.UP*h*.02,h*.033,Color("b8e4ed"))
+				if (i+j)%4==0: m.spike(end,end-Vector3.UP*h*.085,h*.012,Color("7cd9ed",.9))
 	elif biome==3:
 		# Low, wind-sheared ice shelves between the monuments.
 		for i in range(3):
@@ -78,6 +89,7 @@ static func formation(biome: int,variant: int) -> ArrayMesh:
 			var top=foot+Vector3(.43+i*.31,h*(.45 if i==0 else .19),-.65)
 			m.spike(foot,top,.61,Color("192235").lightened(.04*i))
 			m.spike(foot+Vector3.FORWARD*.24,top,.24,Color("344369"))
+			m.rod(foot.lerp(top,.22)+Vector3.FORWARD*.46,top,.028,Color("986df4",.9))
 	else:
 		# A seed head barely breaking the canopy.
 		m.rod(Vector3.ZERO,Vector3(.23,2.1,0),.026,Color("9e7a43"))
@@ -122,6 +134,16 @@ static func mesh(world: Node3D,biome: int,variant: int) -> ArrayMesh:
 					var tint=[Color("762236"),Color("932831"),Color("b64323"),Color("662539"),Color("c55222")][(i+k)%5]
 					var leaf=stone(root,tint,tip+shift,Vector3(2.6,.99,1.9))
 					leaf.rotation.y=angle+.41*k;leaf.rotation.z=.12
+				for k in range(3):
+					var edge=tip+Vector3(cos(angle+k),.56+.23*sin(i+k),sin(angle+k))*1.28
+					var tuft=stone(root,Color("df6529") if k%2 else Color("ad3c21"),edge,Vector3(1.48,.61,1.27))
+					tuft.rotation.z=.31*sin(angle+k)
+				if (i+variant)%2==0:
+					var stem=tip+Vector3(.59,0,.21)
+					var pod=stem-Vector3.UP*(1.18+.45*sin(i))
+					branch(root,stem,pod,.042,Color("815036"))
+					stone(root,glow,pod,Vector3(.32,.54,.32),true)
+					stone(root,Color("ab4522"),pod+Vector3.UP*.23,Vector3(.39,.17,.39))
 			elif biome==3:
 				var crown=stone(root,Color("68aeb0"),tip,Vector3(2.5,.7,2));crown.rotation.y=angle
 				if i%2==0: blossom(root,tip+Vector3.UP*.3,BLOOM[biome],.8)

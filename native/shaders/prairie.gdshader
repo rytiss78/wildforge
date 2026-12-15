@@ -8,11 +8,14 @@ void vertex(){
  vec2 uv=(p.xz-track_center)/64.+.5;
  vec3 influence=textureLod(tracks,uv,0.).rgb;
  float wind=sin(p.x*.62+TIME*1.41+sin(p.z*.33))+sin(p.z*.43+TIME*.75);
+ float gust=smoothstep(.35,1.,sin(p.x*.19+p.z*.24-TIME*1.65+sin(p.z*.13)));
+ wind+=gust*.85;
  float bend=max(influence.r*.58,max(influence.g,influence.b));
  VERTEX.xz+=UV.y*vec2(.13*wind+bend*.66,bend*.58+.09*sin(p.z+TIME));
  VERTEX.y*=1.-bend*.93;
  float shade=.45+.21*sin(p.x*.28+p.z*.17)+.13*wind+.15*UV.x;
  wheat=mix(vec3(.095,.064,.029),mix(vec3(.38,.22,.059),vec3(.99,.78,.39),shade),pow(UV.y,.82));
  wheat+=smoothstep(.88,1.,UV.y)*vec3(.15,.16,.13);
+ wheat+=vec3(.27,.18,.055)*gust*UV.y*(1.-bend);
 }
 void fragment(){ALBEDO=wheat;}

@@ -68,6 +68,7 @@ uniform sampler2D stone:source_color,filter_linear_mipmap,repeat_enable;
 uniform vec3 tint=vec3(1.0);
 uniform float corruption=0.0;
 uniform bool fade_near=false;
+uniform bool glacier=false;
 uniform vec3 hero_position=vec3(0.0);
 uniform float clock=0.0;
 uniform float moving=0.0;
@@ -94,8 +95,25 @@ uniform vec3 rim_color=vec3(1.0,.62,.34);
 uniform float rim_strength=1.8;")
 		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}","ROUGHNESS=1.0;SPECULAR=0.0;float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),1.8);EMISSION+=(rim_color*rim*rim_strength+ALBEDO*.22)*(1.0-dissolve);}")
 	if not animated:
-		shader.code=shader.code.replace("void vertex(){","varying vec3 world_position;void vertex(){world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;if(COLOR.g>COLOR.r*1.04 && VERTEX.y>2.0){VERTEX.x+=sin(TIME*1.3+VERTEX.z*.2)*.05;}")
+		shader.code=shader.code.replace("void vertex(){","varying vec3 world_position;void vertex(){world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;if(!glacier && COLOR.g>COLOR.r*1.04 && VERTEX.y>2.0){VERTEX.x+=sin(TIME*1.3+VERTEX.z*.2)*.05;}")
 		shader.code=shader.code.replace("void fragment(){", "void fragment(){"+sightline_cutaway("world_position"))
+		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}", """ROUGHNESS=1.0;SPECULAR=0.0;
+	if(glacier){
+		// Blue strata under the polished faces. Bend the deeper layer with
+		// the view, keeping the outer frost and cutaway fixed to the stone.
+		vec3 ray=normalize(world_position-CAMERA_POSITION_WORLD);
+		vec2 q=vec2(dissolve_p.x+dissolve_p.z,dissolve_p.y);
+		vec2 deep=q+vec2(ray.x+ray.z,ray.y)*1.3;
+		float vein=abs(sin(deep.x*.41+sin(deep.y*.57))+.78*cos(deep.y*.47+deep.x*.25));
+		float frost=texture(paper,q*.055).r;
+		float band=.5+.5*sin(q.y*1.6+sin(q.x*.47)*.34+frost*4.);
+		float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		float thread=1.-smoothstep(.007,.036+fwidth(vein),vein);
+		ALBEDO*=.74+.24*band+frost*.38;
+		EMISSION+=vec3(.11,.52,.7)*(.075+.19*thread+.25*rim+.1*frost+.05*band);
+		ROUGHNESS=.23;SPECULAR=.43;
+	}
+}""")
 		shader.code=shader.code.replace('if(VERTEX.y<.45)','if(false)').replace('else{VERTEX.y+=sin(clock*12.0)*.025*moving;}','').replace('if(abs(VERTEX.x)>.43','if(false&&abs(VERTEX.x)>.43')
 	var material=ShaderMaterial.new();material.shader=shader;material.set_shader_parameter("paper",load("res://assets/illustrated/paper.png"))
 	material.set_shader_parameter("bark",load("res://assets/illustrated/bark.png"));material.set_shader_parameter("stone",load("res://assets/illustrated/stone.png"))

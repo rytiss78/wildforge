@@ -18,8 +18,12 @@ var texture: ImageTexture
 var previous={}
 var last_centre=Vector2.ZERO
 var blades: ArrayMesh
+var fauna
 
 func setup(w):
+	if w.realm!=RealmWorld.ARENA and DisplayServer.get_name()!="headless":
+		fauna=preload("res://scripts/island_fauna.gd").new()
+		fauna.setup(w.realm)
 	if w.realm==0: return
 	var sheet=INNER if w.realm<=4 else OUTER
 	w.sky_paint.set_shader_parameter("island",w.realm)
@@ -60,6 +64,11 @@ func make_mirror(w):
 	silver.set_shader_parameter("reflection",mirror.get_texture());orb.material_override=silver;w.add_child(orb)
 
 func update(g,w,p: Vector3,delta: float):
+	if fauna!=null:
+		fauna.paint.set_shader_parameter("hero",p)
+		fauna.paint.set_shader_parameter("density",EffectDetail.particles*(.2 if w.eclipse else 1.))
+	if w.realm==0 and GroundCover.paints.has(0):
+		GroundCover.paints[0].set_shader_parameter("hero",p)
 	if w.realm==0: return
 	w.environment.fog_light_color=Color(HAZE[w.realm]).darkened(.35 if w.eclipse else .0)
 	if w.realm==7:

@@ -415,6 +415,7 @@ func make_chunk(cell: Vector2i):
 		var combined=MultiMeshInstance3D.new();combined.multimesh=instances;combined.material_override=scenery_material;combined.visibility_range_end=SCENERY_RANGE*view_scale;combined.visibility_range_end_margin=15;root.add_child(combined)
 	if realm==6: art.meadow(self,root,cell,local_rng)
 	elif realm in [0,2,4]: GroundCover.build(self,root,cell,local_rng)
+	if art.fauna!=null: art.fauna.scatter(self,root,cell)
 
 # Starwater keeps the heat damage and trial zones beneath the reflections.
 # Render into terrain chunks so distant geometry is discarded with the chunk.
