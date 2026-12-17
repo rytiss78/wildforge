@@ -95,13 +95,9 @@ static func run(g: Node3D):
 		await RenderingServer.frame_post_draw
 		checks["mechanic_"+str(biome)]=BiomeMechanics.live(zone) and g.get_viewport().get_texture().get_image().save_png("user://biome-mechanic-"+str(biome)+".png")==OK
 		if biome==2:
-			var reflected=g.world.art.mirror.get_texture().get_image()
-			checks.reflection=reflected!=null and reflected.save_png("user://live-reflection.png")==OK and reflected.get_pixel(384,384)!=reflected.get_pixel(192,240)
-			var planet=g.world.art.orb
-			var distance=g.camera.global_position.distance_to(planet.global_position)
-			checks.planet=planet.mesh.radius/distance>.6 and distance+planet.mesh.radius<g.camera.far and planet.global_position.y-planet.mesh.radius>g.camera.global_position.y
+			checks.planet=g.world.sky_paint.get_shader_parameter("island")==2 and g.world.get_node_or_null("MirrorView")==null and g.world.get_node_or_null("MirrorOrb")==null
 			var play_view=g.camera.global_transform
-			g.camera.rotate_object_local(Vector3.RIGHT,.39)
+			g.camera.look_at(g.camera.global_position+Vector3(-.2,.36,-1))
 			await RenderingServer.frame_post_draw
 			checks.planet_view=g.get_viewport().get_texture().get_image().save_png("user://mirror-action.png")==OK
 			g.camera.global_transform=play_view
@@ -126,6 +122,7 @@ static func run(g: Node3D):
 	for i in range(180):
 		g.world.stream(rp);g.world.weather_tick(.05,rp);g._process(.016)
 		await g.get_tree().process_frame
+	checks.no_hunt=g.get_node_or_null("HuntShrine")==null
 	checks.red_moon=g.realm==RealmWorld.ARENA
 	await RenderingServer.frame_post_draw
 	checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-redmoon.png")==OK and checks.captures

@@ -133,11 +133,7 @@ static func flamethrower(g,weapon: Dictionary,origin: Vector3,target: Dictionary
 	for enemy in in_range(g,origin,length):
 		var to=g.melee_contact(enemy,origin)-origin;to.y=0
 		if to.length()<.8 or to.normalized().dot(aim)>dot: strike(g,enemy,weapon,"flame",damage)
-	var hot=PowerIcon.color_for("flame")
-	for i in range(5):
-		var spread=g.rules.rng.randf_range(-1,1)*acos(dot)
-		var v=aim.rotated(Vector3.UP,spread)*g.rules.rng.randf_range(9,13)*length/7.0+Vector3.UP*g.rules.rng.randf_range(.5,2.5)
-		spark(g,origin+aim*.4,v,hot if i%2==0 else Color("ffd56b"),.42,1.4)
+	FlameJet.emit(g,origin,aim,length,acos(dot),weapon)
 
 static func sky_bolts(g,weapon: Dictionary,damage: float,reach: float):
 	var pool=in_range(g,g.player.position,reach)
@@ -169,7 +165,9 @@ static func throw_lobs(g,weapon: Dictionary,origin: Vector3,damage: float,reach:
 		else:
 			node=MeshInstance3D.new();var cube=BoxMesh.new();cube.size=Vector3.ONE*.5;node.mesh=cube;node.material_override=g.material(Color("fff6e6"),.4);g.add_child(node)
 		node.position=origin
-		live.append({"type":"lob","what":what,"node":node,"from":origin,"to":to,"t":0.0,"dur":clampf(origin.distance_to(to)/16.0,.35,.8),"damage":damage,"weapon":weapon,"target":enemy})
+		var lob={"type":"lob","what":what,"node":node,"from":origin,"to":to,"t":0.0,"dur":clampf(origin.distance_to(to)/16.0,.35,.8),"damage":damage,"weapon":weapon,"target":enemy}
+		if what=="flask": ShotFx.launch(lob,"poison")
+		live.append(lob)
 
 static func rockets(g,weapon: Dictionary,origin: Vector3,target: Dictionary,damage: float):
 	var n=count(g,weapon,6)
@@ -178,7 +176,9 @@ static func rockets(g,weapon: Dictionary,origin: Vector3,target: Dictionary,dama
 		ToonArt.ball(node,Color("ff6a4a"),Vector3.ZERO,Vector3(.22,.22,.6));ToonArt.ball(node,Color("ffd27a"),Vector3(0,0,.32),Vector3(.18,.18,.2))
 		var side=(i-(n-1)*.5)*.7
 		var up=Vector3.UP*4.0+(g.enemy_center(target)-origin).normalized().rotated(Vector3.UP,side)*6.0
-		live.append({"type":"rocket","node":node,"velocity":up,"target":target,"life":3.2,"damage":damage,"weapon":weapon})
+		var rocket={"type":"rocket","node":node,"velocity":up,"target":target,"life":3.2,"damage":damage,"weapon":weapon}
+		ShotFx.launch(rocket,"rocket")
+		live.append(rocket)
 
 static func ghost(g,weapon: Dictionary,origin: Vector3,target: Dictionary,damage: float):
 	var node=g.shape(g.orb_mesh,PowerIcon.color_for("ghost"),g,origin,2.4);node.scale=Vector3.ONE*3.2
@@ -194,7 +194,9 @@ static func sniper(g,weapon: Dictionary,origin: Vector3,damage: float,reach: flo
 	if best.is_empty(): return
 	var aim=(g.enemy_center(best)-origin).normalized()
 	var end=origin+aim*reach*1.2
-	g.beam(origin,end,PowerIcon.color_for("rail"))
+	CombatInk.beam(g,origin,end,PowerIcon.color_for("rail"),false,2.1)
+	ShotFx.muzzle(g,origin,aim,"rail")
+	ShotFx.impact(g,g.enemy_center(best),"rail",false,aim)
 	for enemy in in_range(g,origin,reach*1.2):
 		var c: Vector3=g.enemy_center(enemy);var t=(c-origin).dot(aim)
 		if t<0: continue
@@ -447,8 +449,11 @@ static func mines(g,weapon: Dictionary,s: Dictionary,delta: float,resting: bool)
 		p.y=g.world.height_at(p.x,p.z)
 		var node=Node3D.new();g.add_child(node);node.position=p
 		ToonArt.ball(node,Color("2a2340"),Vector3(0,.12,0),Vector3(.62,.26,.62))
-		var light=ToonArt.ball(node,Color("ff3b3b"),Vector3(0,.28,0),Vector3(.14,.1,.14))
-		live.append({"type":"mine","node":node,"light":light,"arm":clampf(float(mods(weapon).get("fuse",.5)),.25,1.0),"life":10.0*duration(g),"damage":base(g,weapon),"radius":3.2*float(g.stats.get("bombSize",1.0))*float(mods(weapon).get("areaScale",1.0))*sqrt(size(g)),"weapon":weapon})
+		var light=ToonArt.ball(node,Color("ff682e"),Vector3(0,.36,0),Vector3(.25,.34,.25))
+		var sensor=DangerMark.make(g,p,1.1,"ally")
+		sensor.reparent(node,true)
+		sensor.material_override.set_shader_parameter("flash_from",.98)
+		live.append({"type":"mine","node":node,"light":light,"sensor":sensor,"arm":clampf(float(mods(weapon).get("fuse",.5)),.25,1.0),"life":10.0*duration(g),"damage":base(g,weapon),"radius":3.2*float(g.stats.get("bombSize",1.0))*float(mods(weapon).get("areaScale",1.0))*sqrt(size(g)),"weapon":weapon})
 	var all=live.filter(func(item):return item.type=="mine")
 	for i in range(maxi(0,all.size()-18)): all[i].life=0.0
 
@@ -459,7 +464,9 @@ static func advance(g,delta: float):
 			"lob":
 				item.t+=delta
 				var f=clampf(item.t/item.dur,0,1)
+				var previous=item.node.position
 				item.node.position=item.from.lerp(item.to,f)+Vector3.UP*sin(f*PI)*maxf(2.0,item.from.distance_to(item.to)*.3)
+				if item.has("fx_kind"): ShotFx.follow(g,item,(item.node.position-previous)/maxf(.001,delta),delta)
 				item.node.rotation+=Vector3(7,5,3)*delta
 				if f>=1: land(g,item);item.life=0.0
 				else: item.life=1.0
@@ -473,10 +480,10 @@ static func advance(g,delta: float):
 					var want=(g.enemy_center(target)-item.node.position).normalized()*speed
 					item.velocity=item.velocity.lerp(want,1-exp(-delta*4.5))
 					if item.node.position.distance_to(g.enemy_center(target))<float(target.get("radius",.6))+.7:
-						strike(g,target,item.weapon,"rocket",item.damage);g.burst(item.node.position,Color("ff955c"),6);item.life=0.0
+						strike(g,target,item.weapon,"rocket",item.damage);g.explosion_fx(item.node.position,1.35);item.life=0.0
 				item.node.position+=item.velocity*delta
 				if item.velocity.length()>.1: item.node.look_at(item.node.position+item.velocity,Vector3.UP)
-				spark(g,item.node.position,Vector3.ZERO,Color("ffd27a"),.2,.8)
+				ShotFx.follow(g,item,item.velocity,delta)
 			"ghost":
 				item.timer-=delta
 				if item.timer>0: continue
@@ -493,7 +500,10 @@ static func advance(g,delta: float):
 				item.visited.append(next.net_id);item.hops-=1
 				var from: Vector3=item.node.position
 				item.node.position=g.enemy_center(next)
-				CombatInk.beam(g,from,item.node.position,PowerIcon.color_for("ghost"),false,.6)
+				var mid=from.lerp(item.node.position,.5)+Vector3.UP*1.1
+				CombatInk.beam(g,from,mid,PowerIcon.color_for("ghost"),false,1.25)
+				CombatInk.beam(g,mid,item.node.position,PowerIcon.color_for("ghost"),false,1.25)
+				ShotFx.impact(g,item.node.position,"ghost",false)
 				strike(g,next,item.weapon,"ghost",item.damage)
 				item.next={};item.life=1.0
 			"wave":
@@ -520,6 +530,7 @@ static func advance(g,delta: float):
 				if item.life<.5 and item.node is Node3D: item.node.scale=Vector3.ONE*maxf(.05,item.life/.5)
 			"mine":
 				item.life-=delta;item.arm-=delta
+				item.sensor.material_override.set_shader_parameter("progress",.94 if item.arm<=0 else .12)
 				if is_instance_valid(item.light): item.light.visible=item.arm>0 or fmod(g.elapsed,.5)<.25
 				if item.arm>0: continue
 				for enemy in g.enemies:
@@ -560,7 +571,7 @@ static func remote(g,id: String,origin: Vector3,target: Vector3) -> bool:
 		CombatInk.beam(g,target+Vector3.UP*26,target,PowerIcon.color_for("lightning"),true,1.6);return true
 	if kind=="flame":
 		var aim=target-origin;aim.y=0;aim=aim.normalized()
-		for i in range(4): spark(g,origin+aim*.4,aim.rotated(Vector3.UP,g.rules.rng.randf_range(-.5,.5))*11+Vector3.UP,PowerIcon.color_for("flame"),.4,1.4)
+		FlameJet.emit(g,origin,aim,7.,deg_to_rad(34.))
 		return true
 	if kind=="poison" or kind=="dice":
 		var to=target;to.y=g.world.height_at(to.x,to.z)

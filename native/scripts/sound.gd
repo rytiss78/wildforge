@@ -251,7 +251,7 @@ func update_motion_audio(delta: float,playing: bool):
 		# The car has its own continuous engine, revving with actual movement.
 		step_player.stop();step_clock=0
 		engine_player.global_position=at
-		engine_player.pitch_scale=clampf(.80+speed*.055,.80,2.1)
+		engine_player.pitch_scale=lerpf(engine_player.pitch_scale,clampf(.59+speed*.046,.59,1.94),1.-exp(-delta*8.))
 		engine_player.volume_db=linear_to_db(maxf(.0001,float(settings.sfx)))-(22 if speed<.7 else 13)
 		if not engine_player.playing: engine_player.play()
 		return
@@ -270,16 +270,11 @@ func update_motion_audio(delta: float,playing: bool):
 	step_clock=.44/clampf(speed/5.0,.8,1.75)
 
 static func make_supra_engine() -> AudioStreamWAV:
-	# One-second seamless, layered engine hum (integer-cycle harmonics).
-	var audio=AudioStreamWAV.new();audio.mix_rate=22050;audio.format=AudioStreamWAV.FORMAT_16_BITS
-	var bytes=PackedByteArray();bytes.resize(audio.mix_rate*2)
-	for i in range(audio.mix_rate):
-		var t=float(i)/audio.mix_rate
-		var pulse=1+.13*sin(TAU*7*t)
-		var sample=(sin(TAU*58*t)*.32+sin(TAU*116*t)*.20+sin(TAU*174*t)*.12+sin(TAU*29*t)*.12)*pulse
-		bytes.encode_s16(i*2,int(clampf(sample,-.9,.9)*32767))
-	audio.data=bytes;audio.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	audio.loop_begin=0;audio.loop_end=audio.mix_rate
+	# Real Supra dyno recording. See assets/audio/supra-dyno.md for source and edits.
+	var audio: AudioStreamWAV=load("res://assets/audio/supra-dyno.wav").duplicate()
+	audio.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	audio.loop_begin=0
+	audio.loop_end=roundi(audio.get_length()*audio.mix_rate)
 	return audio
 
 static func make_footstep(hero_id: String) -> AudioStreamWAV:

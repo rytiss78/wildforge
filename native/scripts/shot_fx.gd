@@ -6,19 +6,19 @@ class_name ShotFx
 # Purely visual; the tracer is a child of the shot node and is freed with it.
 # Turret and themed weapons map onto these archetypes by their kind.
 const STYLE={
-	"gun":{"color":Color("ffe39a"),"length":1.8,"width":.09,"impact":"spark"},
-	"shotgun":{"color":Color("ffad55"),"length":1.1,"width":.08,"impact":"spark"},
+	"gun":{"color":Color("ffe39a"),"length":3.25,"width":.175,"impact":"spark"},
+	"shotgun":{"color":Color("ffad55"),"length":1.65,"width":.22,"profile":1,"impact":"spark"},
 	"rail":{"color":Color("8ff1ff"),"length":6.5,"width":.16,"impact":"pierce"},
-	"harpoon":{"color":Color("d9b78c"),"length":3.4,"width":.06,"impact":"spark"},
+	"harpoon":{"color":Color("d9b78c"),"length":7.,"width":.14,"profile":2,"impact":"spark"},
 	"flame":{"color":Color("ff7424"),"length":1.6,"width":.42,"impact":"fire","puff":"ember"},
-	"poison":{"color":Color("88e04a"),"length":1.4,"width":.32,"impact":"toxic","puff":"drip"},
-	"ice":{"color":Color("bdf3ff"),"length":2.0,"width":.18,"impact":"ice","puff":"frost"},
+	"poison":{"color":Color("88e04a"),"length":2.,"width":.4,"profile":5,"impact":"toxic","puff":"drip"},
+	"ice":{"color":Color("bdf3ff"),"length":3.,"width":.47,"profile":3,"impact":"ice","puff":"frost"},
 	"lightning":{"color":Color("79c6ff"),"length":2.2,"width":.16,"impact":"shock"},
-	"rocket":{"color":Color("ffb055"),"length":1.4,"width":.26,"impact":"none","puff":"smoke"},
+	"rocket":{"color":Color("ffb055"),"length":2.6,"width":.54,"profile":4,"impact":"none","puff":"smoke"},
 	"ghost":{"color":Color("c49bff"),"length":2.2,"width":.32,"impact":"ghost","puff":"wisp"},
 	"bubble":{"color":Color("bfe9f3"),"length":0.0,"width":0.0,"impact":"pop"},
-	"boomerang":{"color":Color("fff0d2"),"length":1.2,"width":.22,"impact":"slash"},
-	"disc":{"color":Color("fff0d2"),"length":1.2,"width":.22,"impact":"slash"},
+	"boomerang":{"color":Color("fff0d2"),"length":2.,"width":.45,"profile":6,"impact":"slash"},
+	"disc":{"color":Color("82ecff"),"length":2.4,"width":.47,"profile":7,"impact":"slash"},
 	"bomb":{"color":Color("ffcf6a"),"length":0.0,"width":0.0,"impact":"none","puff":"fuse"},
 }
 const PUFF_EVERY={"glint":.035,"ember":.045,"drip":.07,"frost":.08,"smoke":.035,"wisp":.06,"fuse":.07}
@@ -31,29 +31,30 @@ static func style(kind: String) -> Dictionary:
 		if kind.contains(key): return STYLE["flame" if key=="fire" else key]
 	return STYLE.gun
 
-static func tracer_paint(color: Color) -> ShaderMaterial:
-	var key=color.to_html()
+static func tracer_paint(color: Color,profile: int) -> ShaderMaterial:
+	var key=color.to_html()+str(profile)
 	if not tracer_paints.has(key):
-		var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/ink_tracer.gdshader");paint.set_shader_parameter("pigment",color);tracer_paints[key]=paint
+		var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/ink_tracer.gdshader");paint.set_shader_parameter("pigment",color);paint.set_shader_parameter("profile",profile);tracer_paints[key]=paint
 	return tracer_paints[key]
 
 # Called once when a projectile (or a remote co-op shot) is created.
 static func launch(shot: Dictionary,kind: String,critical: bool=false):
 	var look=style(kind)
+	var profile=int(look.get("profile",0))
 	shot.fx_kind=kind;shot.fx_start=shot.node.position;shot.puff_clock=0.0
 	if look.width<=0: return
 	if tracer_quad==null: tracer_quad=QuadMesh.new()
 	var trail=MeshInstance3D.new();trail.mesh=tracer_quad;trail.top_level=true
-	trail.material_override=tracer_paint(Color("ffd35a") if critical else look.color)
+	trail.material_override=tracer_paint(Color("ffd35a") if critical else look.color,profile)
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;trail.visible=false
 	var steps=clampi(int(shot.get("rank",1))-1,0,8)
 	if steps>0 and kind in ["gun","shotgun","rail","harpoon","turret"]:
 		shot.node.scale.z*=1.0+.18*steps
 	if steps>0 and not critical:
 		var accent=[Color("67edff"),Color("ffbe42"),Color("ff76dd")][int((steps-1)/3)]
-		trail.material_override=tracer_paint(look.color.lerp(accent,.65))
+		trail.material_override=tracer_paint(look.color.lerp(accent,.65),profile)
 	# Evolved weapons fire gilded shots: a wider trail tinted toward gold.
-	if shot.get("evolved",false): trail.material_override=tracer_paint((Color("ffd35a") if critical else look.color).lerp(Color("ffe9a0"),.55))
+	if shot.get("evolved",false): trail.material_override=tracer_paint((Color("ffd35a") if critical else look.color).lerp(Color("ffe9a0"),.55),profile)
 	shot.node.add_child(trail);shot.trail=trail;shot.trail_width=look.width*(1.0+.08*steps)*(1.5 if critical else 1.0)*(2.0 if shot.get("evolved",false) else 1.0)
 
 # Called every frame after the shot moved.

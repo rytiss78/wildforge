@@ -165,7 +165,12 @@ static func build(world):
 	var tone: Color=RealmWorld.COLORS[RealmWorld.biome_of(world.realm)]
 	var earth=StandardMaterial3D.new();earth.albedo_texture=load("res://assets/illustrated/terrain-stone-v2.png")
 	earth.uv1_triplanar=true;earth.uv1_world_triplanar=true;earth.uv1_scale=Vector3.ONE*.12
-	earth.albedo_color=tone.lerp(Color("6b4a32"),.6).darkened(.1);earth.roughness=1.0
+	earth.albedo_color=tone.lerp(Color("557996"),.78);earth.roughness=1.0
+	# Trees cast into the ravine. Keep texture and blue bounce light in shadow.
+	earth.emission_enabled=true
+	earth.emission=Color("426483")
+	earth.emission_texture=earth.albedo_texture
+	earth.emission_energy_multiplier=.41
 	var sides=SurfaceTool.new();sides.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tops=SurfaceTool.new();tops.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for piece in pieces:
@@ -187,7 +192,7 @@ static func build(world):
 		hull.points=PackedVector3Array([E0b,E1b,F0b,F1b,E0t,E1t,F0t,F1t]);shape.shape=hull;root.add_child(shape)
 	sides.generate_normals();tops.generate_normals()
 	var side_mesh=MeshInstance3D.new();side_mesh.mesh=sides.commit();side_mesh.material_override=earth;root.add_child(side_mesh)
-	var top_mesh=MeshInstance3D.new();top_mesh.mesh=tops.commit();top_mesh.material_override=world.terrain_material;root.add_child(top_mesh)
+	var top_mesh=MeshInstance3D.new();top_mesh.mesh=tops.commit();top_mesh.material_override=world.art.floor_paint;root.add_child(top_mesh)
 
 # Minimap: 1-4 floors, 9 cliff.
 static func cell_kind(lab: Dictionary,x: float,z: float) -> int:

@@ -665,7 +665,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	journal.begin(self)
 	update.realm_started()
 	HeroPlay.realm_started(self);Dropai.clear_island()
-	if realm<RealmWorld.ARENA: Hunt.setup(self)
+	Hunt.setup(self)
 	for weapon in equipped:
 		weapon.clock = 0
 		if weapon.turret: deploy_turret(weapon)
@@ -1555,17 +1555,7 @@ func blood_hit(enemy: Dictionary):
 	if blood_count>6: return
 	enemy.blood_time=now
 	var position_value=melee_contact(enemy,player.position+Vector3.UP*.95)
-	var color=[Color("83b74c"),Color("b88ade"),Color("b1c8e8"),Color("bce8f2"),Color("efa978"),Color("bd98e5"),Color("c9a23a")][enemy.biome] if not enemy.boss else Color("df4d48")
-	for i in range(5):
-		var drop=update.effect_node(orb_mesh,material(color),position_value);drop.scale=Vector3(.14,.10,.14)
-		effects.append({"node":drop,"life":.38,"velocity":Vector3(randf_range(-2,2),randf_range(1,3),randf_range(-2,2)),"blood":true,"base_scale":drop.scale})
-	# Sharp directional flecks leave the orb and enemy silhouette readable.
-	CombatInk.burst(self,position_value,Color("ffbc3c"),3)
-	var mesh=PlaneMesh.new();mesh.size=Vector2(1.25,1.25)
-	var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/melee_marks.gdshader");paint.set_shader_parameter("color",color);paint.set_shader_parameter("splatter",true)
-	var stain=MeshInstance3D.new();stain.mesh=mesh;stain.material_override=paint;stain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(stain)
-	stain.position=position_value;stain.position.y=world.height_at(position_value.x,position_value.z)+.035;stain.rotation.y=randf()*TAU
-	effects.append({"node":stain,"life":1.1,"lifetime":1.1,"velocity":Vector3.ZERO,"stationary":true,"mark_paint":paint,"blood":true})
+	CombatInk.star(self,position_value,1.35,Color("ffcc59"),5.,.17)
 
 # Ordinary creatures cast no sun shadow: the blob under each one (contact_shadows)
 # grounds it, and a crowd's deforming bodies were drawn again in every shadow cascade.
@@ -1990,7 +1980,7 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	enemy.dead = true
 	CreatureVoice.died(self,enemy)
 	if is_instance_valid(enemy.get("charge_lane")): enemy.charge_lane.queue_free()
-	StatusFx.death(self,enemy)
+	if enemy.boss: StatusFx.death(self,enemy)
 	if enemy.has("modifier"): EliteMods.died(self,enemy)
 	Hunt.defeated(self,enemy)
 	if enemy.boss or enemy.get("elite",false) or rules.rng.randf()<.03: drop_consumable(enemy.node.position,enemy.boss)
@@ -2016,22 +2006,15 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	spawn_pickup(p+Vector3.UP*.4,"gold",drop)
 	# Pet Treats come only from the final boss (October 31).
 	if int(enemy.get("boss_id",-1))==8: spawn_pickup(p+Vector3.UP*.5,"treat",float(Pet.FINAL_BOSS_TREATS))
-	# Kill feedback: elite/boss get big explosion, regular get dust puff
-	# Multi-kill tracking
 	if enemy.get("elite",false) or enemy.boss:
-		burst(p+Vector3.UP*.65,Color("ff8844"),12)
-		burst(p+Vector3.UP*.3,Color("ffcc44"),12 if enemy.boss else 8)
+		if enemy.boss: explosion_fx(p,2.4)
 		hit_shake=maxf(hit_shake,.35 if enemy.boss else .2)
 		hit_stop=maxf(hit_stop,.08)
 		sound.say("kill",25)
 		vibrate(.3,.3,.2)
 	else:
-		burst(p+Vector3.UP*.6,Color("c8aa75"),5)
-		burst(p+Vector3.UP*.25,Color("888888"),4)
-		hit_shake=maxf(hit_shake,.06)
 		vibrate(.1,.1,.05)
-	# Kill sparks for all kills
-	burst(p+Vector3.UP*.2,Color("ffcc44"),2)
+
 	if enemy.boss:
 		if hp < stats.maxHp*.25: achievement_event("COMEBACK")
 		if health_damage == enemy.startDamage: achievement_event("NO_HIT_BOSS")
@@ -2055,6 +2038,10 @@ func kill_enemy(enemy: Dictionary, cause: String):
 	if rules.rng.randf()<stats.salvage: heal(4)
 	# Only kills this hero took part in feed their kill mutations.
 	if elapsed-float(enemy.get("last_local_hit",-99))<1.5: MutationBook.event(self,"kill",p,{"enemy":enemy})
+	if not enemy.boss:
+		enemy.node.hide()
+		enemy.node.queue_free()
+		return
 	# Dead flying enemies should settle toward the terrain instead of
 	# shrinking permanently at their airborne position.
 	var landing=enemy.node.position
@@ -2072,7 +2059,7 @@ func damage_area(origin: Vector3,radius: float,damage: float,cause: String,exclu
 	if damage > 15: hit_stop = .04
 	elif damage > 8: hit_stop = .025
 	elif damage > 3: hit_stop = .012
-	if cause in ["explosion","burrow"]: burst(origin+Vector3.UP,Color("f2b777"),8);explosion_fx(origin,radius)
+	if cause in ["explosion","burrow"]: explosion_fx(origin,radius)
 
 func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String="hit",threat: String=""):
 	if update.downed or underside.active(): return

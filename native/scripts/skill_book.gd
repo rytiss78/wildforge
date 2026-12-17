@@ -130,6 +130,9 @@ static func tick(g,delta: float):
 				var grow=clampf(spell.age/.45,0,1)*(1.0-clampf((.25-spell.life)/.25,0,1)*.8)
 				var disk: Node3D=spell.node.get_child(0);disk.scale=Vector3.ONE*maxf(.05,grow);disk.rotation.y-=delta*3.0
 				spell.node.get_child(1).scale=Vector3.ONE*(.4+.6*grow)*(1.0+sin(spell.age*14.0)*.06)
+				var core=spell.node.get_child(1)
+				core.rotation.z=.42*sin(spell.age*3.)
+				core.rotation.y=spell.age*2.7
 				var center: Vector3=spell.node.position
 				for enemy in g.enemies_near(center,spell.radius*1.6):
 					if enemy.dead: continue
@@ -151,6 +154,8 @@ static func tick(g,delta: float):
 				while spell.next<spell.points.size() and spell.age>=spell.next*.07:
 					var point: Vector3=spell.points[spell.next];point.y=g.world.height_at(point.x,point.z);spell.next+=1
 					CombatInk.beam(g,point+Vector3(1.5,22,0),point+Vector3.UP*.3,COLORS.thunderstorm,true,1.8)
+					var fork=Vector3.RIGHT.rotated(Vector3.UP,spell.next*2.4)*spell.radius*.8
+					CombatInk.beam(g,point+Vector3(.4,6.,0),point+fork,COLORS.thunderstorm,true,.85)
 					CombatInk.star(g,point+Vector3.UP*.6,spell.radius*1.3,Color("d8f0ff"),8.0,.26)
 					CombatInk.wave(g,point,spell.radius,COLORS.thunderstorm)
 					if spell.next%3==1: g.sound.effect("spell_strike",point)
@@ -196,6 +201,7 @@ static func vortex(g,point: Vector3,radius: float) -> Node3D:
 	var halo=MeshInstance3D.new();var hoop=TorusMesh.new();hoop.inner_radius=.85;hoop.outer_radius=1.0;halo.mesh=hoop
 	var glow=StandardMaterial3D.new();glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;glow.albedo_color=COLORS.blackhole.lightened(.25)
 	halo.material_override=glow;halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;halo.rotation.x=PI*.5;core.add_child(halo)
+	var orbit=halo.duplicate();orbit.rotation.x=.44;orbit.scale=Vector3(1.95,.36,1.95);core.add_child(orbit)
 	return root
 
 static func nova(g,point: Vector3) -> Node3D:

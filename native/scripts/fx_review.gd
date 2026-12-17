@@ -36,6 +36,7 @@ static func clear_effects(g: Node3D):
 			if is_instance_valid(item.get("node")): item.node.queue_free()
 		list.clear()
 	g.melee_attacks.clear()
+	WeaponActs.clear()
 
 static func total_hp(g: Node3D) -> float:
 	var sum=0.0
@@ -56,6 +57,9 @@ static func run(g: Node3D):
 		# A group off to the side, so shots cross the screen instead of flying into it.
 		var p=g.player.position+forward*(4.0+float(i%2)*1.6)+side*(6.5+(i-2)*1.5);p.y=g.world.height_at(p.x,p.z)
 		enemy.node.position=p;enemy.speed=0.0;enemy.attack=1e9;enemy.contact=1e9;enemy.damage=0.0;enemy.hp=1e6;enemy.maxHp=1e6
+		# Pin the same ground targets for each weapon, as in weapon_review.
+		# Previous knockback, flying motion and status lifts otherwise change the next shot.
+		enemy.home=p;enemy.behavior="chase";enemy.flying=false
 		enemy.node.look_at(Vector3(g.player.position.x,p.y,g.player.position.z))
 	clear_effects(g);await step(g,30)
 	var weapons={}
@@ -67,9 +71,28 @@ static func run(g: Node3D):
 		g.equipped.clear()
 		var item=weapons[kind].duplicate(true);item.kind="weapon";item.strength=1.0;g.equip_weapon(item)
 		var weapon=g.equipped[-1];weapon.clock=1e9
-		for enemy in g.enemies: enemy.fire=0.0;enemy.poison=0.0;enemy.freeze=0.0;enemy.slow=0.0;enemy.status_time=0.0;enemy.bubble=0.0
+		for enemy in g.enemies:
+			enemy.node.position=enemy.home
+			enemy.node.velocity=Vector3.ZERO
+			enemy.fire=0.0;enemy.poison=0.0;enemy.freeze=0.0;enemy.slow=0.0;enemy.status_time=0.0;enemy.bubble=0.0
 		clear_effects(g);await step(g,12)
 		var before=total_hp(g)
+		if kind=="bomb":
+			# Passive mines spawn on tick. Let one arm, then cross its trigger.
+			var mines=WeaponActs.live.filter(func(item):return item.type=="mine")
+			checks.mine_placed=not mines.is_empty()
+			if mines.is_empty(): continue
+			var mine=mines[0]
+			await step(g,ceili(maxf(0.,mine.arm)*60.)+1)
+			checks.mine_armed=mine.arm<=0. and total_hp(g)==before
+			flights.append(await frame(g,true))
+			var original=g.enemies[0].node.position
+			g.enemies[0].node.position=mine.node.position
+			await step(g,6)
+			impacts.append(await frame(g,true))
+			checks.bomb_hit=total_hp(g)<before and not WeaponActs.live.has(mine)
+			g.enemies[0].node.position=original
+			continue
 		g.fire(weapon,g.player.position+Vector3.UP*.9)
 		# Shots start behind the hero's body from this camera; capture them mid-way.
 		var flown=0
@@ -77,6 +100,17 @@ static func run(g: Node3D):
 			await step(g,1);flown+=1
 		if flown<3: await step(g,3)
 		flights.append(await frame(g))
+		if kind=="flame":
+			var frame_no=0
+			for moment in [0,5,5]:
+				frame_no+=1
+				await step(g,moment)
+				await RenderingServer.frame_post_draw
+				checks["jet_frame_"+str(frame_no)]=g.get_viewport().get_texture().get_image().save_png("user://jet-"+str(frame_no)+".png")==OK
+			g.fire(weapon,g.player.position+Vector3.UP*.9)
+			await step(g,1)
+			var jets=g.effects.filter(func(e):return e.node is FlameJet)
+			checks.connected_jet=jets.size()==1 and jets[0].node.global_position.distance_to(g.avatar.muzzle_position(weapon.id))<.1
 		var waited=0
 		while total_hp(g)>=before and waited<90: await step(g,1);waited+=1
 		await step(g,2);impacts.append(await frame(g))
@@ -154,7 +188,7 @@ static func run(g: Node3D):
 	for enemy in g.enemies:
 		if is_instance_valid(enemy.node): enemy.node.queue_free()
 	g.enemies.clear()
-	for i in range(5):
+	for i in range(maxi(5,EliteMods.ORDER.size())):
 		g.spawn_enemy(12+i);var enemy=g.enemies[-1]
 		var p=g.player.position+forward*(4.0+float(i%2)*1.6)+side*(6.5+(i-2)*1.5);p.y=g.world.height_at(p.x,p.z)
 		enemy.node.position=p;enemy.speed=0.0;enemy.attack=1e9;enemy.contact=1e9;enemy.damage=0.0;enemy.hp=1e6;enemy.maxHp=1e6
@@ -237,10 +271,8 @@ static func run(g: Node3D):
 			await step(g,60)
 	MutationBook.reset(g)
 	checks.synergy_sheet=sheet(synergies,"synergies")
-	# Deaths: creature styles (plain hit, poison; October 29, they replaced the ink
-	# dissolve for creatures) and shatter (frost, crit), each early and late in the
-	# effect; then everything must clean up.
-	var deaths=[];var dissolving=false
+	# Ordinary kills must disappear immediately, even for status and critical kills.
+	var deaths=[]
 	for enemy in g.enemies:
 		if is_instance_valid(enemy.node): enemy.node.queue_free()
 	g.enemies.clear();g.skills.clear();clear_effects(g);await step(g,20)
@@ -254,7 +286,9 @@ static func run(g: Node3D):
 	var causes=["hit","poison","ice","crit"]
 	for i in range(4):
 		var victim=victims[i];var cause=causes[i];var spot: Vector3=victim.node.position+Vector3.UP*.8
+		var kills_before=g.kills
 		g.kill_enemy(victim,cause)
+		checks["death_"+cause]=not victim.node.visible and victim.node.is_queued_for_deletion() and g.kills==kills_before+1 and g.death_fx.is_empty()
 		for moment in [8,16]:
 			await step(g,moment)
 			await RenderingServer.frame_post_draw
@@ -262,27 +296,6 @@ static func run(g: Node3D):
 			# The camera projects in viewport units; the captured image may be smaller.
 			var at=g.camera.unproject_position(spot)*shot_size/g.get_viewport().get_visible_rect().size-Vector2(shot_size.x*.14,shot_size.y*.17)
 			at=at.clamp(Vector2.ZERO,shot_size*.72);image=image.get_region(Rect2i(Vector2i(at),Vector2i(shot_size*Vector2(.28,.34))));image.resize(CELL.x,CELL.y,Image.INTERPOLATE_LANCZOS);deaths.append(image)
-			if moment==8:
-				checks["death_"+cause]=g.death_fx.any(func(e):return (e.kind=="shard") if cause in ["ice","crit"] else DeathFx.STYLE_LIFE.has(e.kind))
-	await step(g,150)
-	# The four creature styles side by side (pop, deflate, melt, splat), each
-	# victim given a species whose voice has that style.
-	var style_models={"pop":"creature_0_3","deflate":"creature_1_3","melt":"creature_1_9","splat":"creature_0_0"}
-	var styled=[];var seen={}
-	for style in style_models:
-		g.spawn_enemy(12);var enemy=g.enemies[-1]
-		var p=g.player.position+forward*6.0+side*(float(styled.size())-1.5)*2.6;p.y=g.world.height_at(p.x,p.z)
-		enemy.node.position=p;enemy.speed=0.0;enemy.attack=1e9;enemy.contact=1e9;enemy.damage=0.0;enemy.hp=1e6;enemy.maxHp=1e6;enemy.freeze=0.0;enemy.model=style_models[style]
-		styled.append(enemy)
-	await step(g,20)
-	for enemy in styled: g.kill_enemy(enemy,"hit")
-	for e in g.death_fx: seen[e.kind]=true
-	for moment in [5,12,28]:
-		await step(g,moment);deaths.append(await frame(g,true))
-		for e in g.death_fx:
-			if e.kind=="splat" and e.paint!=null and float(e.paint.get_shader_parameter("dissolve"))>0.1: dissolving=true
-	checks.death_styles=style_models.keys().all(func(k):return seen.has(k))
-	checks.death_dissolve_shader=dissolving
 	await step(g,150)
 	checks.death_cleanup=g.death_fx.is_empty()
 	checks.death_sheet=sheet(deaths,"deaths")

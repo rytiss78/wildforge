@@ -19,12 +19,13 @@ void fragment(){
   ALBEDO=color;EMISSION=color*.5;
   ALPHA=max(rim,trail*.35)*fade;
  } else {
-  float u=UV.x;float v=1.0-UV.y;
+  float u=floor(UV.x*384.)/384.;float v=floor((1.-UV.y)*28.)/28.;
+  u+=.012*v*sin(v*6.+TIME*9.);
   float tongue=.55+.45*sin(u*6.2832*28.0+TIME*7.0)*sin(u*6.2832*9.0-TIME*3.0);
   float edge=v-tongue;
   float body=1.0-smoothstep(-.06,.0,edge);
   float outline=1.0-smoothstep(.0,.05,edge);
-  vec3 color=mix(ink,mix(pigment.rgb,hot,1.0-smoothstep(.0,.6,v)),body);
+  vec3 color=mix(ink,mix(mix(pigment.rgb,vec3(.98,.05,.01),step(.51,v)),hot,step(v,tongue*.46)),body);
   ALBEDO=color;EMISSION=color*.55;
   ALPHA=outline*fade;
  }

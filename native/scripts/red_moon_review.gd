@@ -43,6 +43,16 @@ static func run(g):
 	g.player.reset_physics_interpolation()
 	for i in range(35): await g.get_tree().process_frame
 	checks.supra_equipped=g.hero.id=="white-supra" and g.equipped.size()>0 and g.avatar.held.is_empty()
+	var motor=g.sound.engine_player
+	g.player.velocity=Vector3.ZERO
+	g.sound.update_motion_audio(.5,true)
+	var idle=motor.pitch_scale
+	g.player.velocity=Vector3.FORWARD*12
+	g.sound.update_motion_audio(.5,true)
+	checks.supra_rev=motor.playing and motor.pitch_scale>idle and motor.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD and is_equal_approx(motor.stream.get_length(),3.75)
+	g.player.velocity=Vector3.ZERO
+	g.sound.update_motion_audio(.1,false)
+	checks.supra_stop=not motor.playing
 	checks.supra_chase=await capture(g,"supra-chase")
 	g.hud.visible=false
 	g.camera_locked=true

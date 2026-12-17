@@ -6,6 +6,7 @@ static func state(g) -> String: return str(g.events.get("hunt_state","idle"))
 static func setup(g):
 	var old=shrine(g)
 	if old: g.remove_child(old);old.queue_free()
+	if g.realm==RealmWorld.ARENA: return
 	var node=Node3D.new();node.name="HuntShrine";g.add_child(node)
 	node.position=Vector3(60,g.world.height_at(60,-35),-35)
 	build_totem(node)

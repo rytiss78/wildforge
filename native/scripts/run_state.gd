@@ -34,7 +34,7 @@ const SHARED=[
 	"actor_rig","biome_mechanics","cartoon_alien_rig","cartoon_book","cartoon_creature_rig","cartoon_mesh",
 	"colossus_rig","combat_ink","combat_tactics","content_expansion","coop","creature_voice","crowd_mover",
 	"death_fx","eclipse_corruption","effect_detail","event_loot","ground_cover","ground_ring","illustrated_icons",
-	"labyrinth","lava","nature_scenery","painted_batch","pet","portal_fx","shot_fx","shot_shapes","skill_book",
+	"flame_jet","labyrinth","lava","nature_scenery","painted_batch","pet","portal_fx","shot_fx","shot_shapes","skill_book",
 	"spell_audio","stat_glyphs","status_fx","style_model","toon_art","treasure_chest","white_supra","world","run_bot",
 ]
 

@@ -218,12 +218,9 @@ static func build_walls(world):
 					for side in [-1,1]: segments.append({"mid":mid+axis*side*(CELL*.5-JAMB*.5+2.25),"along_x":d.x==0,"top":top,"low":low,"length":JAMB+4.5})
 	if segments.is_empty(): return
 	var root=StaticBody3D.new();root.name="LabyrinthWalls";root.collision_layer=1;root.set_meta("terrain",true);world.add_child(root)
-	# Walls wear the map's own ground (the terrain shader paints by world
-	# position and this map's biome), so they read as part of the island, with a
-	# slightly darker edge where the top meets the side (user, November 3: the
-	# white walls did not belong to the map).
-	var stone: ShaderMaterial=world.terrain_material.duplicate();stone.set_shader_parameter("shade",.78)
-	var trim=StandardMaterial3D.new();trim.albedo_color=Color(0,0,0,.35);trim.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;trim.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Carry the island palette through the maze walls.
+	var stone=world.art.floor_paint if world.art.floor_paint!=null else world.terrain_material
+	var trim=StandardMaterial3D.new();trim.albedo_color=Color(.42,.78,.92,.44);trim.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;trim.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	var parts=[[stone,1.0,0.0],[trim,.12,.62]]
 	for part in parts:
 		var multi=MultiMesh.new();multi.transform_format=MultiMesh.TRANSFORM_3D;multi.mesh=BoxMesh.new();multi.instance_count=segments.size()

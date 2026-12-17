@@ -5,9 +5,6 @@ const OUTER=preload("res://assets/illustrated/outer-skies.png")
 const HAZE=["","9375ba","687c91","93c5df","ab7233","907aa7","c7bd92","241642"]
 var floor_paint: ShaderMaterial
 var grass: ShaderMaterial
-var mirror: SubViewport
-var lens: Camera3D
-var orb: MeshInstance3D
 var glass: MeshInstance3D
 var storm
 var pyramids
@@ -21,7 +18,7 @@ var blades: ArrayMesh
 var fauna
 
 func setup(w):
-	if w.realm>0 and w.realm!=RealmWorld.ARENA and DisplayServer.get_name()!="headless":
+	if w.realm>0 and w.realm not in [6,RealmWorld.ARENA] and DisplayServer.get_name()!="headless":
 		fauna=preload("res://scripts/island_fauna.gd").new()
 		fauna.setup(w.realm)
 	if w.realm==0: return
@@ -42,26 +39,11 @@ func setup(w):
 	if w.realm==4:
 		storm=preload("res://scripts/dump_storm.gd").new()
 		storm.setup(w)
-	if w.realm==2: make_mirror(w)
 	if w.realm in [5,6]:
 		field=Image.create(128,128,false,Image.FORMAT_RGBA8);field.fill(Color.BLACK)
 		texture=ImageTexture.create_from_image(field)
 		grass=ShaderMaterial.new();grass.shader=preload("res://shaders/prairie.gdshader")
 		for paint in [grass,floor_paint]: paint.set_shader_parameter("tracks",texture)
-
-func make_mirror(w):
-	mirror=SubViewport.new();mirror.name="MirrorView";mirror.size=Vector2i(768,768)
-	mirror.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	w.add_child(mirror)
-	lens=Camera3D.new();lens.projection=Camera3D.PROJECTION_ORTHOGONAL;lens.size=35
-	lens.rotation.x=-PI*.5;lens.far=115;lens.set_cull_mask_value(19,false)
-	mirror.add_child(lens);lens.current=true
-	orb=MeshInstance3D.new();orb.name="MirrorOrb";orb.layers=1<<18
-	var sphere=SphereMesh.new();sphere.radius=99.;sphere.height=198.;sphere.radial_segments=144;sphere.rings=80
-	orb.mesh=sphere;orb.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	orb.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var silver=ShaderMaterial.new();silver.shader=preload("res://shaders/silver_orb.gdshader")
-	silver.set_shader_parameter("reflection",mirror.get_texture());orb.material_override=silver;w.add_child(orb)
 
 func update(g,w,p: Vector3,delta: float):
 	if fauna!=null:
@@ -76,19 +58,25 @@ func update(g,w,p: Vector3,delta: float):
 		w.sky_paint.set_shader_parameter("travel",travel)
 		glass.material_override.set_shader_parameter("travel",travel)
 		glass.position=Vector3(p.x,1.3,p.z)
+		var contacts=PackedVector4Array([Vector4(p.x,p.z,1.3,1)])
+		for enemy in g.enemies:
+			if enemy.boss and not enemy.dead and is_instance_valid(enemy.node):
+				var at=enemy.node.position
+				contacts.append(Vector4(at.x,at.z,maxf(2.2,enemy.get("radius",2.0)),1))
+				if contacts.size()>=16: break
+		for group in [g.hazards,g.projectiles]:
+			for attack in group:
+				if contacts.size()>=16: break
+				if not is_instance_valid(attack.node): continue
+				var at=attack.node.global_position
+				if at.distance_squared_to(p)<3600:
+					contacts.append(Vector4(at.x,at.z,attack.get("radius",.58),.65))
+		glass.material_override.set_shader_parameter("count",contacts.size())
+		contacts.resize(16)
+		glass.material_override.set_shader_parameter("contacts",contacts)
 		return
 	if storm!=null: storm.update(g,w,p,delta)
 	clock-=delta
-	if mirror!=null:
-		# The lower limb sits just above the horizon. Keep the sphere inside
-		# the camera's shortest far plane even at its most distant point.
-		var forward=-g.camera.global_basis.z
-		forward.y=0
-		if forward.length_squared()>.0001:
-			orb.global_position=g.camera.global_position+forward.normalized()*109+Vector3.UP*104
-		if clock<=0:
-			clock=.14;lens.position=p+Vector3.UP*38
-			mirror.render_target_update_mode=SubViewport.UPDATE_ONCE
 	if field==null or clock>0: return
 	clock=.10
 	var centre=Vector2(p.x,p.z).snapped(Vector2(.5,.5))

@@ -218,6 +218,22 @@ void sky() {
   }
   sky_paint=mix(sky_paint,upper,1.-smoothstep(.035,.255,sky_v));
   sky_paint=sky_detail(sky_paint,ray);
+  if(island==2){
+   // A silver disc fixed on the sky dome. Reflect the painted bands across its equator.
+   vec3 pole=normalize(vec3(-.2,.36,-1.));
+   vec3 east=normalize(cross(pole,vec3(0.,1.,0.)));
+   vec2 xy=vec2(dot(ray,east),dot(ray,cross(east,pole)))/.315;
+   float r=length(xy);
+   if(dot(ray,pole)>0. && r<1.45){
+    float z=sqrt(max(0.,1.-r*r));
+    float band=floor((abs(xy.y)+.16*(1.-z)+.035*sin(xy.x*5.))*24.)/24.;
+    vec3 pearl=mix(vec3(.13,.21,.46),vec3(.69,.94,1.),z*.68+xy.y*.25);
+    pearl+=vec3(.16,.18,.22)*step(.48,sin(23.*band+xy.x*.6));
+    pearl+=vec3(.52,.67,.83)*(smoothstep(.85,1.,r)+smoothstep(.94,.99,dot(vec3(xy,z),normalize(vec3(-.56,.54,.56)))));
+    sky_paint+=vec3(.24,.5,.75)*exp(-abs(r-1.)*10.);
+    sky_paint=mix(sky_paint,pearl,1.-smoothstep(.992,1.,r));
+   }
+  }
   // From below the rim the panorama ends just under the horizon.
   // Use a drifting cloud deck instead of stretching its bottom scanline.
   if(ray.y<0.){

@@ -92,7 +92,7 @@ static var contact_mesh: TorusMesh
 static var contact_paint: StandardMaterial3D
 static var flash_paint: StandardMaterial3D
 static var lane_mesh: QuadMesh
-static var lane_paint: StandardMaterial3D
+static var lane_paint: ShaderMaterial
 
 # A charge paints its lane on the ground during the windup, in danger red, and
 # flashes white just before it commits; the lane is gone once the rush starts.
@@ -104,16 +104,17 @@ static func charge_lane(g,enemy: Dictionary):
 	if not is_instance_valid(lane):
 		if lane_mesh==null:
 			lane_mesh=QuadMesh.new();lane_mesh.size=Vector2(1.0,1.0);lane_mesh.orientation=PlaneMesh.FACE_Y
-			lane_paint=StandardMaterial3D.new();lane_paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;lane_paint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			lane_paint.albedo_color=Color(DangerMark.DANGER,.42);lane_paint.cull_mode=BaseMaterial3D.CULL_DISABLED
+			lane_paint=ShaderMaterial.new()
+			lane_paint.shader=preload("res://shaders/charge_lane.gdshader")
+			lane_paint.set_shader_parameter("danger",DangerMark.DANGER)
 		lane=MeshInstance3D.new();lane.mesh=lane_mesh;lane.material_override=lane_paint;lane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.add_child(lane);enemy.charge_lane=lane
 	var direction: Vector3=enemy.get("charge_direction",Vector3.FORWARD);direction.y=0;direction=direction.normalized()
-	var length=float(enemy.get("charge_length",8.0))*clampf(1.0-enemy.windup/.8+.35,0,1)
+	var length=float(enemy.get("charge_length",8.0))
 	var start: Vector3=enemy.node.position;var middle=start+direction*length*.5
 	lane.position=Vector3(middle.x,g.world.height_at(middle.x,middle.z)+.1,middle.z)
 	lane.basis=Basis(Vector3.UP,atan2(direction.x,direction.z));lane.scale=Vector3(float(enemy.get("radius",.7))*2.2,1,length)
-	lane.transparency=0.0 if enemy.windup>.2 or int(Time.get_ticks_msec()/45)%2==0 else .7
+	lane.transparency=clampf(enemy.windup*.36,0.,.3)
 
 static func contact_warning(enemy: Dictionary):
 	var remaining=float(enemy.get("contact_windup",0))

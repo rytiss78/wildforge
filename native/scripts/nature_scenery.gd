@@ -84,12 +84,16 @@ static func formation(biome: int,variant: int) -> ArrayMesh:
 			m.spike(foot,end,.55,Color("478acd"))
 			m.rod(foot+Vector3(.32,0,.24),end,.035,Color("afffff",.9))
 	elif biome==4:
-		for i in range(4):
-			var foot=Vector3((i-1)*.56,-.52,sin(i)*.45)
-			var top=foot+Vector3(.43+i*.31,h*(.45 if i==0 else .19),-.65)
-			m.spike(foot,top,.61,Color("192235").lightened(.04*i))
-			m.spike(foot+Vector3.FORWARD*.24,top,.24,Color("344369"))
-			m.rod(foot.lerp(top,.22)+Vector3.FORWARD*.46,top,.028,Color("986df4",.9))
+		# Pale shelves of shell coral. Collision is generated from this same reef.
+		for i in range(3):
+			var base=Vector3((i-1)*.63,-.44,sin(i)*.45)
+			var tip=base+Vector3((i-1)*.39,.42+h*(.15 if i==1 else .08),-.2)
+			m.rod(base,tip,.23,Color("70b9ce"))
+			for j in range(3):
+				var center=base.lerp(tip,.54+.23*j)+Vector3(.19*cos(i+j),0,.19*sin(i+j))
+				var radius=1.22-.21*j
+				m.ball(center,Vector3(radius,.45,radius),Color("8fcde6"))
+				m.ball(center+Vector3.UP*.16,Vector3(radius*.89,.28,radius*.89),Color("ffb9bc") if i==1 else Color("caedff"))
 	else:
 		# A seed head barely breaking the canopy.
 		m.rod(Vector3.ZERO,Vector3(.23,2.1,0),.026,Color("9e7a43"))
