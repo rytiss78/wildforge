@@ -6,6 +6,10 @@ You have six minutes on a floating island. Pick a hero, chase down treasure and 
 
 ![A bell warden and its glass-hearted pack in Clover Woods](docs/screenshots/build-36/island-cast-0.png)
 
+## Build 37 · Wildfire
+
+Follow the flame from the muzzle, see damage above each weapon and keep every item in view as your collection grows. Read the [Windows installation instructions and release notes](native/docs/build37-release.md).
+
 ## Build 36 · Glass Horizon
 
 The seven islands have new skies, creatures, wardens and treasure chests. Look through a creature's glass shell to see how much health it has left. The same trick works on your hero, even when you're looking at their back.
