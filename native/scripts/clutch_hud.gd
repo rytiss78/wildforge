@@ -30,11 +30,14 @@ func view_size() -> Vector2: return size if size.x>0 else get_viewport_rect().si
 
 # Screen rectangle of a held weapon's row; his gun damage rises from it, as
 # other heroes' numbers rise from their weapon tiles.
+func bottom_margin() -> float:
+	return BOTTOM+game.hud.skill_strip.size.y
+
 func slot_rect(weapon_id: String) -> Rect2:
 	var hands=ClutchPlay.held(game);var view=view_size()
 	for i in range(hands.size()):
 		if str(hands[i].id)!=weapon_id: continue
-		var y=view.y-BOTTOM-(hands.size()-1-i)*ROW
+		var y=view.y-bottom_margin()-(hands.size()-1-i)*ROW
 		var local=Rect2(Vector2(view.x-MARGIN-ROW_W,y-30),Vector2(ROW_W,36))
 		return get_global_transform()*local
 	return Rect2()
@@ -58,7 +61,7 @@ func _draw():
 	if game.elapsed<ClutchPlay.lock_until:
 		draw_arc(c,30,0,TAU,40,Color(1,.3,.25,.8),2.0)
 	# Health, then armour, shield and evasion, bottom left.
-	var base=Vector2(MARGIN,view.y-BOTTOM)
+	var base=Vector2(MARGIN,view.y-bottom_margin())
 	text(font,base,"✚",34,WHITE)
 	text(font,base+Vector2(40,0),str(ceili(game.hp)),40,WHITE if game.hp>game.stats.maxHp*.25 else Color(1,.35,.3))
 	draw_rect(Rect2(base+Vector2(40,6),Vector2(110,4)),Color(0,0,0,.5))
@@ -70,7 +73,7 @@ func _draw():
 	# Weapon slots, bottom right; the active one bright.
 	var hands=ClutchPlay.held(game);var right=view.x-MARGIN
 	for i in range(hands.size()):
-		var y=view.y-BOTTOM-(hands.size()-1-i)*ROW
+		var y=view.y-bottom_margin()-(hands.size()-1-i)*ROW
 		var on=i==ClutchPlay.active_slot
 		var label="%s   %d" % [str(hands[i].name).to_upper(),i+1]
 		if ClutchPlay.is_ak(hands[i]): label="AK-47   %s   %d" % ["RELOAD" if ClutchPlay.reloading() else "%d/%d" % [ClutchPlay.ammo,ClutchPlay.MAG],i+1]

@@ -6,7 +6,7 @@ class_name CardBar
 # in the tooltip, nothing else written.
 
 const TILE=Vector2(54,62)
-const GAP=8.0
+const GAP=24.0
 var game
 var signature=""
 

@@ -112,7 +112,7 @@ var damage_font=SystemFont.new()
 var damage_labels: Array[Label]=[]
 var damage_overlay: Control
 var flash_overlay: ColorRect
-var skill_strip=HBoxContainer.new()
+var skill_strip=Control.new()
 var skill_strip_key=""
 var binding_action=""
 var binding_device=""
@@ -244,9 +244,13 @@ func button(text: String, action: Callable, accent: bool = false, radius_key: St
 
 const VITALS=Rect2(22,18,352,150)
 const LOADOUT=Rect2(676,900,568,140)
-const CARD_ROW_W=240.0
-const ROW_GAP=24.0
-const WEAPON_ROW_W=328.0
+const ITEM_SIZE=40
+const ITEM_STEP=44
+const ITEM_COLUMNS=42
+const WEAPON_GAP=68
+const CARD_ROW_W=CardBar.TILE.x*Loadout.CARD_SLOTS+CardBar.GAP*(Loadout.CARD_SLOTS-1)
+const ROW_GAP=66.0
+const WEAPON_ROW_W=WeaponBar.TILE.x*RunRules.WEAPON_CAP+WEAPON_GAP*(RunRules.WEAPON_CAP-1)
 const LOADOUT_ROW_X=960.0-(CARD_ROW_W+ROW_GAP+WEAPON_ROW_W)*.5
 const HINT_X=LOADOUT_ROW_X+CARD_ROW_W+ROW_GAP+WEAPON_ROW_W+22.0
 const HINT_Y=1080-WeaponBar.TILE.y-56.0
@@ -269,7 +273,7 @@ func setup(owner_game):
 	wait_room.add_child(shorts);wait_room.add_child(block_drop)
 	# HUD clusters (1920×1080 logical): vitals top-left, map + run clock top-right,
 	# loadout (skills, weapons, slam/turret, level/XP) bottom-centre.
-	skill_strip.position=Vector2(LOADOUT.position.x+34,LOADOUT.position.y+8);skill_strip.add_theme_constant_override("separation",3);root.add_child(skill_strip)
+	skill_strip.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(skill_strip)
 	player_locator=preload("res://scripts/player_locator.gd").new();player_locator.game=game;player_locator.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(player_locator)
 	buff_icons=HBoxContainer.new();buff_icons.position=Vector2(VITALS.position.x,VITALS.end.y+10);buff_icons.add_theme_constant_override("separation",6);root.add_child(buff_icons)
 	buff_label=label("",14);buff_label.position=Vector2(VITALS.position.x,VITALS.end.y+10);root.add_child(buff_label)
@@ -366,7 +370,7 @@ func setup(owner_game):
 	# "centre and bigger gun icons, so damage numbers work"); gun damage numbers
 	# rise from these tiles (WeaponBar.slot_rect).
 	weapons.position = Vector2(LOADOUT_ROW_X+CARD_ROW_W+ROW_GAP,1080-WeaponBar.TILE.y-50)
-	weapons.add_theme_constant_override("separation",int(CardBar.GAP))
+	weapons.add_theme_constant_override("separation",WEAPON_GAP)
 	root.add_child(weapons)
 	# The four card slots, left of the weapons (big update MB).
 	card_bar=CardBar.new();card_bar.game=game
@@ -791,25 +795,45 @@ func update(delta: float):
 	# Render damage numbers (2D UI - rise from bottom)
 	for damage_label in damage_labels: damage_label.visible=false
 	if game.damage_numbers and not modal.visible:
-		for index in range(game.damage_numbers.size()):
+		# New hits start at the tile. Earlier hits clear the number below them
+		# even when their independent rise speeds or critical sizes differ.
+		var ceiling={}
+		var stacks={}
+		while damage_labels.size()<game.damage_numbers.size():
+			var pooled=Label.new();pooled.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			damage_font.font_names=PackedStringArray(["Segoe UI","Arial"]);damage_font.font_weight=800
+			pooled.add_theme_font_override("font",damage_font)
+			damage_overlay.add_child(pooled);damage_labels.append(pooled)
+		for index in range(game.damage_numbers.size()-1,-1,-1):
 			var dn=game.damage_numbers[index]
 			# Color by damage type (from game.gd source of truth)
 			var num_color = dn.get("color", Color("ffdd44"))
 			var life_ratio = dn.life / dn.maxLife
 			var val_text = str(dn.value)
-			if index>=damage_labels.size():
-				var pooled=Label.new();pooled.mouse_filter=Control.MOUSE_FILTER_IGNORE
-				damage_font.font_names=PackedStringArray(["Segoe UI","Arial"]);damage_font.font_weight=800
-				pooled.add_theme_font_override("font",damage_font)
-				damage_overlay.add_child(pooled);damage_labels.append(pooled)
 			var label=damage_labels[index]
+			var source=str(dn.get("weapon_id",""))
+			if not source.is_empty():
+				var depth=int(stacks.get(source,0))+1
+				stacks[source]=depth
+				if depth>5: continue
+				if depth==5:
+					# Keep burst totals visible without a column reaching the crosshair.
+					var sum=float(dn.amount)
+					var count=1
+					for j in range(index):
+						var older=game.damage_numbers[j]
+						if older.get("weapon_id","")==source:
+							sum+=older.amount
+							count+=1
+					if count>1: val_text="Σ"+str(roundi(sum))
 			label.visible=true
 			label.text = val_text
 			# Font size: base 20, boosted for crit/slam, scaled by damage value
 			var base_size = 42 if dn.get("size_boost",false) else 34
 			label.add_theme_font_size_override("font_size", base_size + (3 if dn.value > 100 else (2 if dn.value > 50 else 0)))
 			# Color: crit flashes red/gold, heal flashes green, others use source color
-			if dn.cause=="crit": num_color=Color("ffe36a");label.text+="!"
+			if val_text.begins_with("Σ"): num_color=Color("f6e8bf")
+			elif dn.cause=="crit": num_color=Color("ffe36a");label.text+="!"
 			elif dn.cause=="heal": num_color=Color("a0ffb0");label.text="+"+label.text
 			label.add_theme_color_override("font_color", num_color)
 			# Outline color: darker version for contrast
@@ -824,8 +848,9 @@ func update(delta: float):
 			# Non-weapon numbers start on the XP bar at the bottom edge and rise across
 			# the full screen width, independent of actor/camera position.
 			var screen_size=get_viewport().get_visible_rect().size
+			label.reset_size()
 			var label_size=label.get_combined_minimum_size()
-			var band_bottom=screen_size.y-12.0-floorf(float(dn.get("lane",0))/8.0)*30.0
+			var band_bottom=screen_size.y-12.0-skill_strip.size.y-floorf(float(dn.get("lane",0))/8.0)*30.0
 			var rise=(1.0-life_ratio)*260.0*float(dn.get("fly_speed",1.0))
 			label.position=Vector2(clampf(screen_size.x*dn.screen_x-label_size.x*.5,32,screen_size.x-label_size.x-32),band_bottom-label_size.y-rise)
 			# A weapon's own hits rise from its slot icon; all other damage keeps the band above.
@@ -834,9 +859,14 @@ func update(delta: float):
 			if ClutchPlay.first_person(game) and slot.size!=Vector2.ZERO: slot=clutch_hud.slot_rect(str(dn.weapon_id))
 			if slot.size!=Vector2.ZERO:
 				var top=damage_overlay.get_global_transform().affine_inverse()*Vector2(slot.get_center().x,slot.position.y)
-				var spread=float(int(dn.get("lane",0))%3-1)*30.0
-				var drawn=label.size.max(label_size)
-				label.position=Vector2(top.x-drawn.x*.5+spread,top.y-drawn.y-rise)
+				if label_size.x>WEAPON_GAP+WeaponBar.TILE.x-22:
+					var pixels=label.get_theme_font_size("font_size")
+					label.add_theme_font_size_override("font_size",maxi(14,floori(pixels*(WEAPON_GAP+WeaponBar.TILE.x-22)/label_size.x)))
+					label.reset_size()
+					label_size=label.get_combined_minimum_size()
+				var bottom=minf(top.y-rise,ceiling.get(dn.weapon_id,top.y))
+				label.position=Vector2(top.x-label_size.x*.5,bottom-label_size.y)
+				ceiling[dn.weapon_id]=label.position.y-9.
 
 			# Numbers pop in at full strength and fade out smoothly; crits shake briefly.
 			label.modulate.a = smoothstep(0.0,.45,life_ratio)
@@ -1889,15 +1919,34 @@ func update_skill_strip():
 	if signature==skill_strip_key: return
 	skill_strip_key=signature
 	for child in skill_strip.get_children(): skill_strip.remove_child(child);child.queue_free()
+	# Lay out complete rows below the weapons. A short last row stays centered.
+	var rows=ceili(float(skills.size())/ITEM_COLUMNS)
+	var height=rows*ITEM_STEP
+	skill_strip.position=Vector2(0,1032-height)
+	skill_strip.size=Vector2(1920,height)
+	weapons.position.y=1030-WeaponBar.TILE.y-height
+	card_bar.position.y=1030-CardBar.TILE.y-height
+	var hints=[rope_status,trick_status,dash_status,slam_status,turret_hints]
+	for i in range(hints.size()): hints[i].position.y=HINT_Y+i*22-height
 	var index=0
 	for entry in skills.values():
-		if index>=18: break
-		var tile=Control.new();tile.custom_minimum_size=Vector2(30,34);tile.tooltip_text=str(entry.item.get("title",entry.item.name))+(" · Lv " if entry.item.kind=="mutation" else " ×")+str(entry.count);skill_strip.add_child(tile)
-		var icon=PowerIcon.new();icon.key=icon_key(entry.item);icon.size=Vector2(30,30);tile.add_child(icon)
+		var column=index%ITEM_COLUMNS
+		var row=index/ITEM_COLUMNS
+		var columns=mini(ITEM_COLUMNS,skills.size()-row*ITEM_COLUMNS)
+		var tile=Control.new()
+		tile.size=Vector2.ONE*ITEM_SIZE
+		tile.position=Vector2(960+(column-columns*.5)*ITEM_STEP+2,row*ITEM_STEP)
+		tile.tooltip_text=str(entry.item.get("title",entry.item.get("name",entry.item.id)))+(" · Lv " if entry.item.kind=="mutation" else " ×")+str(entry.count)
+		skill_strip.add_child(tile)
+		var icon=PowerIcon.new();icon.key=icon_key(entry.item);icon.size=tile.size;icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;tile.add_child(icon)
 		if entry.count>1:
-			var count_label=label(str(entry.count),12);count_label.position=Vector2(20,20);tile.add_child(count_label)
+			var count_label=label(str(entry.count),15)
+			count_label.add_theme_constant_override("outline_size",5)
+			count_label.add_theme_color_override("font_outline_color",Color.BLACK)
+			count_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			count_label.size=Vector2(40,18);count_label.position.y=22
+			count_label.mouse_filter=Control.MOUSE_FILTER_IGNORE;tile.add_child(count_label)
 		index+=1
-	if skills.size()>18: skill_strip.add_child(label("+"+str(skills.size()-18),14))
 
 func about_menu():
 	var box=open("ABOUT WILDFORGE", "Grow strange. Fight hard. Start again.")

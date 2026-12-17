@@ -24,6 +24,40 @@ static func run(game):
 	game.update.show_ping({"realm":game.realm,"position":CoopSession.array(origin+Vector3(40,0,40)),"label":"TREASURE"})
 	checks.ping=game.update.pings.size()==1 and game.sound.ui_voice.playing
 	checks.hud=await capture(game,"hud-ping")
+	# Late run with more unique items than one screen-wide row, including a stack.
+	var prior=game.owned.duplicate()
+	var known={}
+	for item in game.owned: known[item.id]=true
+	for item in game.rules.data.loot:
+		if item.kind!="skill" or known.has(item.id): continue
+		known[item.id]=true
+		game.owned.append(item)
+		if known.size()==65: break
+	game.owned.append(game.owned[0])
+	for stat in Loadout.CARDS.keys().slice(0,4): game.cards[stat]=3
+	for id in ["gun","shotgun","ice","disc","rail"]:
+		if game.equipped.size()>=Loadout.WEAPON_SLOTS: break
+		var weapon=ContentExpansion.weapon(id).duplicate(true);weapon.kind="weapon";weapon.strength=1.
+		game.equip_weapon(weapon)
+	await capture(game,"inventory")
+	for weapon in game.equipped:
+		for i in range(4): game.record_damage_number(i+100,1234+i*121,"crit" if i==1 else "hit",origin,weapon.id)
+	checks.late_hud=await capture(game,"late-hud")
+	var tiles=game.hud.skill_strip.get_children()
+	var bounds=game.get_viewport().get_visible_rect()
+	checks.all_items=tiles.size()==65 and tiles.all(func(tile):return tile.get_child(0) is PowerIcon and bounds.encloses(tile.get_global_rect()))
+	checks.item_rows=tiles.back().position.y>tiles.front().position.y and tiles.front().global_position.y>=game.hud.weapons.get_global_rect().end.y
+	var values=game.hud.damage_labels.filter(func(n):return n.visible)
+	checks.separate_damage=values.size()==16
+	for i in range(values.size()):
+		for j in range(i):
+			if values[i].get_global_rect().intersects(values[j].get_global_rect()): checks.separate_damage=false
+	game.damage_numbers.clear()
+	for i in range(20): game.record_damage_number(i+500,10000,"hit",origin,game.equipped[0].id)
+	game.hud.update(0)
+	var burst=game.hud.damage_labels.filter(func(n):return n.visible)
+	checks.burst_total=burst.size()==5 and burst.any(func(n):return n.text=="Σ160000") and game.damage_numbers.size()==20
+	game.owned.assign(prior);game.cards.clear();game.damage_numbers.clear()
 	game.hud.build_menu();checks.simple=await capture(game,"simple")
 	game.damage_sources={"gun":120,"effect:poison":35};game.hud.run_report_menu();checks.report=await capture(game,"report")
 	game.hud.show_offers(game.owned.slice(0,5),"level");checks.cards=await capture(game,"cards")
