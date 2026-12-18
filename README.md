@@ -6,6 +6,10 @@ You have six minutes on a floating island. Pick a hero, chase down treasure and 
 
 ![A bell warden and its glass-hearted pack in Clover Woods](docs/screenshots/build-36/island-cast-0.png)
 
+## Build 38 · Wildcasts
+
+Turn a dash, a gold pickup streak or a ground slam into a spell. Choose two Wildcasts and upgrade them together at level 8. See the [installation instructions and release notes](native/docs/build38-release.md).
+
 ## Build 37 · Wildfire
 
 Follow the flame from the muzzle, see damage above each weapon and keep every item in view as your collection grows. Read the [Windows installation instructions and release notes](native/docs/build37-release.md).
