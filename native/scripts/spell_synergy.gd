@@ -33,10 +33,18 @@ static func on(g,spell_kind: String,strain: String) -> bool:
 	return PAIRS.get(spell_kind,{}).has(strain) and carried(g,strain)
 
 # Active synergies for the equipped spells, as [spell kind, strain, definition].
-static func active(g) -> Array:
-	var found=[]
+static func spell_kinds(g) -> Array:
+	var kinds=[]
 	for weapon in g.equipped:
 		var kind=ContentExpansion.kind(str(weapon.id))
+		if kind not in kinds: kinds.append(kind)
+	for link in g.wildcasts.links:
+		if link.spell not in kinds: kinds.append(link.spell)
+	return kinds
+
+static func active(g) -> Array:
+	var found=[]
+	for kind in spell_kinds(g):
 		for strain in PAIRS.get(kind,{}):
 			if carried(g,strain): found.append([kind,strain,PAIRS[kind][strain]])
 	return found
@@ -45,8 +53,7 @@ static func active(g) -> Array:
 # or what a spell would switch on with the strains already carried.
 static func note_for_strain(g,strain: String) -> String:
 	var names=[]
-	for weapon in g.equipped:
-		var kind=ContentExpansion.kind(str(weapon.id))
+	for kind in spell_kinds(g):
 		if PAIRS.get(kind,{}).has(strain): names.append(PAIRS[kind][strain].name+" with "+SPELL_NAMES[kind])
 	return "" if names.is_empty() else "SPELL SYNERGY · "+", ".join(names)
 

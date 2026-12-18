@@ -16,7 +16,8 @@ func _init():
 
 func refresh():
 	if game==null: return
-	var now=str(game.cards)
+	if not game.wildcasts.links.is_empty(): queue_redraw()
+	var now=str(game.cards)+":"+str(game.wildcasts.stage())
 	if now==signature: return
 	signature=now
 	var parts=[]
@@ -27,6 +28,7 @@ func refresh():
 func _draw():
 	if game==null: return
 	var font=ThemeDB.fallback_font;var stats=game.cards.keys()
+	draw_wildcasts(font)
 	for i in range(Loadout.CARD_SLOTS):
 		var rect=Rect2(Vector2(i*(TILE.x+GAP),0),TILE)
 		var look=StyleBoxFlat.new();look.set_corner_radius_all(8);look.set_border_width_all(2)
@@ -40,3 +42,21 @@ func _draw():
 			look.bg_color=Color(.1,.12,.16,.35);look.border_color=Color(ThemeTokens.STAR_GOLD,.3)
 			draw_style_box(look,rect)
 			draw_string(font,Vector2(rect.position.x,rect.position.y+TILE.y*.5+7),"+",HORIZONTAL_ALIGNMENT_CENTER,TILE.x,20,Color(1,1,1,.25))
+
+# Compact meters just left of the card slots, above Clutch's separate vitals.
+func draw_wildcasts(font: Font):
+	var book=game.wildcasts
+	for i in range(book.links.size()):
+		var link=book.links[i]
+		var at=Vector2(-264,17+i*35-(126 if ClutchPlay.first_person(game) else 0))
+		var ink=SkillBook.COLORS[link.spell]
+		var left=maxf(0.,link.ready-game.elapsed)
+		var goal=book.TRIGGERS[link.trigger][1]
+		var fraction=1.-left/book.cooldown(link) if left>0. else (link.charge/goal if goal>1 else 1.)
+		var caption=book.title(link)
+		if game.elapsed-link.get("fired",-10.)<.6: ink=Color.WHITE
+		draw_rect(Rect2(at+Vector2(-7,-17),Vector2(244,29)),Color(.035,.06,.10,.82))
+		draw_rect(Rect2(at+Vector2(-7,9),Vector2(244*clampf(fraction,0.,1.),3)),ink)
+		draw_string(font,at,caption,HORIZONTAL_ALIGNMENT_LEFT,190,13,ink)
+		var status="%.1fs" % left if left>0. else ("%d/%d" % [int(link.charge),goal] if goal>1 else "Ready")
+		draw_string(font,at+Vector2(188,0),status,HORIZONTAL_ALIGNMENT_RIGHT,42,13,Color.WHITE)

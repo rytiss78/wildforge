@@ -1374,9 +1374,12 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	rarity.add_theme_color_override("font_color",accent.lightened(.3))
 	column.add_child(rarity)
 	# Icon with subtle background
+	var bonus=game.wildcasts.option(item)
 	var icon_bg=ColorRect.new()
 	icon_bg.color=Color(paper.r,paper.g,paper.b,.85)
 	icon_bg.custom_minimum_size=Vector2(76,92) if compact else Vector2(138,176)
+	if not bonus.is_empty():
+		icon_bg.custom_minimum_size.y-=46 if compact else 64
 	var radius=StyleBoxFlat.new();radius.bg_color=Color(accent,.12);radius.set_corner_radius_all(8);radius.set_border_width_all(1);radius.border_color=accent.darkened(.3)
 	icon_bg.add_theme_stylebox_override("normal",radius)
 	column.add_child(icon_bg)
@@ -1423,6 +1426,21 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	footer.name="LoadoutBenefit";footer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;footer.custom_minimum_size.y=48 if compact else 68
 	footer.max_lines_visible=4;footer.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(footer);card.tooltip_text+="\n"+note
+	if not bonus.is_empty():
+		var ink=SkillBook.COLORS.get(bonus.get("spell",""),ThemeTokens.STAR_GOLD)
+		var ribbon=PanelContainer.new()
+		ribbon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		ribbon.add_theme_stylebox_override("panel",menu_style(Color("122338"),ink,8))
+		var caption=game.wildcasts.title(bonus)
+		if bonus.has("upgrade"): caption+=" · "+game.wildcasts.FINISH[bonus.upgrade][1]
+		var line=label(caption,12 if compact else 15,ink)
+		line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		line.custom_minimum_size.y=34 if compact else 44
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		ribbon.add_child(line);column.add_child(ribbon)
+		card.tooltip_text+="\nWildcast · "+caption
 	# Hover scale-up via tween
 	card.mouse_entered.connect(func():
 		if game.input_kind!="xbox": card.grab_focus()
@@ -1442,7 +1460,13 @@ func preview_offer(item: Dictionary):
 	if signature==preview_id: return
 	preview_id=signature
 	for child in offer_detail.get_children(): offer_detail.remove_child(child);child.queue_free()
-	var sel=label("SELECTED  ·  "+item.name,18,ThemeTokens.MENU_TEXT);sel.add_theme_font_override("font",DISPLAY_FONT);offer_detail.add_child(sel)
+	var bonus=game.wildcasts.option(item)
+	var pairing=""
+	var heading="SELECTED  ·  "+item.name
+	if bonus.has("spell"):
+		var strains=SpellSynergy.PAIRS[bonus.spell].keys().map(func(s):return MutationBook.STRAINS[s].name)
+		pairing+="    +    "+game.wildcasts.ACTION[bonus.spell]+"    ·    Pairs with "+" / ".join(strains)
+	var sel=label(heading,16 if not bonus.is_empty() else 18,ThemeTokens.MENU_TEXT);sel.add_theme_font_override("font",DISPLAY_FONT);offer_detail.add_child(sel)
 	var comparison=""
 	if item.kind=="weapon":
 		var owned=game.equipped.filter(func(w):return w.id==item.id)
@@ -1463,12 +1487,17 @@ func preview_offer(item: Dictionary):
 		if effect and not str(effect.key).begins_with("augment-") and not str(effect.key).begins_with("mut:"): comparison+="  ·  Current %s → %s" % [snappedf(game.stats.get(effect.key,0),.01),snappedf(candidate.get(effect.key,0),.01)]
 		if not source.is_empty() and item.tier>0 and source.has("effects") and source.effects.size()>0: comparison+="  ·  Common version: "+game.rules.describe(source.effects[0])
 	if item.has("deal"): comparison=item.terms+"    "+Bargains.preview(game,item.deal)
-	var detail=label(comparison,15,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
+	var detail=label(comparison+pairing,15,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
 
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
 	offer_guard=.8
-	var box=open("LEVEL %d · CHOOSE YOUR NEXT POWER" % game.level if source=="level" else "TREASURE FOUND", "Choose one reward. Shape your next fight.")
+	game.wildcasts.prepare(game,source,items)
+	var subtitle="Choose one reward. Shape your next fight."
+	if not game.wildcasts.draft.is_empty():
+		subtitle="WILDCAST  ·  Pick a reward and its bonus spell. Triggers near enemies every 5s or as shown. Uses no weapon slot."
+		if game.wildcasts.stage()==2: subtitle="WILDCAST  ·  Upgrade both spells for the rest of this run."
+	var box=open("LEVEL %d · CHOOSE YOUR NEXT POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
 	if coop_split: game.coop.publish_reward_options(items,source,game.offer_kind,game.offer_elite)
 	var panel=box.get_parent();panel.position=Vector2(80,83);panel.size=Vector2(1760,914)
 	if coop_split:
@@ -1584,11 +1613,21 @@ func stat_table_row(rows: VBoxContainer, values: Array, heading: bool=false):
 		cell.custom_minimum_size.x=210 if i==0 else 105
 		row.add_child(cell)
 
+func wildcast_rows(rows):
+	var book=game.wildcasts
+	if book.links.is_empty(): return
+	rows.add_child(label("WILDCASTS   ·   "+("Next at level "+str(book.GATES[book.stage()]) if book.finish.is_empty() else book.FINISH[book.finish][0]+" · "+book.FINISH[book.finish][1]),17,ThemeTokens.STAR_GOLD))
+	for link in book.links:
+		var pairs=SpellSynergy.PAIRS[link.spell].keys().map(func(s):return MutationBook.STRAINS[s].name)
+		var text="%s    ·    %.1fs recharge    ·    %d %s    ·    Pairs with %s" % [book.title(link),book.cooldown(link),link.casts,"cast" if link.casts==1 else "casts"," / ".join(pairs)]
+		icon_text_row(rows,link.spell,true,text)
+
 func build_menu(return_to_pause: bool=false,detailed: bool=false):
 	game.mode="build"
 	var box=open("YOUR HERO","Current combat stats and equipment" if not detailed else "Base + Hero + Gear/run + Buffs + Augments = Total")
 	var rows=report_scroll(box)
 	rows.add_child(label("%s · HP %d / %d · Shield %d" % [game.hero.name,game.hp,game.stats.maxHp,game.shield_hp],20))
+	wildcast_rows(rows)
 	if detailed:
 		stat_table_row(rows,["STAT","BASE","HERO","GEAR/RUN","BUFFS","AUGMENTS","TOTAL"],true)
 		for entry in RunReport.stat_rows(game): stat_table_row(rows,[entry.name,snappedf(entry.base,.01),snappedf(entry.hero,.01),snappedf(entry.gear,.01),snappedf(entry.buff,.01),snappedf(entry.augment,.01),snappedf(entry.total,.01)])
@@ -1660,10 +1699,12 @@ func run_report_menu():
 func run_report_rows(rows: VBoxContainer):
 	rows.add_child(label("SURVIVED %02d:%02d · %d BOSS PHASES · %d DAMAGE" % [int(game.elapsed)/60,int(game.elapsed)%60,game.boss_phases_reached,game.update.run_damage],16))
 	if game.coop.active: rows.add_child(label(game.update.party_line(),15))
+	wildcast_rows(rows)
 	rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
 	for entry in RunReport.ranked_damage(game):
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
+		if key.begins_with("wildcast:"): key=key.trim_prefix("wildcast:");weapon=true
 		key={"pet":"damage","relic_rockets":"explosion","relic_wisps":"chain","fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0"}.get(key,key)
 		if not weapon:
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)

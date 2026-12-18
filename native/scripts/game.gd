@@ -125,6 +125,7 @@ var owned = []
 var cards = {}
 var mutations = {}          # mutation id -> level; see MutationBook
 var mutation_state = {}
+var wildcasts=preload("res://scripts/wildcasts.gd").new()
 var flowers = []
 var flower_serial=0
 var garden_patches = {}
@@ -585,6 +586,7 @@ func start_run(shared_seed: int=-1):
 	last_plant = Vector3(9999,0,9999)
 	owned.clear();cards.clear()
 	MutationBook.reset(self)
+	wildcasts=preload("res://scripts/wildcasts.gd").new()
 	equipped.clear()
 	buffs.clear();harvest_buffs.clear();biome_seen.clear();player_poison=0;player_fire=0;player_chill=0;player_blind=0
 	var first = rules.data.weapons.filter(func(w): return w.id == hero.weapon)[0].duplicate(true)
@@ -611,6 +613,7 @@ var hero_growth = 1
 var relic = {}
 
 func enter_realm(index: int,broadcast_transition: bool=true):
+	wildcasts.travel()
 	if events.has("rush"): Rushes.expire(self)
 	if index!=realm: journal.finish(self,true,true)
 	pending_chest=false
@@ -941,7 +944,8 @@ func choose_offer(index: int):
 	# since broadcast() only sends to their directly connected peer(s).
 	if coop.active:
 		coop.publish_reward_choice(item,offer_source)
-	hud.tell("+  " + item.name)
+	var bonus=wildcasts.take(self,item)
+	hud.tell("+  "+item.name+("   ·   "+bonus if not bonus.is_empty() else ""))
 	hud.close()
 	if (not coop.active or coop.hosting) and xp >= xp_target: level_up()
 
@@ -1012,6 +1016,8 @@ func replace_weapon(index: int, item: Dictionary):
 	sound.weapon_loop(previous.id,false,player.position)
 	equipped.remove_at(index)
 	equip_weapon(item)
+	var bonus=wildcasts.take(self,item)
+	if not bonus.is_empty(): hud.tell("Wildcast · "+bonus)
 	if coop.active: coop.publish_reward_choice(item,offer_source)
 	hud.close()
 
@@ -1905,6 +1911,7 @@ func kill_status_indicator(enemy: Dictionary, name: String):
 		enemy.node.get_meta("status_fx").erase(name)
 
 func credit_damage(source: String,amount: float):
+	if not wildcasts.links.is_empty() and amount>0 and equipped.any(func(w):return w.id==source): wildcasts.charge("hit")
 	if not journal.current.is_empty():
 		var sources=journal.current.damage
 		if sources.size()>=64 and not sources.has(source): source="effect:other"
@@ -2190,6 +2197,7 @@ func dash():
 	if stats.dashBlast>0: damage_area(player.position,4.5,stats.dashBlast,"explosion")
 	if stats.get("riftDash",0)>0: rift_dash(int(stats.riftDash))
 	MutationBook.event(self,"dash",player.position)
+	wildcasts.charge("dash")
 	CombatInk.beam(self,player.position+Vector3.UP*.6,player.position+Vector3.UP*.6-dash_direction*3,Color("43eaff"))
 	burst(player.position+Vector3.UP*.5,Color("43eaff"),7)
 	sound.effect("dash")
@@ -2308,6 +2316,7 @@ func update_pickups(delta: float):
 			if pickup.kind=="gold":
 				update.run_coins+=pickup.value;journal.wallet_reason="Pickups";gold+=roundi(pickup.value);heal(stats.coinHeal*pickup.get("units",1));sound.effect("coin")
 				MutationBook.event(self,"pickup",player.position)
+				wildcasts.charge("gold")
 			elif pickup.kind=="treat":
 				if is_instance_valid(pet): pet.feed(roundi(pickup.value))
 				sound.effect("coin")
@@ -2371,6 +2380,7 @@ func update_combat(delta: float):
 	crowd_build()
 	update_melee(delta)
 	WeaponActs.tick(self,delta)
+	wildcasts.tick(self)
 	spawn_clock -= delta
 	var overtime=events.get("eclipse",false)
 	if spawn_clock<=0 and overtime and not events.get("final_ceremony",false) and update.beacon_state!="defending":
@@ -3353,6 +3363,7 @@ func check_landing(was_grounded: bool):
 			vibrate(.5,.75,.2)
 			heal(stats.slamHeal)
 			MutationBook.event(self,"slam",player.position)
+			wildcasts.charge("slam")
 			for enemy in enemies:
 				if not enemy.dead and enemy.node.position.distance_to(player.position)<4*stats.slamRadius+enemy.radius:
 					set_damage_status(enemy,"fire",stats.slamFire,coop.local_id);set_damage_status(enemy,"poison",stats.slamPoison,coop.local_id);enemy.status_time=4
