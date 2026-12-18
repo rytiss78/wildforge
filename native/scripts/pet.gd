@@ -80,10 +80,14 @@ static func chosen(settings: Dictionary) -> String:
 	var value=str(settings.get("pet",""))
 	return value if choices(settings).has(value) else "blip"
 
-static func choices(settings: Dictionary) -> Array:
+static func maxed_count(settings: Dictionary) -> int:
+	var count=0
 	for id in KINDS:
-		if stage_for(saved_treats(settings,id))<2: return KINDS
-	return KINDS+[FAIRY]
+		if stage_for(saved_treats(settings,id))==TREATS_AT.size()-1: count+=1
+	return count
+
+static func choices(settings: Dictionary) -> Array:
+	return KINDS+[FAIRY] if maxed_count(settings)==KINDS.size() else KINDS
 
 # Treats a pet has eaten over all runs, and the stage that makes.
 static func saved_treats(settings: Dictionary,pet_kind: String) -> int:

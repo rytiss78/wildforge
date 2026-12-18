@@ -65,7 +65,9 @@ static func run(game):
 	# Pets are chosen by look in the co-op menu too (November 1).
 	var saved_pet=game.career.data.settings.get("pet","blip")
 	var coop_pets=game.hud.menu_controls().filter(func(c):return c is Button and c.name.begins_with("Pet_"))
-	okay=expect(coop_pets.size()==Pet.KINDS.size() and coop_pets.all(func(b):return b.text=="" and b.get_child(0) is PetIcon),"co-op menu shows the three pet wisps, no names") and okay
+	okay=expect(coop_pets.size()==Pet.KINDS.size() and coop_pets.all(func(b):return b.text=="" and b.get_child(0) is PetIcon),"six selectable co-op wisps") and okay
+	var locked_coop=coop_pets[0].get_parent().get_node("Pet_fairy")
+	okay=expect(locked_coop.disabled and locked_coop.is_visible_in_tree(),"locked Aster visible in co-op") and okay
 	coop_pets.filter(func(b):return b.name=="Pet_zorbo")[0].pressed.emit()
 	await game.get_tree().process_frame
 	okay=expect(game.career.data.settings.pet=="zorbo" and game.hud.coop_name_input.text=="UI Host","picking a pet in the co-op menu saves it") and okay
@@ -94,8 +96,19 @@ static func run(game):
 	okay=expect(game.career.data.settings.pet=="fuzzbat","picking a pet on the hero screen saves it") and okay
 	var prior_treats=game.career.data.settings.get("pet_treats",{}).duplicate()
 	var all_max={}
-	for id in Pet.KINDS: all_max[id]=12
+	for id in Pet.KINDS: all_max[id]=Pet.TREATS_AT[-1]
+	all_max.fuzzbat-=Pet.FINAL_BOSS_TREATS
 	game.career.data.settings.pet_treats=all_max
+	game.hud.fill_pet_panel()
+	await game.get_tree().process_frame
+	var locked_fairy=game.hud.pet_inset.find_child("Pet_fairy",true,false)
+	var pet_progress=game.hud.pet_inset.find_child("PetProgress",true,false)
+	okay=expect(locked_fairy.disabled and locked_fairy.is_visible_in_tree() and pet_progress.text.contains("5/6") and not Pet.choices(game.career.data.settings).has(Pet.FAIRY),"Aster stays locked with five max pets") and okay
+	okay=expect(await capture(game,"fairy-locked"),"fairy progress capture") and okay
+	var last_pet=Pet.create(game,game.player,"fuzzbat",Pet.stage_for(all_max.fuzzbat))
+	last_pet.treats=all_max.fuzzbat
+	last_pet.feed(Pet.FINAL_BOSS_TREATS)
+	last_pet.queue_free()
 	game.hud.fill_pet_panel()
 	await game.get_tree().process_frame
 	var fairy_button=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")

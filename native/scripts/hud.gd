@@ -1089,8 +1089,8 @@ func fill_pet_panel():
 	if not is_instance_valid(pet_inset): return
 	for child in pet_inset.get_children(): pet_inset.remove_child(child);child.queue_free()
 	var column=VBoxContainer.new();column.add_theme_constant_override("separation",6);pet_inset.add_child(column)
-	column.add_child(label("PET",13,ThemeTokens.STAR_GOLD))
-	column.add_child(pet_picker(50.0,fill_pet_panel))
+	column.add_child(pet_heading())
+	column.add_child(pet_picker(fill_pet_panel))
 	column.add_child(pet_summary())
 
 # The chosen pet's level and what it does, in numbers.
@@ -1121,8 +1121,8 @@ func coop_menu():
 		pick.disabled=game.run_active;choices.add_child(pick)
 		if hero.id==game.hero.id: selected=pick
 	# Pet choice in co-op too (user, November 1: "where is pet choosing in coop menu?").
-	heroes.add_child(label("YOUR PET",14))
-	heroes.add_child(pet_picker(60.0,coop_menu,game.run_active))
+	heroes.add_child(pet_heading())
+	heroes.add_child(pet_picker(coop_menu,game.run_active))
 	heroes.add_child(pet_summary())
 	var connection=VBoxContainer.new();connection.size_flags_horizontal=Control.SIZE_EXPAND_FILL;connection.add_theme_constant_override("separation",10);columns.add_child(connection)
 	connection.add_child(label(game.hero.name+" · "+game.hero.perk,24))
@@ -1160,18 +1160,25 @@ func coop_menu():
 # The pet wisps as buttons (November 1, user: "make pets visible in selection, not
 # names"). Each shows the wisp as it looks now (its motes are its stage); the
 # chosen one is ringed in gold. Used on the hero screen and in the co-op menu.
-func pet_picker(icon_size: float,rebuild: Callable,locked: bool=false) -> GridContainer:
-	# Six wisps: one row on the hero screen, two rows of three in the co-op menu.
-	var row=GridContainer.new();row.name="PetPicker";row.columns=6 if icon_size<=52.0 else 3
-	row.add_theme_constant_override("h_separation",6);row.add_theme_constant_override("v_separation",6)
+func pet_heading() -> Label:
+	var count=Pet.maxed_count(game.career.data.settings)
+	var hint="Aster the fairy unlocked" if count==Pet.KINDS.size() else "Aster the fairy  ·  %d/%d pets at level 3" % [count,Pet.KINDS.size()]
+	var heading=label("PETS     "+hint,14,ThemeTokens.STAR_GOLD)
+	heading.name="PetProgress"
+	return heading
+
+func pet_picker(rebuild: Callable,locked: bool=false) -> GridContainer:
+	var row=GridContainer.new()
+	row.name="PetPicker"
+	row.columns=Pet.KINDS.size()+1
+	row.add_theme_constant_override("h_separation",3)
+	var icon_size=42
 	var current=Pet.chosen(game.career.data.settings)
 	var choices=Pet.choices(game.career.data.settings)
-	if choices.has(Pet.FAIRY):
-		row.columns=7 if icon_size<=52 else 4
-		icon_size=42 if icon_size<=52 else 43
-	for kind in choices:
+	for kind in Pet.KINDS+[Pet.FAIRY]:
+		var sealed=not choices.has(kind)
 		var pick=Button.new();pick.name="Pet_"+kind;pick.custom_minimum_size=Vector2(icon_size,icon_size)
-		pick.focus_mode=Control.FOCUS_ALL;pick.disabled=locked
+		pick.focus_mode=Control.FOCUS_ALL;pick.disabled=locked or sealed
 		var chosen=kind==current
 		pick.add_theme_stylebox_override("normal",menu_style(Color("2A2440") if chosen else Color(0,0,0,0),ThemeTokens.MENU_GOLD if chosen else Color(0,0,0,0),ThemeTokens.MENU_RADIUS_BUTTON))
 		pick.add_theme_stylebox_override("hover",menu_style(Color("2A2440"),ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
@@ -1179,10 +1186,18 @@ func pet_picker(icon_size: float,rebuild: Callable,locked: bool=false) -> GridCo
 		pick.add_theme_stylebox_override("focus",focus)
 		pick.add_theme_stylebox_override("pressed",menu_style(Color("352D52"),ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		pick.add_theme_stylebox_override("disabled",menu_style(Color(0,0,0,0),ThemeTokens.MENU_BORDER_SOFT,ThemeTokens.MENU_RADIUS_BUTTON))
-		pick.tooltip_text=Pet.NAMES[kind]+" · "+Pet.JOBS[kind]+" Treats from the final boss make it grow."
 		var icon=PetIcon.new();icon.kind=kind;icon.selected=kind==current
 		icon.stage=Pet.stage_for(Pet.saved_treats(game.career.data.settings,kind))
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);pick.add_child(icon)
+		if sealed:
+			icon.stage=0
+			icon.modulate=Color(.7,.82,.9,.72)
+			pick.tooltip_text="Aster the fairy\nRaise all six pets to level 3 with final boss treats.\n"+Pet.JOBS[kind]
+			var lock=label("LOCK",10,ThemeTokens.STAR_GOLD)
+			lock.position=Vector2(6,icon_size-15)
+			pick.add_child(lock)
+			row.add_child(pick)
+			continue
 		var badge=label("LV %d" % (icon.stage+1),11,ThemeTokens.STAR_GOLD);badge.name="Level";badge.position=Vector2(3,icon_size-17);pick.add_child(badge)
 		pick.tooltip_text=Pet.NAMES[kind]+" · level %d / 3 · " % (icon.stage+1)+Pet.benefit(kind,icon.stage)
 		pick.pressed.connect(func():
