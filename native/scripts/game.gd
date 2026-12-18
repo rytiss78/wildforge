@@ -1190,6 +1190,9 @@ func _input(event):
 
 func finish_reveal():
 	if mode != "reveal": return
+	# Skipping the latch or spin still awards the best chime, without stacking five stops.
+	if not is_instance_valid(hud.chest_display): sound.slot_win(reveal_tier)
+	elif not hud.chest_display.finished: sound.end_reels(hud.chest_display,reveal_tier)
 	mode = "offer"
 	hud.blast.color.a = 0
 	if coop.active: open_shared_offer(offers,offer_kind,offer_elite,offer_source)

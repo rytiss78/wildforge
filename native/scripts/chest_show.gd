@@ -31,11 +31,11 @@ var flash_color=Color.WHITE
 var started=false
 var finished=false
 
-const WINDOW=Vector2(162,200)
-const GAP=172.0
-const SYMBOL=150.0
+const WINDOW=Vector2(204,244)
+const GAP=224.0
+const SYMBOL=184.0
 const SPEED=13.0     # symbols a second at full spin
-const TAGS=["","RARE","EPIC!","LEGENDARY!!"]
+const TAGS=["COMMON","RARE","EPIC","LEGENDARY"]
 
 func setup(offers: Array,reel_seconds: float=2.0):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE;items=offers;span=maxf(1.0,reel_seconds)
@@ -63,16 +63,16 @@ func setup(offers: Array,reel_seconds: float=2.0):
 	resized.connect(place_reels);place_reels()
 
 func place_reels():
-	var start=(size.x-GAP*items.size()+10)*.5
-	for i in range(reels.size()): reels[i].position=Vector2(start+i*GAP,58)
+	var start=(size.x-GAP*items.size()+20)*.5
+	for i in range(reels.size()): reels[i].position=Vector2(start+i*GAP,84)
 
 func _exit_tree():
-	if sound: sound.slot_spin(false)
+	if sound: sound.end_reels(self)
 
 func animate(value: float):
 	progress=value
 	var t=progress*span
-	if not started and sound: started=true;sound.slot_spin(true)
+	if not started and sound: started=true;sound.begin_reels(self,1.2)
 	for i in range(reels.size()):
 		var item_tier=int(items[i].tier)
 		if not tensed[i] and item_tier>=2 and t>=stops[i]-decels[i]:
@@ -80,14 +80,13 @@ func animate(value: float):
 			if sound: sound.slot("slot-tension",1.0+.1*(item_tier-2),-2.0)
 		if not stopped[i] and t>=stops[i]:
 			stopped[i]=true
-			if sound: sound.slot("slot-stop-%d" % item_tier,1.0+i*.025)
-			if item_tier>=2: flash=1.0;flash_color=RunRules.COLORS[item_tier]
-			if item_tier>=3: shake=1.0
+			if sound: sound.slot("slot-stop-%d" % item_tier,1.0+i*.025,-5.)
+			if item_tier>=2: flash=EffectDetail.flashes;flash_color=RunRules.COLORS[item_tier]
+			if item_tier>=3: shake=EffectDetail.shake
 	if not finished and stopped.all(func(s):return s):
 		finished=true
 		if sound:
-			sound.slot_spin(false)
-			if tier>=3: sound.slot("slot-jackpot")
+			sound.end_reels(self,tier)
 	elif sound and started and not finished:
 		# The spin slows as fewer reels are left turning.
 		sound.slot_spin(true,.8+.4*float(stopped.count(false))/maxf(1,stopped.size()))
@@ -120,15 +119,15 @@ func since_stop(i: int) -> float: return progress*span-float(stops[i])
 
 func _draw():
 	if items.is_empty(): return
-	var font=ThemeDB.fallback_font;var start=(size.x-GAP*items.size()+10)*.5;var now=Time.get_ticks_msec()*.001
-	var width=GAP*items.size()+26;var top_color=RunRules.COLORS[tier]
+	var font=ThemeDB.fallback_font;var start=(size.x-GAP*items.size()+20)*.5;var now=Time.get_ticks_msec()*.001
+	var width=GAP*items.size()+28;var top_color=RunRules.COLORS[tier]
 	# Cabinet.
-	var cabinet=Rect2(start-18,8,width,316)
+	var cabinet=Rect2(start-24,8,width,408)
 	draw_style_box(box(Color("15202e"),top_color.lerp(Color("bd9864"),.5) if finished else Color("bd9864"),6),cabinet)
 	if flash>0: draw_rect(cabinet.grow(-4),Color(flash_color,flash*.35))
 	# Marquee bulbs along the top and bottom: a chase while spinning, all
 	# blinking in the best prize's colour when done.
-	var bulbs=34;var perimeter=[]
+	var bulbs=56;var perimeter=[]
 	for k in range(bulbs):
 		var f=float(k)/bulbs;var p: Vector2
 		if f<.5: p=Vector2(cabinet.position.x+12+(cabinet.size.x-24)*f*2.0,cabinet.position.y+10)
@@ -141,33 +140,22 @@ func _draw():
 		else: lit=(k+int(now*18.0))%5==0;color=Color("ffe58a")
 		draw_circle(perimeter[k],4.0 if lit else 3.0,color if lit else Color("4a4436"))
 		if lit: draw_circle(perimeter[k],8.0,Color(color,.18))
-	# Rays behind each rare+ window once it has stopped; the rarest on top.
-	var order=range(items.size());order.sort_custom(func(a,b):return int(items[a].tier)<int(items[b].tier))
-	for i in order:
-		var item_tier=int(items[i].tier)
-		if not stopped[i] or item_tier<1: continue
-		var c=Rect2(start+i*GAP,58,WINDOW.x,WINDOW.y).get_center();var rays=8+item_tier*4;var reach=110.0+item_tier*45.0
-		var grow=clampf(since_stop(i)*3.0,0,1)
-		for r in range(rays):
-			var a=now*(.6+item_tier*.25)+r*TAU/rays
-			var tip=c+Vector2(cos(a),sin(a))*reach*grow;var side=Vector2(-sin(a),cos(a))*(10+item_tier*5)
-			draw_colored_polygon(PackedVector2Array([c,tip+side,tip-side]),Color(RunRules.COLORS[item_tier],.10+.06*item_tier))
 	for i in range(items.size()):
-		var rect=Rect2(start+i*GAP,58,WINDOW.x,WINDOW.y)
+		var rect=Rect2(start+i*GAP,84,WINDOW.x,WINDOW.y)
 		var item_tier=int(items[i].tier);var color=RunRules.COLORS[item_tier]
 		var done=stopped[i];var age=since_stop(i)
 		var frame=color if done else Color("756951")
-		var sb=box(Color("fff8de"),frame,4 if done and item_tier>0 else 3)
+		var sb=box(Color("101d2c").lerp(color,.15 if done else .02),frame,4 if done and item_tier>0 else 3)
 		if done:
 			sb.shadow_color=Color(color,.45+.25*sin(now*5+i));sb.shadow_size=8+item_tier*6;sb.shadow_offset=Vector2.ZERO
 		draw_style_box(sb,rect)
-		# The prize name, and a rarity tag that pops when the reel stops.
-		draw_string(font,Vector2(rect.position.x,rect.end.y+30),str(items[i].name) if done else "?",HORIZONTAL_ALIGNMENT_CENTER,WINDOW.x,15,Color("fff0c9"))
-		if done and item_tier>0:
-			var pop=1.0+maxf(0,.4-age)*.8
-			var tag_size=int((14+item_tier*3)*pop)
-			draw_string_outline(font,Vector2(rect.position.x-20,rect.position.y-8),TAGS[item_tier],HORIZONTAL_ALIGNMENT_CENTER,WINDOW.x+40,tag_size,6,Color(0,0,0,.8))
-			draw_string(font,Vector2(rect.position.x-20,rect.position.y-8),TAGS[item_tier],HORIZONTAL_ALIGNMENT_CENTER,WINDOW.x+40,tag_size,color.lightened(.25))
+		var name_text=str(items[i].name) if done else ""
+		var px=18
+		while px>12 and font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>WINDOW.x: px-=1
+		draw_string(font,Vector2(rect.position.x,rect.end.y+42),name_text,HORIZONTAL_ALIGNMENT_CENTER,WINDOW.x,px,Color("fff0c9"))
+		var tag=TAGS[item_tier] if done else "•  %02d  •" % (i+1)
+		var tag_size=int(19+maxf(0,.35-age)*10) if done else 16
+		draw_string(font,Vector2(rect.position.x,rect.position.y-18),tag,HORIZONTAL_ALIGNMENT_CENTER,WINDOW.x,tag_size,color.lightened(.3) if done else Color("adbecb"))
 		# Sparkles round a legendary.
 		if done and item_tier>=3:
 			for s in range(10):
@@ -175,11 +163,14 @@ func _draw():
 				var p=rect.get_center()+Vector2(cos(a),sin(a))*d
 				var r=2.5+sin(now*9+s)*1.5
 				draw_line(p-Vector2(r*2,0),p+Vector2(r*2,0),Color(1,.95,.6,.9),2);draw_line(p-Vector2(0,r*2),p+Vector2(0,r*2),Color(1,.95,.6,.9),2)
-	var line="Choose ONE prize to keep" if finished else "Spinning…"
-	draw_string(font,Vector2(start,cabinet.end.y+42),line,HORIZONTAL_ALIGNMENT_CENTER,width-26,18,Color("d9c9a3"))
 
-# A prize's picture: a texture for weapons and most items; stat items and
-# mutations draw a medallion instead (null here).
+static func payline(canvas: Control,extent: Vector2):
+	for sign_x in [1,-1]:
+		var origin=Vector2(7 if sign_x==1 else extent.x-7,extent.y*.5)
+		for j in range(2):
+			var p=origin+Vector2(sign_x*j*10,0)
+			canvas.draw_polyline(PackedVector2Array([p+Vector2(0,-10),p+Vector2(sign_x*8,0),p+Vector2(0,10)]),Color("ffdb83"),3,true)
+
 static func symbol_texture(item: Dictionary) -> Texture2D:
 	if item.kind=="evolution": return IllustratedIcons.texture(str(item.weapon_id),true)
 	if item.kind=="card" or item.get("relic",false): return null
@@ -230,11 +221,11 @@ class Reel extends Control:
 			var symbol: int=show.strips[index][j]
 			draw_symbol(symbol,Vector2(c.x,y),1.0)
 		# Motion blur: the window mists over while the reel spins fast.
-		if speed>2.0: draw_rect(Rect2(Vector2.ZERO,size),Color(1,.97,.87,clampf((speed-2.0)/show.SPEED,0,1)*.55))
+		if speed>2.0: draw_rect(Rect2(Vector2.ZERO,size),Color(.07,.12,.17,clampf((speed-2.0)/show.SPEED,0,1)*.55))
 		# Glass shading top and bottom, like a real reel window.
 		for k in range(10):
 			var a=.32*(1.0-float(k)/10.0)
 			draw_rect(Rect2(0,k*4,size.x,4),Color(0,0,0,a));draw_rect(Rect2(0,size.y-(k+1)*4,size.x,4),Color(0,0,0,a))
-		draw_line(Vector2(6,c.y),Vector2(14,c.y),Color(.8,.2,.2,.7),3);draw_line(Vector2(size.x-14,c.y),Vector2(size.x-6,c.y),Color(.8,.2,.2,.7),3)
+		ChestShow.payline(self,size)
 	func draw_symbol(symbol: int,at: Vector2,alpha: float):
-		ChestShow.draw_item(self,show.items[symbol],show.textures[symbol],at,52,alpha)
+		ChestShow.draw_item(self,show.items[symbol],show.textures[symbol],at,64,alpha)

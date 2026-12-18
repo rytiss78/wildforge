@@ -8,6 +8,8 @@ class_name OfferSpin
 # rare it is. Then the window fades away and the card is there to pick. Sits
 # on top of its card and ignores the mouse.
 
+signal landed
+
 var item={}
 var symbols=[]       # items whose icons spin past
 var textures=[]
@@ -18,6 +20,7 @@ var index=0
 var clock=0.0
 var stopped=false
 var tensed=false
+var best=0
 var last=false        # the last card to stop turns the spin sound off
 var window: Control   # the dark spinning window (fades out as a whole)
 
@@ -41,6 +44,9 @@ func setup(offer: Dictionary,pool: Array,i: int,all: Array,run_sound: RunSound):
 	item=offer;index=i;sound=run_sound;mouse_filter=Control.MOUSE_FILTER_IGNORE
 	stop_at=stop_time(all,i);crawl=.25 if int(offer.tier)<2 else .6+.15*(int(offer.tier)-2)
 	last=i==all.size()-1
+	if last and sound:
+		best=all.map(func(entry):return entry.tier).max()
+		sound.begin_reels(self,1.15)
 	var rng=RandomNumberGenerator.new();rng.seed=hash(str(offer.id))+i
 	for k in range(int(SPEED*stop_at)+4): symbols.append(pool[rng.randi_range(0,pool.size()-1)] if not pool.is_empty() else offer)
 	symbols.append(offer)
@@ -57,15 +63,16 @@ func _process(delta: float):
 		if sound: sound.slot("slot-tension",1.1+.1*(t-2),-6.0)
 	if not stopped and clock>=stop_at:
 		stopped=true
+		landed.emit()
 		if sound:
-			sound.slot("slot-stop-%d" % t,1.05+index*.03,-3.0)
-			if last: sound.slot_spin(false)
+			sound.slot("slot-stop-%d" % t,1.05+index*.03,-6.0)
+			if last: sound.end_reels(self,best)
 	queue_redraw();window.queue_redraw()
 	window.modulate.a=1.0-(clampf((clock-stop_at)/FADE,0,1) if stopped else 0.0)
 	if clock>=stop_at+FADE+(.5 if t>=1 else 0.0): queue_free()
 
 func _exit_tree():
-	if last and sound: sound.slot_spin(false)
+	if last and sound: sound.end_reels(self)
 
 func pos_at(t: float) -> float:
 	var final=float(symbols.size()-1);var left=stop_at-t
@@ -78,15 +85,17 @@ func _draw():
 	# On stopping: a flash, rays for rare and better, and the rarity tag.
 	if stopped and t>=1:
 		var age=clock-stop_at
-		var glow=clampf(1.0-age/.6,0,1)
+		var glow=clampf(1.0-age/.6,0,1)*EffectDetail.flashes
 		draw_rect(Rect2(Vector2.ZERO,size),Color(color,.22*glow))
 		var now=Time.get_ticks_msec()*.001
-		for r in range(6+t*4):
-			var a=now*(.8+t*.3)+r*TAU/(6+t*4);var reach=(80.0+t*40.0)*clampf(age*4.0,0,1)
+		# On the exact landing frame the ray tips coincide with their origin.
+		var reach=minf(size.x*.46,80.0+t*40.0)*clampf(age*4.0,0,1)
+		for r in range(6+t*4 if reach>=1. and glow>0. else 0):
+			var a=now*(.8+t*.3)+r*TAU/(6+t*4)
 			var side=Vector2(-sin(a),cos(a))*(8+t*4)
 			var tip=c+Vector2(cos(a),sin(a))*reach
 			draw_colored_polygon(PackedVector2Array([c,tip+side,tip-side]),Color(color,(.12+.05*t)*glow))
-		var font=ThemeDB.fallback_font;var size_px=int((16+t*5)*(1.0+maxf(0,.4-age)*1.5))
+		var font=ThemeDB.fallback_font;var size_px=mini(int(size.x/6.8),int((16+t*5)*(1.0+maxf(0,.4-age)*.8)))
 		var tag=ChestShow.TAGS[t]
 		# The tag stays readable until the roll leaves the card.
 		var tag_alpha=clampf((stop_at+FADE+.5-clock)/.2,0,1)
@@ -114,4 +123,4 @@ class SpinWindow extends Control:
 		for k in range(12):
 			var a=.5*(1.0-float(k)/12.0)
 			draw_rect(Rect2(4,4+k*5,size.x-8,5),Color(.08,.1,.14,a));draw_rect(Rect2(4,size.y-4-(k+1)*5,size.x-8,5),Color(.08,.1,.14,a))
-		draw_line(Vector2(8,c.y),Vector2(20,c.y),Color(.8,.2,.2,.8),3);draw_line(Vector2(size.x-20,c.y),Vector2(size.x-8,c.y),Color(.8,.2,.2,.8),3)
+		ChestShow.payline(self,size)

@@ -173,7 +173,7 @@ func controller_accept():
 		if controls.is_empty(): return
 		focused=controls[0];focused.grab_focus()
 	if focused is BaseButton and not focused.disabled:
-		if focused.toggle_mode: focused.set_pressed(not focused.button_pressed)
+		if focused.toggle_mode: focused.set_pressed(focused.button_group!=null or not focused.button_pressed)
 		focused.pressed.emit()
 
 func label(text: String, font_size: int = 18, color: Color = ThemeTokens.INK_RUNTIME) -> Label:
@@ -1367,21 +1367,19 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_left=10 if compact else 21;column.offset_right=-10 if compact else -21;column.offset_top=12 if compact else 18;column.offset_bottom=-12 if compact else -18
 	column.mouse_filter=Control.MOUSE_FILTER_IGNORE;column.add_theme_constant_override("separation",5 if compact else 8)
-	# Rarity bar with glow
-	var rarity=label(("WEAPON EVOLUTION" if item.kind=="evolution" else ("EVOLUTION KEY · " if item.has("catalyst_for") else "")+("CARD · " if item.kind=="card" else "")+RunRules.RARITIES[item.tier].to_upper())+"   ·   #"+str(index+1),12,accent.darkened(.4))
-	rarity.add_theme_color_override("font_outline_color",accent);rarity.add_theme_color_override("font_outline_color",accent)
-	rarity.add_theme_font_size_override("font_size",12)
-	rarity.add_theme_color_override("font_color",accent.lightened(.3))
+	var tag="EVOLUTION" if item.kind=="evolution" else "KEY" if item.has("catalyst_for") else item.kind.to_upper()
+	var rarity=label("%02d    %s   ·   %s" % [index+1,RunRules.RARITIES[item.tier].to_upper(),tag],12 if compact else 15,accent.lightened(.32))
+	rarity.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(rarity)
 	# Icon with subtle background
 	var bonus=game.wildcasts.option(item)
-	var icon_bg=ColorRect.new()
-	icon_bg.color=Color(paper.r,paper.g,paper.b,.85)
+	var icon_bg=Panel.new()
+	icon_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	icon_bg.custom_minimum_size=Vector2(76,92) if compact else Vector2(138,176)
 	if not bonus.is_empty():
 		icon_bg.custom_minimum_size.y-=46 if compact else 64
 	var radius=StyleBoxFlat.new();radius.bg_color=Color(accent,.12);radius.set_corner_radius_all(8);radius.set_border_width_all(1);radius.border_color=accent.darkened(.3)
-	icon_bg.add_theme_stylebox_override("normal",radius)
+	icon_bg.add_theme_stylebox_override("panel",radius)
 	column.add_child(icon_bg)
 	var icon=PowerIcon.new();icon.key=icon_key(item);icon.weapon_icon=item.kind in ["weapon","evolution"]
 	if item.kind=="card": icon.style="card"
@@ -1397,7 +1395,7 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	# Dare and Wild Card (big update MB) list everything a level does.
 	if item.kind=="card" and str(item.stat) in ["curse","chaos"]: effect_desc=" · ".join(item.effects.slice(1 if item.stat=="chaos" else 0).map(func(e):return game.rules.describe(e)))
 	var text=WeaponDetails.describe(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
-	var description=label(text,11 if compact else 14,ThemeTokens.MENU_MUTED);description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var description=label(text,12 if compact else 16,ThemeTokens.MENU_TEXT);description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	column.add_child(description)
 	var note=item.kind.capitalize()+" · "+str(item.get("family","Weapon"))
 	if item.kind=="weapon":
@@ -1456,6 +1454,7 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 func preview_offer(item: Dictionary):
 	game.update.focused_offer=game.offers.find(item)
 	if not is_instance_valid(offer_detail): return
+	offer_detail.visible=not card_rolling(game.update.focused_offer)
 	var signature=item.id+":"+str(item.tier)+":"+str(item.get("strength",1))
 	if signature==preview_id: return
 	preview_id=signature
@@ -1472,7 +1471,7 @@ func preview_offer(item: Dictionary):
 		var owned=game.equipped.filter(func(w):return w.id==item.id)
 		var before=float(owned[0].power) if not owned.is_empty() else 0.0
 		var after=before+item.strength*.3 if before>0 else item.strength
-		comparison="Weapon power %.2f → %.2f  ·  " % [before,after]+("Upgrades your equipped weapon" if before>0 else "Uses one of three weapon slots")+"  ·  "+WeaponDetails.describe(item.id)
+		comparison="Weapon power %.2f → %.2f  ·  " % [before,after]+("Upgrades your equipped weapon" if before>0 else "Uses one weapon slot")+"  ·  "+WeaponDetails.describe(item.id)
 	elif item.kind=="evolution":
 		var owned=game.equipped.filter(func(w):return w.id==item.weapon_id)
 		var before=float(owned[0].power) if not owned.is_empty() else 0.0
@@ -1493,11 +1492,11 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
 	offer_guard=.8
 	game.wildcasts.prepare(game,source,items)
-	var subtitle="Choose one reward. Shape your next fight."
+	var subtitle="Pick one reward to keep. Reroll to replace the whole selection."
 	if not game.wildcasts.draft.is_empty():
 		subtitle="WILDCAST  ·  Pick a reward and its bonus spell. Triggers near enemies every 5s or as shown. Uses no weapon slot."
 		if game.wildcasts.stage()==2: subtitle="WILDCAST  ·  Upgrade both spells for the rest of this run."
-	var box=open("LEVEL %d · CHOOSE YOUR NEXT POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
+	var box=open("LEVEL %d   /   CHOOSE A POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
 	if coop_split: game.coop.publish_reward_options(items,source,game.offer_kind,game.offer_elite)
 	var panel=box.get_parent();panel.position=Vector2(80,83);panel.size=Vector2(1760,914)
 	if coop_split:
@@ -1521,7 +1520,8 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 		for k in range(12): pool.append(items[k%items.size()])
 		for i in range(cards.size()):
 			var roll=OfferSpin.new();roll.setup(items[i],pool,i,items,game.sound);cards[i].add_child(roll)
-		game.sound.slot_spin(true,1.15)
+			roll.landed.connect(func():
+				if game.update.focused_offer==i and is_instance_valid(offer_detail): offer_detail.visible=true)
 		offer_guard=maxf(offer_guard,OfferSpin.total_time(items))
 	var detail_panel=PanelContainer.new();detail_panel.custom_minimum_size.y=64 if coop_split else 95
 	detail_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,12));box.add_child(detail_panel)
@@ -1575,7 +1575,10 @@ func animate_offers():
 		offer_tween.tween_property(card,"scale",Vector2.ONE,.16).set_delay(i*.035).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func chest_reveal(tier: int, progress_value: float):
-	if not modal.visible: open("TREASURE REELS", "Items from exploration · Choose one lasting bonus")
+	if not modal.visible:
+		open("TREASURE REELS", "Choose one reward when the reels stop.")
+		content.alignment=BoxContainer.ALIGNMENT_CENTER
+		for i in [0,2]: content.get_child(i).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if chest_display == null or not is_instance_valid(chest_display):
 		var display=ChestShow.new()
 		display.tier=tier;display.sound=game.sound
@@ -1583,15 +1586,21 @@ func chest_reveal(tier: int, progress_value: float):
 		display.setup(game.offers,game.reveal_duration-.8)
 		content.add_child(display)
 		chest_display=display
-		chest_label=label("",28,RunRules.COLORS[tier])
+		chest_label=label("",26,ThemeTokens.MENU_TEXT)
+		chest_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		chest_label.add_theme_font_override("font",DISPLAY_FONT)
 		content.add_child(chest_label)
 	chest_display.animate(progress_value)
 	# The best rarity is named only once the reels have shown it.
-	chest_label.text="●".repeat(tier+1)+"  "+RunRules.RARITIES[tier].to_upper() if chest_display.finished else ""
+	if chest_display.finished:
+		chest_label.add_theme_color_override("font_color",RunRules.COLORS[tier].lightened(.25))
+		chest_label.text=["PICK YOUR PRIZE","RARE DROP","EPIC DROP","LEGENDARY JACKPOT"][tier]
+	else:
+		chest_label.text="REELS   %d  /  %d" % [chest_display.stopped.count(true),game.offers.size()]
 	blast.color=Color(0,0,0,0)
 
 func replace_menu(item: Dictionary):
-	var box = open("⚔  THREE WEAPONS", "Choose a weapon to replace. Your other items stay.")
+	var box = open("⚔  WEAPON SLOTS FULL", "Choose a weapon to replace. Your other items stay.")
 	for i in range(game.equipped.size()):
 		var weapon = game.equipped[i]
 		box.add_child(button("%s ★%d   →   %s" % [weapon.name,weapon.rank,item.name],func(): game.replace_weapon(i,item),true))
@@ -1769,22 +1778,18 @@ func last_run_menu():
 
 func settings_menu():
 	game.mode = "settings"
-	# Settings (cleaned up October 31): three labelled sections in one aligned grid,
-	# names on the left, controls on the right, values shown as percentages.
-	var box = open("SETTINGS")
-	var columns=HBoxContainer.new();columns.add_theme_constant_override("separation",56);box.add_child(columns)
+	var box = open("SETTINGS","Changes apply immediately.")
+	var columns=HBoxContainer.new();columns.add_theme_constant_override("separation",24);box.add_child(columns)
 	var left=VBoxContainer.new();left.size_flags_horizontal=Control.SIZE_EXPAND_FILL;left.add_theme_constant_override("separation",8);columns.add_child(left)
 	var right=VBoxContainer.new();right.size_flags_horizontal=Control.SIZE_EXPAND_FILL;right.add_theme_constant_override("separation",8);columns.add_child(right)
 	var sound=settings_section(left,"SOUND")
 	for channel in [["music","Music"],["sfx","Effects"],["voice","Voice"]]:
 		settings_slider(sound,channel[1],float(game.career.data.settings[channel[0]]),0.0,1.0,func(value): game.career.data.settings[channel[0]]=value;game.career.dirty=true)
-	var styles=HBoxContainer.new();styles.add_theme_constant_override("separation",8)
-	for genre in [["metal","Full"],["cyber","Soft"]]:
-		var pick=button(genre[1],func(): game.career.data.settings.genre=genre[0];game.career.dirty=true;game.sound.start(randi());settings_menu())
-		if str(game.career.data.settings.get("genre","metal"))==genre[0]: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
-		styles.add_child(pick)
-	settings_row(sound,"Music mix",styles)
-	var screen=settings_section(left,"SCREEN")
+	settings_switch(sound,"Music mix",["Full","Soft"],0 if game.career.data.settings.get("genre","metal")=="metal" else 1,func(index):
+		game.career.data.settings.genre=["metal","cyber"][index]
+		game.career.dirty=true
+		game.sound.start(randi()))
+	var screen=settings_section(left,"VISUAL EFFECTS")
 	for setting in [["shake","Screen shake",0.0],["flashes","Flashes",0.0],["particles","Particles",.25]]:
 		settings_slider(screen,setting[1],float(game.career.data.settings.get(setting[0],1.0)),setting[2],1.0,func(value): game.career.data.settings[setting[0]]=value;game.career.dirty=true;EffectDetail.load_settings(game.career.data.settings))
 	var controls=settings_section(right,"CONTROLS")
@@ -1793,7 +1798,7 @@ func settings_menu():
 	settings_toggle(controls,"Reduce blackout",bool(game.career.data.settings.get("reduceEffects",false)),func(value): game.career.data.settings.reduceEffects=value;game.career.dirty=true)
 	settings_toggle(controls,"Vibration",bool(game.career.data.settings.rumble),func(value): game.career.data.settings.rumble=value;game.career.dirty=true;game.vibrate(.4,.3,.25) if value else null)
 	settings_row(controls,"Keys & buttons",button("Remap",bindings_menu))
-	var look=settings_section(right,"LOOK")
+	var look=settings_section(right,"APPEARANCE")
 	# Achievement rewards: a mustache and a nameplate style, owned ones only.
 	var mustache_picker=OptionButton.new();mustache_picker.add_item("None");mustache_picker.set_item_metadata(0,"")
 	for item in MustacheBook.MUSTACHES:
@@ -1819,32 +1824,71 @@ func settings_menu():
 	back.grab_focus()
 
 func settings_section(parent: VBoxContainer,title: String) -> GridContainer:
-	if parent.get_child_count()>0:
-		var gap=Control.new();gap.custom_minimum_size.y=18;parent.add_child(gap)
-	parent.add_child(label(title,15,ThemeTokens.STAR_GOLD))
-	var grid=GridContainer.new();grid.columns=2;grid.add_theme_constant_override("h_separation",18);grid.add_theme_constant_override("v_separation",12);parent.add_child(grid)
+	parent.add_theme_constant_override("separation",18)
+	var panel=PanelContainer.new()
+	var style=menu_style(Color("122030"),Color("314454"),12)
+	style.content_margin_top=20
+	style.content_margin_bottom=20
+	style.content_margin_left=24
+	style.content_margin_right=24
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	var section=VBoxContainer.new()
+	panel.add_child(section)
+	section.add_theme_constant_override("separation",14)
+	var heading=label(title,20,ThemeTokens.STAR_GOLD)
+	heading.add_theme_font_override("font",DISPLAY_FONT)
+	section.add_child(heading)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",18)
+	grid.add_theme_constant_override("v_separation",10)
+	section.add_child(grid)
 	return grid
 
 func settings_row(grid: GridContainer,name: String,control: Control):
 	var title=label(name,18);title.custom_minimum_size.x=170;grid.add_child(title)
-	control.size_flags_horizontal=Control.SIZE_EXPAND_FILL if control is Range or control is OptionButton else Control.SIZE_SHRINK_BEGIN
+	control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	control.custom_minimum_size.y=48
+	if control is OptionButton:
+		control.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER))
 	grid.add_child(control)
 
 func settings_slider(grid: GridContainer,name: String,value: float,low: float,high: float,changed: Callable):
 	var row=HBoxContainer.new();row.add_theme_constant_override("separation",12)
 	var slider=HSlider.new();slider.min_value=low;slider.max_value=high;slider.step=.05;slider.value=value
 	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.size_flags_vertical=Control.SIZE_SHRINK_CENTER;slider.custom_minimum_size.x=200;row.add_child(slider)
-	var amount=label("%d%%" % roundi(value*100),16);amount.custom_minimum_size.x=52;amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT;row.add_child(amount)
+	for state in ["slider","grabber_area","grabber_area_highlight"]:
+		var track=StyleBoxFlat.new()
+		track.bg_color=Color("37495d") if state=="slider" else ThemeTokens.MENU_TEAL if state=="grabber_area" else ThemeTokens.STAR_GOLD
+		track.set_corner_radius_all(4)
+		track.content_margin_top=4
+		track.content_margin_bottom=4
+		slider.add_theme_stylebox_override(state,track)
+	var amount=label("%d%%" % roundi(value*100),17,ThemeTokens.MENU_TEAL);amount.custom_minimum_size.x=52;amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT;row.add_child(amount)
 	slider.value_changed.connect(func(v): amount.text="%d%%" % roundi(v*100);changed.call(v))
-	var title=label(name,18);title.custom_minimum_size.x=170;grid.add_child(title)
-	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL;grid.add_child(row)
+	settings_row(grid,name,row)
 
-# On / Off as two buttons, like Music style, so the state is easy to read.
 func settings_toggle(grid: GridContainer,name: String,value: bool,changed: Callable):
-	var row=HBoxContainer.new();row.add_theme_constant_override("separation",8)
-	for state in [true,false]:
-		var pick=button("On" if state else "Off",func(): changed.call(state);settings_menu())
-		if state==value: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
+	settings_switch(grid,name,["On","Off"],0 if value else 1,func(index):changed.call(index==0))
+
+func settings_switch(grid: GridContainer,name: String,options: Array,selected: int,changed: Callable):
+	var row=HBoxContainer.new()
+	var group=ButtonGroup.new()
+	for i in range(options.size()):
+		var pick=button(options[i],func():changed.call(i))
+		pick.toggle_mode=true
+		pick.button_group=group
+		pick.button_pressed=i==selected
+		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var selected_style=menu_style(Color("236561"),ThemeTokens.MENU_TEAL,8)
+		for state in ["pressed","hover_pressed"]: pick.add_theme_stylebox_override(state,selected_style)
+		var focus=StyleBoxFlat.new()
+		focus.draw_center=false
+		focus.set_border_width_all(3)
+		focus.set_corner_radius_all(8)
+		focus.border_color=ThemeTokens.STAR_GOLD
+		pick.add_theme_stylebox_override("focus",focus)
 		row.add_child(pick)
 	settings_row(grid,name,row)
 

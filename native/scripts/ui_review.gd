@@ -40,7 +40,16 @@ static func run(game):
 		var labels=game.hud.modal.find_children("*","Label",true,false)
 		okay=expect(not labels.any(func(l):return l.text=="Pixel render"),"retired renderer absent") and okay
 		var invert=labels.filter(func(l):return l.text=="Invert camera")[0]
-		invert.get_parent().get_child(invert.get_index()+1).get_child(0 if value else 1).pressed.emit()
+		var toggle=invert.get_parent().get_child(invert.get_index()+1).get_child(0 if value else 1)
+		toggle.grab_focus()
+		game.hud.controller_accept()
+		okay=expect(toggle.has_focus() and toggle.button_pressed,"controller keeps the selected setting focused") and okay
+		var slider=game.hud.menu_controls().filter(func(c):return c is HSlider)[0]
+		var before=slider.value
+		slider.grab_focus()
+		game.hud.controller_move(Vector2.LEFT if before>.5 else Vector2.RIGHT)
+		okay=expect(slider.value!=before and slider.has_focus(),"adjust volume in place") and okay
+		slider.value=before
 		await game.get_tree().process_frame
 		okay=expect(game.career.data.settings.invertLook==value and game.camera.get_parent()==game,"settings change keeps main camera") and okay
 		game.hud.menu_controls().filter(func(c):return c is Button and c.text=="BACK")[0].pressed.emit()
@@ -160,6 +169,45 @@ static func run(game):
 		for effect in item.effects: effect.amount*=item.strength
 		offers.append(item)
 	game.offers=offers;game.mode="offer";game.offer_kind="item";game.offer_source="level"
+	# Mute the compressed test sequence only. The players still run on the audio bus.
+	var muted=AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0,true)
+	var volume=game.sound.settings.sfx
+	game.sound.settings.sfx=.001
+	for progress in [-1.,.25]:
+		game.mode="reveal"
+		game.reveal_tier=3
+		if progress>=0: game.hud.chest_reveal(3,progress)
+		var start=game.sound.get_child_count()
+		game.finish_reveal()
+		okay=expect(game.sound.get_children().slice(start).filter(func(p):return p is AudioStreamPlayer and p.playing and p.stream.resource_path.ends_with("slot-jackpot.wav")).size()==1,"skip chest payout") and okay
+		game.hud.close()
+		game.mode="offer"
+	game.offer_source="level"
+	game.hud.chest_reveal(3,0.)
+	var count=game.sound.get_child_count()
+	game.hud.chest_reveal(3,1.)
+	game.hud.chest_reveal(3,1.)
+	okay=expect(game.sound.get_children().slice(count).filter(func(p):return p is AudioStreamPlayer and p.playing and p.stream.resource_path.ends_with("slot-jackpot.wav")).size()==1 and not game.sound.slot_spinner.playing,"one chest jackpot after the final stop") and okay
+	okay=expect(await capture(game,"chest-win"),"winning reels") and okay
+	for best in [0,1,2,3]:
+		var roll=offers.duplicate(true)
+		for choice in roll: choice.tier=mini(choice.tier,best)
+		game.offers=roll
+		game.hud.show_offers(roll,"level",true)
+		okay=expect(not game.hud.offer_detail.visible,"spinning cards hide prize details") and okay
+		count=game.sound.get_child_count()
+		for card in game.hud.cards:
+			var spin=card.get_children().filter(func(c):return c is OfferSpin)[0]
+			spin._process(spin.stop_at)
+		okay=expect(game.hud.offer_detail.visible,"landed prize details") and okay
+		var wins=game.sound.get_children().slice(count).filter(func(p):return p is AudioStreamPlayer and p.playing and ("slot-win-" in p.stream.resource_path or "slot-jackpot" in p.stream.resource_path))
+		var expected="slot-jackpot.wav" if best==3 else "slot-win-%d.wav" % best
+		okay=expect(not game.sound.slot_spinner.playing and (wins.is_empty() if best==0 else wins.size()==1 and wins[0].stream.resource_path.ends_with(expected)),"highest reel payout %d" % best) and okay
+		await game.get_tree().process_frame
+	game.sound.settings.sfx=volume
+	AudioServer.set_bus_mute(0,muted)
+	game.offers=offers
 	game.coop.active=true;game.coop.hosting=true;game.coop.local_id=1;game.party_reward_id="ui-review-level"
 	game.hud.show_offers(offers,"level",false)
 	seed_party_options(game,offers,"level")

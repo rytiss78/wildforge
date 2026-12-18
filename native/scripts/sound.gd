@@ -487,6 +487,22 @@ func slot(id: String,pitch: float=1.0,db: float=0.0):
 	player.volume_db=linear_to_db(maxf(.0001,float(settings.sfx)))-2.0+db
 	add_child(player);player.play();player.finished.connect(player.queue_free)
 
+# Ignore late cleanup from a previous menu when a reroll replaces its controls.
+var reel_owner=0
+
+func begin_reels(owner: Control,pitch: float):
+	reel_owner=owner.get_instance_id()
+	slot_spin(true,pitch)
+
+func end_reels(owner: Control,best: int=-1):
+	if owner.get_instance_id()!=reel_owner: return
+	reel_owner=0
+	slot_spin(false)
+	slot_win(best)
+
+func slot_win(best: int):
+	if best>=1: slot("slot-jackpot" if best==3 else "slot-win-%d" % best,1.,-3.)
+
 func slot_spin(on: bool,pitch: float=1.0):
 	if not on:
 		if is_instance_valid(slot_spinner): slot_spinner.stop()
@@ -494,7 +510,7 @@ func slot_spin(on: bool,pitch: float=1.0):
 	if float(settings.get("sfx",0))<=0: return
 	if not is_instance_valid(slot_spinner):
 		var loop=(load("res://assets/audio/effects/slot-spin.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
-		loop.loop_mode=AudioStreamWAV.LOOP_FORWARD;loop.loop_begin=0;loop.loop_end=loop.data.size()/2
+		loop.loop_mode=AudioStreamWAV.LOOP_FORWARD;loop.loop_begin=0;loop.loop_end=roundi(loop.get_length()*loop.mix_rate)
 		slot_spinner=AudioStreamPlayer.new();slot_spinner.stream=loop;add_child(slot_spinner)
 	slot_spinner.volume_db=linear_to_db(maxf(.0001,float(settings.sfx)))-8.0;slot_spinner.pitch_scale=pitch
 	if not slot_spinner.playing: slot_spinner.play()
