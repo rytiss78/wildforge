@@ -33,7 +33,7 @@ func pigment(shader: Shader,color: Color) -> ShaderMaterial:
 
 func lamp(g: Node3D,color: Color,energy: float,radius: float,offset: Vector3):
 	# Only a few bursts illuminate the scene at once. Particle count cannot spawn lights.
-	if EffectDetail.flashes<.05 or g.effects.filter(func(e):return e.get("ink_fx",false) and is_instance_valid(e.node.flash)).size()>=3: return
+	if EffectDetail.flashes<.05 or g.effects.filter(func(e):return e.get("ink_fx",false) and e.node is CombatInk and is_instance_valid(e.node.flash)).size()>=3: return
 	energy*=EffectDetail.flashes
 	flash=OmniLight3D.new();flash.light_color=color;flash.light_energy=energy;flash.omni_range=radius;flash.position=offset;flash.shadow_enabled=false;add_child(flash);flash_energy=energy
 

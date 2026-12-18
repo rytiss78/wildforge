@@ -110,6 +110,10 @@ static func run(g: Node3D):
 			g.fire(weapon,g.player.position+Vector3.UP*.9)
 			await step(g,1)
 			var jets=g.effects.filter(func(e):return e.node is FlameJet)
+			var burst=CombatInk.begin(g,g.player.position,.1)
+			if burst!=null: burst.lamp(g,Color.ORANGE,.5,2.,Vector3.UP)
+			var lamps=g.effects.filter(func(e):return e.node is CombatInk and is_instance_valid(e.node.flash))
+			checks.jet_with_lighting=not jets.is_empty() and not lamps.is_empty() and lamps.size()<=3
 			checks.connected_jet=jets.size()==1 and jets[0].node.global_position.distance_to(g.avatar.muzzle_position(weapon.id))<.1
 		var waited=0
 		while total_hp(g)>=before and waited<90: await step(g,1);waited+=1
