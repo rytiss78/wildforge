@@ -1787,8 +1787,9 @@ func record_damage_number(enemy_id: int, damage: float, cause: String,position_v
 	# A dead or downed hero shows no damage: burns and wells left behind still tick,
 	# but numbers then read as if the hero were still fighting.
 	if hp<=0 or update.downed: return
-	# Only equipped weapons have a HUD slot to rise from.
-	if not equipped.any(func(w):return w.id==weapon_id): weapon_id=""
+	# Wildcasts have their own meter even if the same spell is also equipped.
+	var wild=weapon_id.begins_with("wildcast:") and wildcasts.links.any(func(link):return weapon_id=="wildcast:"+link.spell)
+	if not wild and not equipped.any(func(w):return w.id==weapon_id): weapon_id=""
 	# Every damaging hit shows a number, ordinary gun hits included (October 21 request).
 	var show_causes=["hit","lightning","crit","fire","ice","slam","explosion","melee","sonic","thorn","poison","aura","burn","heal","coop","gravity","meteor","bloom"]
 	if cause not in show_causes: return
@@ -1797,7 +1798,7 @@ func record_damage_number(enemy_id: int, damage: float, cause: String,position_v
 	# they touch; these merge into one running total per cause (at the spell's
 	# weapon slot) instead of one number per enemy, which also keeps big burning
 	# crowds cheap.
-	var merged=weapon_id in SkillBook.KINDS or WeaponActs.merged(weapon_id) or cause in ["fire","poison"]
+	var merged=wild or weapon_id in SkillBook.KINDS or WeaponActs.merged(weapon_id) or cause in ["fire","poison"]
 	for entry in damage_numbers:
 		if entry.life>.8 and not entry.get("leaving",false) and (entry.enemy_id==enemy_id or merged) and entry.cause==cause and entry.get("weapon_id","")==weapon_id:
 			entry.amount+=damage

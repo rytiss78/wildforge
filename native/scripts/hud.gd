@@ -857,6 +857,7 @@ func update(delta: float):
 			var slot=weapons.slot_rect(str(dn.get("weapon_id",""))) if not str(dn.get("weapon_id","")).is_empty() else Rect2()
 			# Clutch's numbers rise from his own weapon rows (his tiles are hidden).
 			if ClutchPlay.first_person(game) and slot.size!=Vector2.ZERO: slot=clutch_hud.slot_rect(str(dn.weapon_id))
+			if source.begins_with("wildcast:"): slot=card_bar.wildcast_slot(source)
 			if slot.size!=Vector2.ZERO:
 				var top=damage_overlay.get_global_transform().affine_inverse()*Vector2(slot.get_center().x,slot.position.y)
 				if label_size.x>WEAPON_GAP+WeaponBar.TILE.x-22:
@@ -1352,16 +1353,18 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	var accent=RunRules.COLORS[item.tier]
 	card.custom_minimum_size=Vector2(0,390 if compact and get_viewport().get_visible_rect().size.y<850 else 440 if compact else 480)
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	# Menu console rarity card (task 5b): dark plate, accent top rule + glow.
-	var normal=menu_style(ThemeTokens.MENU_PANEL_RAISE,accent.darkened(.25),12);normal.border_width_top=3
-	normal.shadow_color=Color(accent,.25);normal.shadow_size=6;normal.shadow_offset=Vector2i(0,3)
+	# One quiet surface per choice. Only the focused choice needs an outline.
+	var normal=StyleBoxFlat.new()
+	normal.bg_color=Color("14232c").lerp(accent,.045)
+	normal.set_corner_radius_all(14)
 	card.add_theme_stylebox_override("normal",normal)
-	var hover=menu_style(ThemeTokens.MENU_PANEL_HOVER,accent,12);hover.border_width_top=3
-	hover.shadow_color=Color(accent,.45);hover.shadow_size=10;hover.shadow_offset=Vector2i(0,4)
+	var hover=normal.duplicate()
+	hover.bg_color=Color("203540").lerp(accent,.10)
 	card.add_theme_stylebox_override("hover",hover)
 	card.add_theme_stylebox_override("pressed",hover)
-	var focus=menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_TEAL,12);focus.set_border_width_all(2)
-	focus.shadow_color=Color(accent,.5);focus.shadow_size=14;focus.shadow_offset=Vector2i(0,0)
+	var focus=hover.duplicate()
+	focus.border_color=accent.lightened(.3)
+	focus.set_border_width_all(2)
 	card.add_theme_stylebox_override("focus",focus)
 	var column=VBoxContainer.new();card.add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1371,22 +1374,22 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	var rarity=label("%02d    %s   ·   %s" % [index+1,RunRules.RARITIES[item.tier].to_upper(),tag],12 if compact else 15,accent.lightened(.32))
 	rarity.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(rarity)
-	# Icon with subtle background
 	var bonus=game.wildcasts.option(item)
-	var icon_bg=Panel.new()
+	var icon_bg=Control.new()
 	icon_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	icon_bg.custom_minimum_size=Vector2(76,92) if compact else Vector2(138,176)
+	icon_bg.custom_minimum_size.y=128 if compact else 192
 	if not bonus.is_empty():
-		icon_bg.custom_minimum_size.y-=46 if compact else 64
-	var radius=StyleBoxFlat.new();radius.bg_color=Color(accent,.12);radius.set_corner_radius_all(8);radius.set_border_width_all(1);radius.border_color=accent.darkened(.3)
-	icon_bg.add_theme_stylebox_override("panel",radius)
+		icon_bg.custom_minimum_size.y=112 if compact else 166
+		if not compact: card.custom_minimum_size.y=538
 	column.add_child(icon_bg)
 	var icon=PowerIcon.new();icon.key=icon_key(item);icon.weapon_icon=item.kind in ["weapon","evolution"]
 	if item.kind=="card": icon.style="card"
 	icon_bg.add_child(icon)
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left=10;icon.offset_top=10;icon.offset_right=-10;icon.offset_bottom=-10
-	var title=label(item.name,16 if compact else 20,ThemeTokens.MENU_TEXT);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.custom_minimum_size.y=44 if compact else 58
+	if icon.weapon_icon:
+		icon.offset_top=-9
+		icon.offset_bottom=9
+	var title=label(item.name,17 if compact else 22,ThemeTokens.MENU_TEXT);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.custom_minimum_size.y=28 if compact else 36
 	title.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(title)
 	var effect_desc=""
@@ -1395,7 +1398,7 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	# Dare and Wild Card (big update MB) list everything a level does.
 	if item.kind=="card" and str(item.stat) in ["curse","chaos"]: effect_desc=" · ".join(item.effects.slice(1 if item.stat=="chaos" else 0).map(func(e):return game.rules.describe(e)))
 	var text=WeaponDetails.describe(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
-	var description=label(text,12 if compact else 16,ThemeTokens.MENU_TEXT);description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var description=label(text,14 if compact else 18,Color('e3edf2'));description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	column.add_child(description)
 	var note=item.kind.capitalize()+" · "+str(item.get("family","Weapon"))
 	if item.kind=="weapon":
@@ -1420,24 +1423,24 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 			var held=int(game.cards.get(str(item.stat),0))
 			note=("Card Lv %d → %d" % [held,held+1]) if held>0 else ("New card · slot %d/%d" % [game.cards.size()+1,Loadout.CARD_SLOTS])
 			useful=true
-	var footer=label(note,12 if compact else 15,Color("8ee4b3") if useful else Color("973426"))
-	footer.name="LoadoutBenefit";footer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;footer.custom_minimum_size.y=48 if compact else 68
+	# Keep loadout advice, omit conditions and terms already printed above.
+	if note==text or note.begins_with("HERO BENEFIT · any loadout") and not "\n" in note: note=""
+	elif note.begins_with("WORKS WITH · ") and not "\n" in note:
+		var condition=note.get_slice(" · ",2)
+		if not condition.is_empty() and text.contains(condition): note=note.trim_suffix(" · "+condition)
+	var footer=label(note,12 if compact else 15,Color("98d7bb") if useful else Color("ffaa89"))
+	footer.name="LoadoutBenefit";footer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;footer.custom_minimum_size.y=34 if compact else 44
 	footer.max_lines_visible=4;footer.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(footer);card.tooltip_text+="\n"+note
 	if not bonus.is_empty():
 		var ink=SkillBook.COLORS.get(bonus.get("spell",""),ThemeTokens.STAR_GOLD)
-		var ribbon=PanelContainer.new()
-		ribbon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		ribbon.add_theme_stylebox_override("panel",menu_style(Color("122338"),ink,8))
 		var caption=game.wildcasts.title(bonus)
 		if bonus.has("upgrade"): caption+=" · "+game.wildcasts.FINISH[bonus.upgrade][1]
-		var line=label(caption,12 if compact else 15,ink)
+		var line=label(caption,14 if compact else 17,ink.lightened(.24))
 		line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.custom_minimum_size.y=42 if compact else 54
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		line.custom_minimum_size.y=34 if compact else 44
-		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		ribbon.add_child(line);column.add_child(ribbon)
+		column.add_child(line)
 		card.tooltip_text+="\nWildcast · "+caption
 	# Hover scale-up via tween
 	card.mouse_entered.connect(func():
@@ -1486,7 +1489,7 @@ func preview_offer(item: Dictionary):
 		if effect and not str(effect.key).begins_with("augment-") and not str(effect.key).begins_with("mut:"): comparison+="  ·  Current %s → %s" % [snappedf(game.stats.get(effect.key,0),.01),snappedf(candidate.get(effect.key,0),.01)]
 		if not source.is_empty() and item.tier>0 and source.has("effects") and source.effects.size()>0: comparison+="  ·  Common version: "+game.rules.describe(source.effects[0])
 	if item.has("deal"): comparison=item.terms+"    "+Bargains.preview(game,item.deal)
-	var detail=label(comparison+pairing,15,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
+	var detail=label(comparison+pairing,16,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
 
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
@@ -1524,7 +1527,7 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 				if game.update.focused_offer==i and is_instance_valid(offer_detail): offer_detail.visible=true)
 		offer_guard=maxf(offer_guard,OfferSpin.total_time(items))
 	var detail_panel=PanelContainer.new();detail_panel.custom_minimum_size.y=64 if coop_split else 95
-	detail_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,12));box.add_child(detail_panel)
+	detail_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new());box.add_child(detail_panel)
 	offer_detail=VBoxContainer.new();offer_detail.add_theme_constant_override("separation",6);detail_panel.add_child(offer_detail)
 	var actions=HBoxContainer.new();actions.add_theme_constant_override("separation",12);box.add_child(actions)
 	var reroll=button("Reroll · %d gold" % game.reroll_price(),func():game.reroll_offers(),true,"large")
@@ -1827,6 +1830,8 @@ func settings_section(parent: VBoxContainer,title: String) -> GridContainer:
 	parent.add_theme_constant_override("separation",18)
 	var panel=PanelContainer.new()
 	var style=menu_style(Color("122030"),Color("314454"),12)
+	style.set_border_width_all(0)
+	style.shadow_size=0
 	style.content_margin_top=20
 	style.content_margin_bottom=20
 	style.content_margin_left=24
@@ -1881,7 +1886,10 @@ func settings_switch(grid: GridContainer,name: String,options: Array,selected: i
 		pick.button_group=group
 		pick.button_pressed=i==selected
 		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var selected_style=menu_style(Color("236561"),ThemeTokens.MENU_TEAL,8)
+		pick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		var selected_style=StyleBoxFlat.new()
+		selected_style.bg_color=Color("236561")
+		selected_style.set_corner_radius_all(8)
 		for state in ["pressed","hover_pressed"]: pick.add_theme_stylebox_override(state,selected_style)
 		var focus=StyleBoxFlat.new()
 		focus.draw_center=false

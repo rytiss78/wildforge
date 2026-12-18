@@ -117,6 +117,9 @@ static func review_wildcasts(g,checks):
 			if choice.get("upgrade","")=="relay" or choice.get("trigger","") in ["clock","pack","dash"]: pick=i
 		g.hud.cards[pick].grab_focus()
 		checks["wild_view_"+str(milestone)]=await capture(g,"wild-"+str(milestone))
+		checks["fit_"+str(milestone)]=g.hud.cards.all(func(card):
+			var column=card.get_child(0)
+			return column.position.y+column.size.y<=card.size.y)
 		g.hud.cards[pick].pressed.emit()
 		checks["picked_"+str(milestone)]=book.stage()==1+(milestone-2)/3 and g.mode=="playing"
 		if not checks["picked_"+str(milestone)]: return
@@ -146,6 +149,10 @@ static func review_wildcasts(g,checks):
 		for j in range(225): SkillBook.tick(g,1./60.)
 	checks.relay=book.finish=="relay" and book.links[0].casts+book.links[1].casts==4
 	checks.wild_damage=g.damage_sources.keys().any(func(k):return str(k).begins_with("wildcast:"))
+	g.damage_numbers.clear()
+	for link in book.links:
+		for id in range(3): g.record_damage_number(id,10.,"hit",Vector3.ZERO,"wildcast:"+link.spell)
+	checks.wild_numbers=g.damage_numbers.size()==2 and g.damage_numbers.all(func(d):return d.value==30 and g.hud.card_bar.wildcast_slot(d.weapon_id).has_area())
 	checks.wild_hud=await capture(g,"wild-hud")
 	g.hud.pause_menu()
 	var buttons=g.hud.menu_controls().filter(func(c):return c is Button and c.text=="HERO STATS & EQUIPMENT")

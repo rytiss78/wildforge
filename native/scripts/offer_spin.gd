@@ -69,7 +69,7 @@ func _process(delta: float):
 			if last: sound.end_reels(self,best)
 	queue_redraw();window.queue_redraw()
 	window.modulate.a=1.0-(clampf((clock-stop_at)/FADE,0,1) if stopped else 0.0)
-	if clock>=stop_at+FADE+(.5 if t>=1 else 0.0): queue_free()
+	if clock>=stop_at+FADE: queue_free()
 
 func _exit_tree():
 	if last and sound: sound.end_reels(self)
@@ -85,7 +85,7 @@ func _draw():
 	# On stopping: a flash, rays for rare and better, and the rarity tag.
 	if stopped and t>=1:
 		var age=clock-stop_at
-		var glow=clampf(1.0-age/.6,0,1)*EffectDetail.flashes
+		var glow=window.modulate.a*EffectDetail.flashes
 		draw_rect(Rect2(Vector2.ZERO,size),Color(color,.22*glow))
 		var now=Time.get_ticks_msec()*.001
 		# On the exact landing frame the ray tips coincide with their origin.
@@ -98,7 +98,7 @@ func _draw():
 		var font=ThemeDB.fallback_font;var size_px=mini(int(size.x/6.8),int((16+t*5)*(1.0+maxf(0,.4-age)*.8)))
 		var tag=ChestShow.TAGS[t]
 		# The tag stays readable until the roll leaves the card.
-		var tag_alpha=clampf((stop_at+FADE+.5-clock)/.2,0,1)
+		var tag_alpha=window.modulate.a
 		draw_string_outline(font,Vector2(0,c.y-90),tag,HORIZONTAL_ALIGNMENT_CENTER,size.x,size_px,6,Color(0,0,0,.85*tag_alpha))
 		draw_string(font,Vector2(0,c.y-90),tag,HORIZONTAL_ALIGNMENT_CENTER,size.x,size_px,Color(color.lightened(.3),tag_alpha))
 
@@ -108,7 +108,7 @@ class SpinWindow extends Control:
 	func _draw():
 		var t=int(spin.item.tier);var color=RunRules.COLORS[t];var c=size*.5
 		var shade=StyleBoxFlat.new();shade.bg_color=Color(.08,.1,.14);shade.set_corner_radius_all(12)
-		shade.border_color=color if spin.stopped else Color("756951");shade.set_border_width_all(4)
+		shade.border_color=color if spin.stopped else Color("756951");shade.set_border_width_all(0)
 		draw_style_box(shade,Rect2(Vector2.ZERO,size))
 		var step=size.y*.42;var pos: float=spin.pos_at(spin.clock);var base=floori(pos)
 		var left: float=spin.stop_at-spin.clock
@@ -117,7 +117,7 @@ class SpinWindow extends Control:
 			if j<0 or j>=spin.symbols.size(): continue
 			var y=c.y+(pos-float(j))*step
 			if y<-step or y>size.y+step: continue
-			ChestShow.draw_item(self,spin.symbols[j],spin.textures[j],Vector2(c.x,y),minf(52.0,size.x*.22))
+			ChestShow.draw_item(self,spin.symbols[j],spin.textures[j],Vector2(c.x,y),minf(step*.45,size.x*.35))
 		if speed>2.0: draw_rect(Rect2(4,4,size.x-8,size.y-8),Color(.08,.1,.14,clampf((speed-2.0)/spin.SPEED,0,1)*.5))
 		# Glass shading so symbols fade at the window's top and bottom.
 		for k in range(12):

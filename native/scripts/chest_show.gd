@@ -33,7 +33,7 @@ var finished=false
 
 const WINDOW=Vector2(204,244)
 const GAP=224.0
-const SYMBOL=184.0
+const SYMBOL=216.0
 const SPEED=13.0     # symbols a second at full spin
 const TAGS=["COMMON","RARE","EPIC","LEGENDARY"]
 
@@ -144,10 +144,7 @@ func _draw():
 		var rect=Rect2(start+i*GAP,84,WINDOW.x,WINDOW.y)
 		var item_tier=int(items[i].tier);var color=RunRules.COLORS[item_tier]
 		var done=stopped[i];var age=since_stop(i)
-		var frame=color if done else Color("756951")
-		var sb=box(Color("101d2c").lerp(color,.15 if done else .02),frame,4 if done and item_tier>0 else 3)
-		if done:
-			sb.shadow_color=Color(color,.45+.25*sin(now*5+i));sb.shadow_size=8+item_tier*6;sb.shadow_offset=Vector2.ZERO
+		var sb=box(Color("0c1723").lerp(color,.17 if done else .02),Color.TRANSPARENT,0)
 		draw_style_box(sb,rect)
 		var name_text=str(items[i].name) if done else ""
 		var px=18
@@ -164,8 +161,9 @@ func _draw():
 				var r=2.5+sin(now*9+s)*1.5
 				draw_line(p-Vector2(r*2,0),p+Vector2(r*2,0),Color(1,.95,.6,.9),2);draw_line(p-Vector2(0,r*2),p+Vector2(0,r*2),Color(1,.95,.6,.9),2)
 
-static func payline(canvas: Control,extent: Vector2):
+static func payline(canvas: Control,extent: Vector2,left=true,right=true):
 	for sign_x in [1,-1]:
+		if (sign_x==1 and not left) or (sign_x==-1 and not right): continue
 		var origin=Vector2(7 if sign_x==1 else extent.x-7,extent.y*.5)
 		for j in range(2):
 			var p=origin+Vector2(sign_x*j*10,0)
@@ -226,6 +224,6 @@ class Reel extends Control:
 		for k in range(10):
 			var a=.32*(1.0-float(k)/10.0)
 			draw_rect(Rect2(0,k*4,size.x,4),Color(0,0,0,a));draw_rect(Rect2(0,size.y-(k+1)*4,size.x,4),Color(0,0,0,a))
-		ChestShow.payline(self,size)
+		if index==0 or index==show.items.size()-1: ChestShow.payline(self,size,index==0,index==show.items.size()-1)
 	func draw_symbol(symbol: int,at: Vector2,alpha: float):
-		ChestShow.draw_item(self,show.items[symbol],show.textures[symbol],at,64,alpha)
+		ChestShow.draw_item(self,show.items[symbol],show.textures[symbol],at,86,alpha)

@@ -73,6 +73,10 @@ static func draw_item(ci: CanvasItem,key: String,c: Vector2,r: float) -> bool:
 	if not str(info.weapon).is_empty(): return StatGlyphs.draw_medallion(ci,key,c,r)
 	var stat=str(info.stat);var tone=tone_of(stat);var dark=tone.darkened(.45);var light=tone.lightened(.35)
 	var w=maxf(1.5,r*.08)
+	if stat in ["jumpHeight","airJumps","speed","rate","damage"]:
+		draw_action(ci,c,r,stat,tone)
+		if not str(info.condition).is_empty(): draw_condition(ci,c,r,info.condition)
+		return true
 	match object_of(stat):
 		"potion":
 			ci.draw_circle(c+Vector2(0,r*.2),r*.62,INK);ci.draw_circle(c+Vector2(0,r*.2),r*.54,tone)
@@ -201,9 +205,60 @@ static func draw_item(ci: CanvasItem,key: String,c: Vector2,r: float) -> bool:
 		ci.draw_circle(c+Vector2(r*.55,r*.55),r*.3,INK);ci.draw_circle(c+Vector2(r*.55,r*.55),r*.25,dark)
 		StatGlyphs.glyph(ci,entry[1],c+Vector2(r*.55,r*.55),r*.16,Color("fff4dc"))
 	if not str(info.condition).is_empty():
-		var badge=c+Vector2(-r*.62,-r*.62);var spec=StatGlyphs.CONDITIONS.get(info.condition,["one",Color("fff4dc")])
-		ci.draw_circle(badge,r*.3,INK);ci.draw_circle(badge,r*.25,spec[1].darkened(.35));StatGlyphs.glyph(ci,spec[0],badge,r*.15,Color("fff4dc"))
+		draw_condition(ci,c,r,info.condition)
 	return true
+
+static func draw_condition(ci: CanvasItem,c: Vector2,r: float,condition: String):
+	var badge=c+Vector2(-r*.68,-r*.63)
+	var spec=StatGlyphs.CONDITIONS.get(condition,["one",PAPER])
+	ci.draw_circle(badge,r*.34,spec[1].darkened(.48))
+	StatGlyphs.glyph(ci,spec[0],badge,r*.245,PAPER)
+
+# Local coordinates keep the silhouette the same on the reels and in the inventory.
+static func facet(ci: CanvasItem,c: Vector2,r: float,color: Color,coords: Array):
+	var points=PackedVector2Array()
+	for i in range(0,coords.size(),2):
+		points.append(c+Vector2(coords[i],coords[i+1])*r)
+	ci.draw_colored_polygon(points,color)
+
+static func draw_action(ci: CanvasItem,c: Vector2,r: float,stat: String,tone: Color):
+	var gold=Color("ffcb64")
+	var pale=Color("fff1bd")
+	var dark=tone.darkened(.46)
+	match stat:
+		"damage":
+			# A bevelled sword with a brass crossguard.
+			ci.draw_line(c+Vector2(-.76,.76)*r,c+Vector2(-.25,.25)*r,Color("a36141"),r*.19,true)
+			facet(ci,c,r,tone,[-.5,.18,.43,-.75,.91,-.92,.76,-.41,-.16,.52])
+			facet(ci,c,r,Color("fff0d6"),[-.5,.18,.43,-.75,.91,-.92,-.33,.35])
+			facet(ci,c,r,gold,[-.84,.02,-.64,-.07,.08,.65,-.04,.87,-.17,.64,-.65,.16])
+			ci.draw_circle(c+Vector2(-.74,.74)*r,.14*r,gold)
+			ci.draw_circle(c+Vector2(-.34,.34)*r,.14*r,dark)
+			StatGlyphs.glyph(ci,"star",c+Vector2(.7,.19)*r,.21*r,pale)
+		"rate":
+			# A volley of three rounds, with staggered tracers.
+			for i in range(3):
+				var at=c+Vector2((i-1)*.52,.04 if i!=1 else -.25)*r
+				ci.draw_line(at+Vector2(0,.35)*r,at+Vector2(0,.79)*r,dark,.08*r,true)
+				facet(ci,at,r,tone,[ -.17,-.23,-.14,-.46,0,-.7,.14,-.46,.17,-.23])
+				ci.draw_rect(Rect2(at+Vector2(-.17,-.22)*r,Vector2(.34,.55)*r),gold)
+				ci.draw_rect(Rect2(at+Vector2(-.12,-.22)*r,Vector2(.09,.5)*r),pale)
+				ci.draw_rect(Rect2(at+Vector2(-.2,.29)*r,Vector2(.4,.1)*r),Color("c47939"))
+		_:
+			facet(ci,c,r,dark,[-.53,-.51,.19,-.51,.2,.04,.79,.27,.87,.58,.72,.69,-.61,.69])
+			facet(ci,c,r,tone,[-.47,-.5,.14,-.5,.16,.12,.76,.31,.8,.47,-.52,.47])
+			facet(ci,c,r,gold,[-.58,-.64,.24,-.64,.21,-.43,-.54,-.43])
+			for i in range(2):
+				ci.draw_line(c+Vector2(-.09,-.24+i*.17)*r,c+Vector2(.19,-.24+i*.17)*r,pale,.067*r,true)
+			if stat=="speed":
+				for i in range(3):
+					ci.draw_line(c+Vector2(-1.+i*.07,-.2+i*.24)*r,c+Vector2(-.33,-.2+i*.24)*r,Color("a4fff3"),.084*r,true)
+			else:
+				facet(ci,c,r,Color("d4f7ff"),[-.32,.22,-.74,.07,-.94,-.27,-.67,-.18,-.89,-.53,-.54,-.4,-.23,-.1])
+				for i in range(2 if stat=="airJumps" else 1):
+					var at=c+Vector2(.6,-.62+i*.32)*r
+					ci.draw_polyline(PackedVector2Array([at+Vector2(-.22,.16)*r,at+Vector2(0,-.06)*r,at+Vector2(.22,.16)*r]),gold,r*.1,true)
+			ci.draw_circle(c+Vector2(-.32,.16)*r,.12*r,gold)
 
 static func diamond(c: Vector2,r: float) -> PackedVector2Array:
 	return PackedVector2Array([c+Vector2(0,-r),c+Vector2(r*.8,0),c+Vector2(0,r),c+Vector2(-r*.8,0)])
