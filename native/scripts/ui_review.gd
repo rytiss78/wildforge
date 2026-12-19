@@ -1,5 +1,10 @@
 extends RefCounted
 
+static func activate(game,caption: String):
+	var control=game.hud.menu_controls().filter(func(c):return c is Button and c.text==caption)[0]
+	control.grab_focus()
+	game.hud.controller_accept()
+
 static func expect(value: bool,label: String) -> bool:
 	if not value: print("UI_ASSERT_FAILED: "+label)
 	return value
@@ -54,7 +59,29 @@ static func run(game):
 		okay=expect(game.career.data.settings.invertLook==value and game.camera.get_parent()==game,"settings change keeps main camera") and okay
 		game.hud.menu_controls().filter(func(c):return c is Button and c.text=="BACK")[0].pressed.emit()
 	await game.get_tree().process_frame
-	game.hud.coop_menu()
+	for page in ["Achievements","Scores"]:
+		activate(game,page)
+		okay=expect(await capture(game,page.to_lower()),page) and okay
+		activate(game,"BACK")
+	var saved_scores=game.career.data.scores
+	game.career.data.scores=[{"hero":game.hero.id,"player":"Player with a long name","seconds":420,"score":13200,"win":true}]
+	activate(game,"Scores")
+	okay=expect(await capture(game,"scores-ranked"),"ranked scores") and okay
+	activate(game,"BACK")
+	game.career.data.scores=saved_scores
+	var saved_run=game.career.data.lastRun
+	game.career.data.lastRun={"hero":game.hero.id,"seconds":420,"score":13200,"kills":96,"level":17,"damageSources":{"gun":630,"ice":260}}
+	game.hud.start_menu()
+	activate(game,"Last run")
+	okay=expect(await capture(game,"last-run"),"last run from the home screen") and okay
+	game.career.data.lastRun=saved_run
+	activate(game,"BACK")
+	activate(game,"Settings")
+	activate(game,"Remap")
+	okay=expect(await capture(game,"bindings"),"bindings") and okay
+	activate(game,"BACK")
+	activate(game,"BACK")
+	activate(game,"Play with friends")
 	okay=expect(game.hud.lobby_ready.disabled and game.hud.lobby_start.disabled,"ui assertion 23") and okay
 	game.coop.host_lan();game.hud.update_lobby_controls()
 	game.hud.coop_name_input.text="UI Host";game.hud.coop_name_input.text_submitted.emit("UI Host")
@@ -81,8 +108,17 @@ static func run(game):
 	game.hud.update_lobby_controls()
 	okay=expect(not game.coop.local_ready and game.hud.lobby_start.disabled,"ui assertion 35") and okay
 	okay=expect(await capture(game,"coop"),"ui assertion 36") and okay
-	game.coop.leave()
-	game.hud.start_menu()
+	game.hud.lobby_ready.grab_focus()
+	game.hud.controller_accept()
+	for i in range(3):
+		game.coop.lobby_roster.append({"id":i+2,"name":["Guest","Player with a long name","Nova"][i],"hero":game.rules.data.heroes[4+i].name,"ready":true,"host":false,"pet":Pet.KINDS[i]+":"+str(i)})
+	game.hud.update_lobby_controls()
+	await game.get_tree().create_timer(.55).timeout
+	okay=expect(game.hud.lobby_islands.slots.size()==4 and game.hud.lobby_islands.all_ready and game.hud.lobby_islands.slots[4].actor.island.companion.stage==2 and await capture(game,"party-islands"),"four ready islands with companion stages") and okay
+	activate(game,"Leave party")
+	await game.get_tree().process_frame
+	okay=expect(game.hud.lobby_islands.slots.size()==1,"guest islands removed") and okay
+	activate(game,"Back")
 	var original_hero=game.hero
 	for hero in game.rules.data.heroes:
 		var choice=game.hud.menu_controls().filter(func(c):return c is Button and c.text==hero.name)[0]
@@ -128,7 +164,7 @@ static func run(game):
 	if not fairy_button.is_empty(): fairy_button[0].pressed.emit()
 	await game.get_tree().process_frame
 	okay=expect(Pet.chosen(game.career.data.settings)=="fairy" and game.hud.portrait.island.companion.kind==Pet.FAIRY and await capture(game,"fairy"),"select unlocked fairy") and okay
-	game.hud.coop_menu()
+	activate(game,"Play with friends")
 	await game.get_tree().process_frame
 	var coop_fairy=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")
 	okay=expect(coop_fairy.size()==1 and coop_fairy[0].get_child(0).selected and await capture(game,"fairy-coop"),"reopen with Aster selected in co-op") and okay
@@ -386,11 +422,18 @@ static func run(game):
 		match_action[0].grab_focus()
 		game.hud.controller_accept()
 		await game.get_tree().process_frame
+		if action=="SELL / RECYCLE": okay=expect(await capture(game,"salvage"),"salvage list") and okay
 		if action=="CANCEL": okay=expect(game.deals.has(bargain.deal) and game.gold==before_sale-amount,"cancel keeps bargain") and okay
 		if action=="SELECT": okay=expect(await capture(game,"confirm-sale"),"sale preview") and okay
 	okay=expect(not game.deals.has(bargain.deal) and game.gold>before_sale-amount and game.gold<before_sale and game.update.shelf.sold.has(3),"salvage payout and sold state") and okay
 	game.hud.close()
 	game.hud.pause_menu();okay=expect(await capture(game,"pause"),"ui assertion 106") and okay
+	activate(game,"RUN REPORT")
+	okay=expect(await capture(game,"run-report"),"report from pause") and okay
+	activate(game,"BACK")
+	activate(game,"▦  BLOCK DROP")
+	okay=expect(await capture(game,"blocks"),"blocks from pause") and okay
+	activate(game,"←  BACK")
 	game.hud.pause_menu(true);okay=expect(await capture(game,"ended"),"ui assertion 107") and okay
 	game.hud.close();game.hud._ach_note_queue.clear();game.hud._ach_note_active=false
 	game.set_process(false)

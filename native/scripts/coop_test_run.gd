@@ -27,11 +27,11 @@ static func run(g):
 			g.coop.set_ready(true);ready_sent=true
 		if g.network_test_role=="client":
 			# The lobby roster carries hero display names (CoopSession.publish_lobby).
-			lobby_synced=lobby_synced or g.coop.lobby_roster.any(func(m):return m.id==g.coop.local_id and m.hero==g.hero.name and m.ready)
+			lobby_synced=lobby_synced or g.coop.lobby_roster.any(func(m):return m.id==g.coop.local_id and m.hero==g.hero.name and m.ready and m.get("pet","")==g.coop.lobby_pet())
 		if g.network_test_role=="host" and not g.coop.members.is_empty():
 			g.coop.set_ready(true)
 			if g.coop.can_start():
-				lobby_synced=g.coop.members.values().any(func(m):return m.get("hero","")==g.rules.data.heroes[2].id and m.get("ready",false))
+				lobby_synced=g.coop.members.values().any(func(m):return m.get("hero","")==g.rules.data.heroes[2].id and m.get("ready",false) and not m.get("lobby_pet","").is_empty())
 				hero_reset=true
 				await g.get_tree().create_timer(.5).timeout
 				g.coop.start_party(91731);break

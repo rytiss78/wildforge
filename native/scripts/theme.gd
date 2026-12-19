@@ -98,8 +98,8 @@ const SHADOW = {
 # keeps the parchment/ink plate language (hud.gd style()); only modal
 # menus draw with these.
 const MENU_PANEL = Color("#0B1418")
-const MENU_PANEL_RAISE = Color("#121E24")
-const MENU_PANEL_HOVER = Color("#1A2C34")
+const MENU_PANEL_RAISE = Color("18415c",.48)
+const MENU_PANEL_HOVER = Color("#23586d")
 const MENU_PANEL_PRESSED = Color("#0E181D")
 const MENU_BORDER = Color("#24343C")
 const MENU_BORDER_SOFT = Color("#1A282F")
@@ -107,10 +107,10 @@ const MENU_GOLD = STAR_GOLD
 const MENU_TEAL = Color("#57D8C8")
 const MENU_TEXT = PAPER
 const MENU_MUTED = Color("#9DB4AC")
-const MENU_PRIMARY_BG = STAR_GOLD
-const MENU_PRIMARY_HOVER = Color("#E0C285")
-const MENU_PRIMARY_PRESSED = Color("#B99A55")
-const MENU_PRIMARY_TEXT = Color("#10202A")
+const MENU_PRIMARY_BG = Color("#236d69")
+const MENU_PRIMARY_HOVER = Color("#348781")
+const MENU_PRIMARY_PRESSED = Color("#1d535a")
+const MENU_PRIMARY_TEXT = Color("#fff3da")
 const MENU_DISABLED_TEXT = Color("#5E6F6B")
 const MENU_RADIUS_PANEL = 14
 const MENU_RADIUS_BUTTON = 10

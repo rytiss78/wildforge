@@ -508,17 +508,22 @@ func set_ready(value: bool):
 	local_ready=value
 	publish_lobby_choice()
 
+func lobby_pet() -> String:
+	var settings=game.career.data.settings
+	var kind=Pet.chosen(settings)
+	return kind+":"+str(Pet.stage_for(Pet.saved_treats(settings,kind)))
+
 func publish_lobby_choice():
 	if not active or game.run_active: return
 	if hosting: publish_lobby()
-	elif welcomed: send_to(owner_id,{"type":"lobby_choice","hero":game.hero.id,"player_name":player_name(),"ready":local_ready})
+	elif welcomed: send_to(owner_id,{"type":"lobby_choice","hero":game.hero.id,"pet":lobby_pet(),"player_name":player_name(),"ready":local_ready})
 
 func publish_lobby():
 	if not hosting or game.run_active: return
-	lobby_roster=[{"id":local_id,"hero":game.hero.name,"name":player_name(),"ready":local_ready,"host":true}]
+	lobby_roster=[{"id":local_id,"hero":game.hero.name,"pet":lobby_pet(),"name":player_name(),"ready":local_ready,"host":true}]
 	for id in members:
 		var member=members[id]
-		lobby_roster.append({"id":id,"hero":member.get("hero_name","Choosing hero…"),"name":clean_player_name(member.get("player_name","Player")),"ready":member.get("ready",false),"host":false})
+		lobby_roster.append({"id":id,"pet":member.get("lobby_pet",""),"hero":member.get("hero_name","Choosing hero…"),"name":clean_player_name(member.get("player_name","Player")),"ready":member.get("ready",false),"host":false})
 	broadcast({"type":"lobby_state","players":lobby_roster})
 
 func can_start() -> bool:
@@ -948,6 +953,9 @@ func receive(sender: int,message):
 		if kind=="lobby_choice" and not game.run_active:
 			var choices=game.rules.data.heroes.filter(func(h):return h.id==str(message.get("hero","")))
 			if choices.is_empty(): return
+			var pet_info=str(message.get("pet","")).split(":")
+			if pet_info.size()==2 and Pet.NAMES.has(pet_info[0]):
+				members[sender].lobby_pet=pet_info[0]+":"+str(clampi(int(pet_info[1]),0,2))
 			members[sender].hero=choices[0].id;members[sender].hero_name=choices[0].name
 			members[sender].player_name=clean_player_name(message.get("player_name",members[sender].get("player_name","Player")))
 			members[sender].ready=message.get("ready",false)==true

@@ -2,6 +2,7 @@ extends Node3D
 
 # Preview-only stage. All models and transient effects belong to the portrait viewport.
 var companion: Pet
+var ready_light: OmniLight3D
 var clock=0.
 var effect_kind=""
 var effect: Node3D
@@ -47,11 +48,20 @@ func build(hero_id: String):
 	rim.light_color=Color("78eaff")
 	rim.light_energy=.78
 	add_child(rim)
+	ready_light=OmniLight3D.new()
+	ready_light.position=Vector3(0,.35,-.65)
+	ready_light.light_color=Color("50ffdf")
+	ready_light.light_energy=0.
+	ready_light.omni_range=2.6
+	add_child(ready_light)
 	signature(hero_id)
 
 func show_pet(settings: Dictionary):
 	var kind=Pet.chosen(settings)
 	var stage=Pet.stage_for(Pet.saved_treats(settings,kind))
+	set_pet(kind,stage)
+
+func set_pet(kind: String,stage: int):
 	if is_instance_valid(companion):
 		if companion.kind==kind and companion.stage==stage: return
 		companion.queue_free()

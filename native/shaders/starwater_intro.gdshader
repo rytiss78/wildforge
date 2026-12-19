@@ -5,6 +5,7 @@ uniform sampler2D lake : source_color, filter_linear, repeat_disable;
 uniform sampler2D title : source_color, filter_linear, repeat_disable;
 uniform float seconds;
 uniform bool landing = false;
+uniform bool show_title = true;
 uniform float light_scale = 1.0;
 
 const vec2 SIZE = vec2(1672.0,941.0);
@@ -66,7 +67,7 @@ void fragment() {
 	float side=1.-smoothstep(310.,610.,min(p.x,SIZE.x-p.x));
 	float bottom=smoothstep(590.,835.,p.y);
 	col=mix(col,vec3(.012,.036,.075),dock*max(.85*side,.80*bottom));
-	if (p.y<579.) {
+	if (show_title && p.y<579.) {
 		vec4 mark=print_at(logo,t);
 		float shadow=print_at(logo-vec2(5.,10.),t).a;
 		col*=1.-shadow*.72;
@@ -86,7 +87,7 @@ void fragment() {
 		float front=abs(q.x)+q.y*.29-(t-1.08)*794.;
 		col+=vec3(1.,.44,.07)*exp(-abs(front)*.035)*mark.a*.65*light_scale;
 		col+=FIRE*strike*light_scale*exp(-abs(q.x)*.004-abs(q.y-60.)*.055)*.55;
-	} else if(p.y<820. && p.x>209. && p.x<1460.) {
+	} else if(show_title && p.y<820. && p.x>209. && p.x<1460.) {
 		// Perspective foreshortening. Travelling wave slopes break the reflected
 		// light into horizontal glints. A circular swell radiates from the strike.
 		float depth=p.y-579.;
@@ -108,6 +109,10 @@ void fragment() {
 		float path=exp(-abs(q.x+110.)*.006);
 		float light=noise(vec2(p.x*.014,p.y*.84-t*.82));
 		col+=vec3(.15,.55,.72)*path*dock*max(0.,light-.60)*(1.-bottom);
+	}
+	if (!show_title) {
+		float page = 1.-smoothstep(.26,.55,abs(UV.x-.5));
+		col=mix(col,vec3(.012,.042,.085),page*(.46+.33*smoothstep(.04,.31,UV.y)));
 	}
 	float fade=smoothstep(0.,.36,t)*(landing ? 1. : 1.-smoothstep(3.55,4.,t));
 	COLOR=vec4(col*fade,1.);

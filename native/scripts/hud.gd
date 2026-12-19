@@ -104,7 +104,10 @@ var player_locator: Control
 var journey_overlay: Control
 var lobby_ready: Button
 var lobby_start: Button
-var lobby_roster_label: Label
+var lobby_islands
+var lobby_picks={}
+var lobby_perk: Label
+var lobby_pets: VBoxContainer
 var lobby_specialty: Label
 var coop_name_input: LineEdit
 var achievement_cosmetic_picker: OptionButton
@@ -201,14 +204,12 @@ func style(color: Color = ThemeTokens.PAPER_RUNTIME, border: Color = Color("a990
 	box.content_margin_bottom=ThemeTokens.MARGINS.bottom
 	return box
 
-# Menu console surface (task 5b): void panel, cool 1 px border, soft lift.
-# HUD clusters keep the old style() plate; only modal menus draw with this.
+# Shared surfaces leave the lake visible and reserve strong edges for focus.
 func menu_style(color: Color = ThemeTokens.MENU_PANEL, border: Color = ThemeTokens.MENU_BORDER, radius: int = 14) -> StyleBoxFlat:
 	var box=StyleBoxFlat.new()
-	box.bg_color=color
+	box.bg_color=Color("081d32",.56) if color==ThemeTokens.MENU_PANEL else color
 	box.border_color=border
-	box.set_border_width_all(1)
-	box.shadow_color=ThemeTokens.SHADOW.color;box.shadow_size=6;box.shadow_offset=Vector2(0,3)
+	box.set_border_width_all(0)
 	box.set_corner_radius_all(radius)
 	box.content_margin_left=16;box.content_margin_right=16;box.content_margin_top=12;box.content_margin_bottom=12
 	return box
@@ -233,10 +234,10 @@ func button(text: String, action: Callable, accent: bool = false, radius_key: St
 		item.add_theme_color_override("font_color",ThemeTokens.MENU_TEXT)
 		item.add_theme_color_override("font_hover_color",ThemeTokens.MENU_TEXT)
 		item.add_theme_color_override("font_pressed_color",ThemeTokens.MENU_TEXT)
-	var focus=StyleBoxFlat.new();focus.bg_color=ThemeTokens.MENU_PANEL_HOVER;focus.border_color=ThemeTokens.MENU_TEAL;focus.set_border_width_all(2);focus.set_corner_radius_all(r)
+	var focus=StyleBoxFlat.new();focus.bg_color=Color('267488',.7);focus.border_color=ThemeTokens.MENU_TEAL;focus.border_width_left=4;focus.set_corner_radius_all(r)
 	item.add_theme_stylebox_override("focus",focus)
 	item.add_theme_color_override("font_focus_color",ThemeTokens.MENU_TEXT)
-	var disabled=StyleBoxFlat.new();disabled.bg_color=ThemeTokens.MENU_PANEL;disabled.border_color=ThemeTokens.MENU_BORDER_SOFT;disabled.set_border_width_all(1);disabled.set_corner_radius_all(r)
+	var disabled=StyleBoxFlat.new();disabled.bg_color=ThemeTokens.MENU_PANEL;disabled.border_color=ThemeTokens.MENU_BORDER_SOFT;disabled.set_border_width_all(0);disabled.set_corner_radius_all(r)
 	item.add_theme_stylebox_override("disabled",disabled)
 	item.add_theme_color_override("font_disabled_color",ThemeTokens.MENU_DISABLED_TEXT)
 	item.pressed.connect(action)
@@ -481,7 +482,7 @@ func setup(owner_game):
 	party_overlay.anchor_top=.035;party_overlay.anchor_bottom=.965
 	party_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	party_overlay.z_index=8
-	party_overlay.add_theme_stylebox_override("panel",style(Color("182d30"),ThemeTokens.STAR_GOLD,10))
+	party_overlay.add_theme_stylebox_override("panel",menu_style(Color("092239",.86)))
 	party_rows=VBoxContainer.new()
 	party_rows.add_theme_constant_override("separation",3)
 	party_rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -496,22 +497,29 @@ func setup(owner_game):
 	modal.add_theme_font_override("font", BODY_FONT)
 	modal.visible = false
 
+func menu_scene(with_title: bool):
+	if modal.is_ancestor_of(wait_room): wait_room.get_parent().remove_child(wait_room)
+	for child in modal.get_children():
+		modal.remove_child(child)
+		child.queue_free()
+	modal.visible=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	var background=preload("res://scripts/menu_backdrop.gd").new()
+	background.show_title=with_title
+	modal.add_child(background)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 func open(title: String, subtitle: String = "") -> VBoxContainer:
 	binding_action=""
 	if offer_tween!=null and offer_tween.is_valid(): offer_tween.kill()
 	preview_id="";party_split=false
-	if modal.is_ancestor_of(wait_room): wait_room.get_parent().remove_child(wait_room)
-	for child in modal.get_children(): child.queue_free()
-	modal.visible = true
+	menu_scene(false)
 	var vp_size = get_viewport().get_visible_rect().size
 	var panel = PanelContainer.new()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var panel_w := 1333.0; var panel_h := 853.0
 	panel.position = Vector2((vp_size.x-panel_w)/2,(vp_size.y-panel_h)/2)
 	panel.size = Vector2(panel_w,panel_h)
-	var shade=ColorRect.new();shade.color=Color(.02,.04,.055,.8);modal.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Menu console (task 5b): void panel with a cool border; the gilt forge
-	# frame stays on the in-run HUD clusters only.
 	var panel_style=menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL)
 	panel_style.content_margin_left=40;panel_style.content_margin_right=40;panel_style.content_margin_top=28;panel_style.content_margin_bottom=24
 	panel.add_theme_stylebox_override("panel",panel_style)
@@ -520,10 +528,10 @@ func open(title: String, subtitle: String = "") -> VBoxContainer:
 	content.add_theme_constant_override("separation",10)
 	panel.add_child(content)
 	chest_display=null;chest_label=null
-	var heading = label(title,34,ThemeTokens.MENU_TEXT)
+	var heading = label(title,38,Color('ffe0a2'))
 	heading.add_theme_font_override("font",DISPLAY_FONT)
 	content.add_child(heading)
-	var rule=ColorRect.new();rule.color=ThemeTokens.MENU_BORDER_SOFT;rule.custom_minimum_size.y=2;rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL;rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var rule=ColorRect.new();rule.color=ThemeTokens.MENU_TEAL;rule.custom_minimum_size=Vector2(66,3);rule.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_child(rule)
 	content.add_child(label(subtitle,16,ThemeTokens.MENU_MUTED))
 	cards.clear()
@@ -539,6 +547,15 @@ func tell(text: String, duration: float = 3.0):
 	toast.text = text
 	toast_time = duration
 
+func party_option_style(selected: bool):
+	var look=StyleBoxFlat.new()
+	look.bg_color=Color("225767") if selected else Color.TRANSPARENT
+	look.content_margin_left=12
+	look.content_margin_top=3
+	look.content_margin_bottom=3
+	look.set_corner_radius_all(5)
+	return look
+
 func show_party_panel(selections: Dictionary):
 	if not is_instance_valid(party_rows): return
 	for child in party_rows.get_children(): child.queue_free()
@@ -546,7 +563,7 @@ func show_party_panel(selections: Dictionary):
 	for person in selections.values():
 		if person is Dictionary and not str(person.get("source","")).is_empty(): source=str(person.source);break
 	var title="TEAM LEVEL-UP OPTIONS" if source=="level" else "TEAM CHEST OPTIONS" if source=="chest" else "TEAM OPTIONS"
-	party_rows.add_child(label(title,17,ThemeTokens.STAR_GOLD))
+	party_rows.add_child(label(title,21,ThemeTokens.STAR_GOLD))
 	if selections.is_empty():
 		party_rows.add_child(label("Waiting for teammate options…",13))
 	var ids=selections.keys();ids.sort_custom(func(a,b):return int(a)<int(b))
@@ -554,7 +571,7 @@ func show_party_panel(selections: Dictionary):
 		var person=selections[ids[index]]
 		if not person is Dictionary: continue
 		var is_local=int(person.get("player_id",ids[index]))==game.coop.local_id
-		var heading=label(("YOU" if is_local else "PLAYER "+str(index+1))+" · "+str(person.get("name","Player")).left(26),14,ThemeTokens.PAPER)
+		var heading=label(("YOU" if is_local else "PLAYER "+str(index+1))+" · "+str(person.get("name","Player")).left(26),17,ThemeTokens.PAPER)
 		heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		party_rows.add_child(heading)
 		var options=person.get("options",[]);var selected_id=str(person.get("selected_id",""))
@@ -564,14 +581,14 @@ func show_party_panel(selections: Dictionary):
 			for option_index in range(options.size()):
 				var option=options[option_index];var chosen=str(option.get("id", ""))==selected_id and not selected_id.is_empty()
 				var row=PanelContainer.new();row.custom_minimum_size.y=18
-				row.add_theme_stylebox_override("panel",style(Color("574b2b") if chosen else Color("223538"),ThemeTokens.STAR_GOLD if chosen else Color("526568"),4))
-				var text=label(("✓  " if chosen else str(option_index+1)+"  ")+str(option.get("name","Reward")).left(48),12,ThemeTokens.STAR_GOLD if chosen else Color("d4ddda"))
+				row.add_theme_stylebox_override("panel",party_option_style(chosen))
+				var text=label(("✓  " if chosen else str(option_index+1)+"  ")+str(option.get("name","Reward")).left(48),15,ThemeTokens.STAR_GOLD if chosen else Color("d4ddda"))
 				text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 				text.tooltip_text=str(option.get("name","Reward"))
 				row.add_child(text);party_rows.add_child(row)
 		if selected_id=="__skip__":
 			var skipped=PanelContainer.new();skipped.custom_minimum_size.y=18
-			skipped.add_theme_stylebox_override("panel",style(Color("574b2b"),ThemeTokens.STAR_GOLD,4))
+			skipped.add_theme_stylebox_override("panel",party_option_style(true))
 			skipped.add_child(label("✓  Kept weapons",12,ThemeTokens.STAR_GOLD));party_rows.add_child(skipped)
 	party_overlay.visible=party_visible()
 
@@ -924,14 +941,7 @@ func start_menu(focus_hero: bool=false,arriving: bool=false):
 	if not focus_hero: game.roll_menu_hero()
 	game.mode="start"
 	game.run_active=false
-	for child in modal.get_children():
-		modal.remove_child(child)
-		child.queue_free()
-	modal.visible=true
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-	var background=preload("res://scripts/menu_backdrop.gd").new()
-	modal.add_child(background)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_scene(true)
 	var landing=Control.new()
 	landing.name="Landing"
 	modal.add_child(landing)
@@ -1120,35 +1130,48 @@ func pet_summary() -> Label:
 func coop_menu():
 	game.roll_menu_hero()
 	game.mode="coop"
-	var box=open("PLAY WITH FRIENDS","")
-	var columns=HBoxContainer.new();columns.add_theme_constant_override("separation",32);box.add_child(columns)
-	var heroes=VBoxContainer.new();heroes.custom_minimum_size.x=333;columns.add_child(heroes)
-	heroes.add_child(label("YOUR HERO",14))
-	portrait = HeroPortrait.new()
-	portrait.custom_minimum_size=Vector2(333,220);heroes.add_child(portrait)
-	portrait.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",0,0)
-	var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(333,220);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;heroes.add_child(scroll)
-	var choices=VBoxContainer.new();choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(choices)
-	var selected: Button
+	menu_scene(true)
+	var connection=VBoxContainer.new()
+	connection.position=Vector2(90,208)
+	connection.custom_minimum_size.x=420
+	connection.add_theme_constant_override("separation",13)
+	modal.add_child(connection)
+	connection.add_child(label("PLAY WITH FRIENDS",29,Color("ffe0a2")))
+	lobby_islands=preload("res://scripts/lobby_islands.gd").new()
+	lobby_islands.position=Vector2(502,98)
+	modal.add_child(lobby_islands)
+	var heroes=VBoxContainer.new()
+	heroes.position=Vector2(1420,98)
+	heroes.custom_minimum_size.x=434
+	heroes.add_theme_constant_override("separation",12)
+	modal.add_child(heroes)
+	heroes.add_child(label("CHOOSE YOUR HERO",19,ThemeTokens.STAR_GOLD))
+	var choices=GridContainer.new()
+	choices.columns=2
+	heroes.add_child(choices)
+	lobby_picks.clear()
 	for hero in game.rules.data.heroes:
-		var pick=button(("✓ " if hero.id==game.hero.id else "")+hero.name,func():game.select_hero(hero);coop_menu())
-		pick.disabled=game.run_active;choices.add_child(pick)
-		if hero.id==game.hero.id: selected=pick
-	# Pet choice in co-op too (user, November 1: "where is pet choosing in coop menu?").
-	heroes.add_child(pet_heading())
-	heroes.add_child(pet_picker(coop_menu,game.run_active))
-	heroes.add_child(pet_summary())
-	var connection=VBoxContainer.new();connection.size_flags_horizontal=Control.SIZE_EXPAND_FILL;connection.add_theme_constant_override("separation",10);columns.add_child(connection)
-	connection.add_child(label(game.hero.name+" · "+game.hero.perk,24))
-	lobby_specialty=label(game.hero.description,17);lobby_specialty.visible=false
-	lobby_specialty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;connection.add_child(lobby_specialty)
-	var starter=ContentExpansion.weapon(game.hero.weapon)
-	party_label=label(game.coop.status,14);party_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;connection.add_child(party_label)
+		var pick=button(hero.name,func():game.select_hero(hero);refresh_lobby_hero())
+		pick.disabled=game.run_active
+		pick.custom_minimum_size.x=211
+		choices.add_child(pick)
+		lobby_picks[hero.id]=pick
+	lobby_perk=label("",22,ThemeTokens.STAR_GOLD)
+	heroes.add_child(lobby_perk)
+	lobby_specialty=label("",18)
+	lobby_specialty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	lobby_specialty.custom_minimum_size.y=92
+	heroes.add_child(lobby_specialty)
+	lobby_pets=VBoxContainer.new()
+	heroes.add_child(lobby_pets)
+	refresh_lobby_pets()
+	party_label=label(game.coop.status,17,ThemeTokens.MENU_TEAL);party_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;connection.add_child(party_label)
 	coop_name_input=LineEdit.new();coop_name_input.text=game.coop.player_name();coop_name_input.placeholder_text="Player name";coop_name_input.max_length=24;coop_name_input.custom_minimum_size=Vector2(340,36);connection.add_child(coop_name_input)
 	coop_name_input.text_submitted.connect(func(value):save_coop_player_name(value))
 	coop_name_input.focus_exited.connect(func():save_coop_player_name(coop_name_input.text) if is_instance_valid(coop_name_input) else null)
+	style_lobby_input(coop_name_input)
 	var hosting_row=HBoxContainer.new();connection.add_child(hosting_row)
-	hosting_row.add_child(button("HOST PARTY",func():save_coop_player_name(coop_name_input.text);game.coop.host_lan();game.coop.open_internet()))
+	hosting_row.add_child(button("HOST PARTY",func():save_coop_player_name(coop_name_input.text);game.coop.host_lan();game.coop.open_internet(),true))
 	hosting_row.add_child(button("COPY INVITE CODE",func():
 		if not game.coop.invite.is_empty(): DisplayServer.clipboard_set(game.coop.invite);tell("Invite code copied: "+game.coop.invite);return
 		var addresses=game.coop.local_addresses()
@@ -1157,19 +1180,53 @@ func coop_menu():
 	))
 	var row=HBoxContainer.new();connection.add_child(row)
 	var address=LineEdit.new();address.text=game.career.data.settings.get("coopAddress","");address.placeholder_text="Invite code (WF-…) or host IP";address.custom_minimum_size=Vector2(300,32);row.add_child(address)
+	style_lobby_input(address)
 	row.add_child(button("JOIN",func():save_coop_player_name(coop_name_input.text);game.coop.join_lan(address.text)))
 	address.text_submitted.connect(func(value):save_coop_player_name(coop_name_input.text);game.coop.join_lan(value))
-	connection.add_child(label("NEARBY PARTIES",13));party_list=VBoxContainer.new();connection.add_child(party_list);party_list_key=""
+	connection.add_child(label("NEARBY PARTIES",17,ThemeTokens.STAR_GOLD));party_list=VBoxContainer.new();connection.add_child(party_list);party_list_key=""
 	game.coop.begin_discovery();update_party_list()
-	connection.add_child(label("PARTY",14))
-	lobby_roster_label=label("",16);lobby_roster_label.custom_minimum_size.y=98;connection.add_child(lobby_roster_label)
-	var actions=HBoxContainer.new();connection.add_child(actions)
+	var actions=HBoxContainer.new()
+	actions.position=Vector2(614,975)
+	actions.add_theme_constant_override("separation",22)
+	modal.add_child(actions)
 	lobby_ready=button("READY",func():game.coop.set_ready(not game.coop.local_ready));actions.add_child(lobby_ready)
 	lobby_start=button("START GAME",func():game.coop.start_party(),true);actions.add_child(lobby_start)
-	connection.add_child(button("Leave party",func():game.coop.leave();game.coop.status="Solo"))
-	box.add_child(button("Back",start_menu))
+	lobby_start.custom_minimum_size=Vector2(325,59)
+	lobby_ready.custom_minimum_size=Vector2(325,59)
+	var leave=button("Leave party",func():game.coop.leave();game.coop.status="Solo";update_lobby_controls())
+	connection.add_child(leave)
+	landing_button(leave)
+	var back=button("Back",start_menu)
+	back.position=Vector2(88,973)
+	back.custom_minimum_size.x=220
+	landing_button(back,false,true)
+	modal.add_child(back)
+	refresh_lobby_hero()
+	lobby_picks[game.hero.id].grab_focus()
+
+func style_lobby_input(field: LineEdit):
+	field.custom_minimum_size.y=48
+	field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	field.add_theme_font_size_override("font_size",18)
+	field.add_theme_stylebox_override("normal",menu_style(Color("173953",.75)))
+	var focus=menu_style(Color("245068"))
+	focus.border_width_bottom=2
+	focus.border_color=ThemeTokens.MENU_TEAL
+	field.add_theme_stylebox_override("focus",focus)
+
+func refresh_lobby_hero():
+	for id in lobby_picks: landing_button(lobby_picks[id],id==game.hero.id)
+	lobby_perk.text=game.hero.perk
+	lobby_specialty.text=game.hero.description
 	update_lobby_controls()
-	if selected!=null: selected.grab_focus();reveal_selection.call_deferred(scroll,selected)
+
+func refresh_lobby_pets():
+	for child in lobby_pets.get_children():
+		lobby_pets.remove_child(child)
+		child.queue_free()
+	lobby_pets.add_child(pet_heading())
+	lobby_pets.add_child(pet_picker(refresh_lobby_pets,game.run_active))
+	lobby_pets.add_child(pet_summary())
 
 # The pet wisps as buttons (November 1, user: "make pets visible in selection, not
 # names"). Each shows the wisp as it looks now (its motes are its stage); the
@@ -1186,7 +1243,7 @@ func pet_picker(rebuild: Callable,locked: bool=false) -> GridContainer:
 	row.name="PetPicker"
 	row.columns=Pet.KINDS.size()+1
 	row.add_theme_constant_override("h_separation",3)
-	var icon_size=42
+	var icon_size=46
 	var current=Pet.chosen(game.career.data.settings)
 	var choices=Pet.choices(game.career.data.settings)
 	for kind in Pet.KINDS+[Pet.FAIRY]:
@@ -1216,7 +1273,11 @@ func pet_picker(rebuild: Callable,locked: bool=false) -> GridContainer:
 		pick.tooltip_text=Pet.NAMES[kind]+" · level %d / 3 · " % (icon.stage+1)+Pet.benefit(kind,icon.stage)
 		pick.pressed.connect(func():
 			game.career.data.settings.pet=kind;game.career.dirty=true;game.career.save()
+			if not game.run_active: game.coop.publish_lobby_choice()
 			rebuild.call()
+			if game.mode=="coop":
+				update_lobby_controls()
+				lobby_pets.find_child("Pet_"+kind,true,false).grab_focus()
 			if game.mode=="start":
 				var next=pet_inset.find_child("Pet_"+kind,true,false)
 				if next!=null: next.grab_focus())
@@ -1229,10 +1290,7 @@ func update_lobby_controls():
 	lobby_ready.text="READY ✓ · CANCEL" if game.coop.local_ready else "READY"
 	lobby_start.disabled=not game.coop.can_start()
 	lobby_start.text="START GAME" if game.coop.hosting else "HOST STARTS GAME"
-	var lines=[]
-	for member in game.coop.lobby_roster:
-		lines.append(("★ " if member.host else "")+str(member.name)+" · "+str(member.get("hero","Hero"))+("  ✓" if member.ready else "  …"))
-	lobby_roster_label.text="Host or join a party to ready up." if lines.is_empty() else "\n".join(lines)
+	lobby_islands.sync(self)
 
 func save_coop_player_name(value: String):
 	var cleaned=game.coop.clean_player_name(value)
@@ -1251,10 +1309,10 @@ func update_party_list():
 	if key==party_list_key: return
 	party_list_key=key
 	for child in party_list.get_children(): child.queue_free()
-	if entries.is_empty(): party_list.add_child(label("…",14));return
+	if entries.is_empty(): party_list.add_child(label("Searching for nearby parties…",16));return
 	for entry in entries.slice(0,3):
 		var join=button("%s · %s · %d / 4%s" % [entry.name,entry.address,entry.players," · RUNNING" if entry.playing else ""],func():game.coop.join_lan(entry.address))
-		join.disabled=entry.playing or entry.players>=4;party_list.add_child(join)
+		join.clip_text=true;join.disabled=entry.playing or entry.players>=4;party_list.add_child(join)
 
 func pause_menu(ended: bool = false, win: bool = false):
 	game.mode = "ended" if ended else "paused"
@@ -1274,7 +1332,20 @@ func pause_menu(ended: bool = false, win: bool = false):
 		box=actions
 	# After a run ends, NEW RUN comes first and takes the focus.
 	if ended: box.add_child(button("↻  NEW RUN",game.start_run,true))
-	if not ended: box.add_child(button("▶  CONTINUE",close,true))
+	if not ended:
+		var columns=HBoxContainer.new()
+		box.add_child(columns)
+		var actions=VBoxContainer.new()
+		actions.custom_minimum_size.x=510
+		actions.add_theme_constant_override("separation",9)
+		columns.add_child(actions)
+		var preview=HeroPortrait.new()
+		preview.custom_minimum_size=Vector2(655,646)
+		columns.add_child(preview)
+		preview.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",0,0,game.hero.id)
+		preview.island.show_pet(game.career.data.settings)
+		box=actions
+		box.add_child(button("▶  CONTINUE",close,true))
 	if not ended and not game.update.downed: box.add_child(button("▦  BLOCK DROP",block_drop_menu))
 	box.add_child(button("HERO STATS & EQUIPMENT",func():build_menu(true)))
 	if not ended: islands_link(box,game.journal.pages,pause_menu)
@@ -1288,6 +1359,8 @@ func pause_menu(ended: bool = false, win: bool = false):
 	if not ended: box.add_child(button("QUIT",func(): game.record_run(false,true); game.career.save(); game.get_tree().quit()))
 	for control in box.get_children():
 		if control is Button and not control.disabled: control.grab_focus();break
+	for control in box.get_children():
+		if control is Button and not control.has_focus(): landing_button(control,false,true)
 
 func block_drop_menu():
 	var box=open("BLOCK DROP","A falling-blocks break. Your board waits here for the next pause.")
@@ -1613,6 +1686,7 @@ func chest_reveal(tier: int, progress_value: float):
 	if not modal.visible:
 		open("TREASURE REELS", "Choose one reward when the reels stop.")
 		content.alignment=BoxContainer.ALIGNMENT_CENTER
+		content.get_child(1).size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 		for i in [0,2]: content.get_child(i).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if chest_display == null or not is_instance_valid(chest_display):
 		var display=ChestShow.new()
@@ -1740,12 +1814,24 @@ func run_report_menu():
 	var box=open("RUN REPORT",run_report_summary());islands_link(box,game.journal.pages,run_report_menu);run_report_rows(report_scroll(box))
 	var back=button("BACK",func():pause_menu(game.run_recorded,not score.is_empty() and score[0].win),true);box.add_child(back);back.grab_focus()
 
+func progress_line(parent: Control,ratio: float,colour: Color):
+	var track=ColorRect.new()
+	track.color=Color("17354a")
+	track.custom_minimum_size.y=4
+	parent.add_child(track)
+	var fill=ColorRect.new()
+	fill.color=colour
+	fill.anchor_right=clampf(ratio,0.,1.)
+	fill.anchor_bottom=1.
+	track.add_child(fill)
+
 func run_report_rows(rows: VBoxContainer):
 	rows.add_child(label("SURVIVED %02d:%02d · %d BOSS PHASES · %d DAMAGE" % [int(game.elapsed)/60,int(game.elapsed)%60,game.boss_phases_reached,game.update.run_damage],16))
 	if game.coop.active: rows.add_child(label(game.update.party_line(),15))
 	wildcast_rows(rows)
 	rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
-	for entry in RunReport.ranked_damage(game):
+	var ranked=RunReport.ranked_damage(game)
+	for entry in ranked:
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
 		if key.begins_with("wildcast:"): key=key.trim_prefix("wildcast:");weapon=true
@@ -1754,6 +1840,7 @@ func run_report_rows(rows: VBoxContainer):
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)
 			if not matching.is_empty(): key=matching[0].id
 		icon_text_row(rows,key,weapon,"%s · %d damage" % [entry.name,entry.amount])
+		progress_line(rows,entry.amount/maxf(1,ranked[0].amount),ThemeTokens.MENU_TEAL)
 	rows.add_child(label("CHOSEN SKILLS",18))
 	for item in game.owned:
 		if item.kind=="skill": icon_text_row(rows,icon_key(item),false,item.name)
@@ -1774,17 +1861,28 @@ func party_builds_menu():
 		if int(member.id)!=game.coop.local_id and (not member.build is Dictionary or not member.build.has("weapons") or not member.build.has("skills")): complete=false
 	if complete: game.career.bump("party_builds_viewed")
 	var box=open("PARTY BUILDS", "Current weapons and skills · refreshed from each player")
-	var rows=report_scroll(box)
+	var list=report_scroll(box)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",24)
+	grid.add_theme_constant_override("v_separation",30)
+	list.add_child(grid)
 	for member in members:
+		var rows=VBoxContainer.new()
+		rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grid.add_child(rows)
 		var build=member.build if member.build is Dictionary else {}
-		rows.add_child(label(str(member.name)+(" · YOU" if int(member.id)==game.coop.local_id else ""),20))
-		var weapon_names=[]
-		for item in build.get("weapons",[]):
+		rows.add_child(label(str(member.name)+(" · YOU" if int(member.id)==game.coop.local_id else ""),23,ThemeTokens.STAR_GOLD))
+		var weapons=build.get("weapons",[])
+		for item in weapons:
 			var catalog=game.rules.data.weapons.filter(func(weapon):return weapon.id==str(item.get("id","")))
-			weapon_names.append((str(catalog[0].name) if not catalog.is_empty() else str(item.get("id","Weapon"))+" · UNKNOWN")+" R"+str(item.get("rank",1)))
-		rows.add_child(label("WEAPONS · "+(" · ".join(weapon_names) if not weapon_names.is_empty() else "None yet"),16))
-		rows.add_child(label("SKILLS · "+(" · ".join(build.get("skills",[])) if not build.get("skills",[]).is_empty() else "None yet"),15))
-	if not complete and members.size()>1: rows.add_child(label("Waiting for a teammate’s next status update…",14))
+			var title=(str(catalog[0].name) if not catalog.is_empty() else str(item.get("id","Weapon"))+" · UNKNOWN")+" R"+str(item.get("rank",1))
+			icon_text_row(rows,str(item.get("id","")),true,title)
+		if weapons.is_empty(): rows.add_child(label("WEAPONS · None yet",16))
+		var skills=label("SKILLS · "+(" · ".join(build.get("skills",[])) if not build.get("skills",[]).is_empty() else "None yet"),17)
+		skills.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		rows.add_child(skills)
+	if not complete and members.size()>1: list.add_child(label("Waiting for a teammate’s next status update…",14))
 	var back=button("BACK",func():close(),true);box.add_child(back);back.grab_focus()
 
 func last_run_menu():
@@ -1802,7 +1900,9 @@ func last_run_menu():
 	rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
 	var sources=run.get("damageSources",{});var keys=sources.keys()
 	keys.sort_custom(func(a,b):return sources[a]>sources[b])
-	for key in keys: rows.add_child(label("%s · %d damage" % [RunReport.source_name(game,key),sources[key]],16))
+	for key in keys:
+		rows.add_child(label("%s · %d damage" % [RunReport.source_name(game,key),sources[key]],19))
+		progress_line(rows,sources[key]/maxf(1,sources[keys[0]]),ThemeTokens.MENU_TEAL)
 	if sources.is_empty(): rows.add_child(label("No damage recorded.",16))
 	rows.add_child(label("ENEMIES DEFEATED",18))
 	var kills_by_type=run.get("killTypes",{})
@@ -1861,7 +1961,7 @@ func settings_menu():
 func settings_section(parent: VBoxContainer,title: String) -> GridContainer:
 	parent.add_theme_constant_override("separation",18)
 	var panel=PanelContainer.new()
-	var style=menu_style(Color("122030"),Color("314454"),12)
+	var style=menu_style(Color("173b50",.47),Color("314454"),12)
 	style.set_border_width_all(0)
 	style.shadow_size=0
 	style.content_margin_top=20
@@ -1935,30 +2035,93 @@ func settings_switch(grid: GridContainer,name: String,options: Array,selected: i
 func career_menu(scores: bool):
 	game.mode = "career"
 	var box = open("♛  LOCAL SCORES" if scores else "★  %d / %d ACHIEVEMENTS" % [game.career.data.unlocked.size(),game.career.achievements.size()], "Saved on this PC")
-	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size.y = 430
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(scroll)
-	var rows = VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(rows)
+	var columns=HBoxContainer.new()
+	columns.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	box.add_child(columns)
+	var scroll=ScrollContainer.new()
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	columns.add_child(scroll)
 	if scores:
-		for i in range(mini(25,game.career.data.scores.size())):
-			var entry = game.career.data.scores[i]
-			rows.add_child(label("%d.  %s  ·  %s  ·  %d  ·  %02d:%02d  ·  %s" % [i+1,entry.get("player","Hero"),entry.hero,entry.score,int(entry.seconds)/60,int(entry.seconds)%60,"WIN" if entry.win else "END"],20))
-		if game.career.data.scores.is_empty(): rows.add_child(label("Finish a run to add your score.",22))
+		var records=game.career.data.scores
+		var best=game.hero
+		if not records.is_empty():
+			for hero in game.rules.data.heroes:
+				if hero.id==records[0].hero or hero.name==records[0].hero: best=hero
+		var showcase=VBoxContainer.new()
+		showcase.custom_minimum_size.x=452
+		showcase.alignment=BoxContainer.ALIGNMENT_CENTER
+		columns.add_child(showcase)
+		var champion=HeroPortrait.new()
+		champion.custom_minimum_size=Vector2(452,452)
+		showcase.add_child(champion)
+		champion.setup(best.model,best.weapon if HeroRules.armed(best) else "",0,0,best.id)
+		var player_title=label(best.name if records.is_empty() else "★  "+best.name+"   ·   "+str(records[0].score),25,ThemeTokens.STAR_GOLD)
+		player_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		showcase.add_child(player_title)
+		var board=VBoxContainer.new()
+		board.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		board.add_theme_constant_override("separation",16)
+		scroll.add_child(board)
+		if records.is_empty():
+			board.alignment=BoxContainer.ALIGNMENT_CENTER
+			board.add_child(label("Your first score",32,Color("ffe0a2")))
+			board.add_child(label("Finish a run to add your score.",22))
+		else:
+			score_line(board,["RANK","PLAYER","HERO","TIME","SCORE","RESULT"],ThemeTokens.MENU_TEAL,16)
+		for i in range(mini(25,records.size())):
+			var entry=records[i]
+			var hero_name=str(entry.hero).capitalize()
+			for candidate in game.rules.data.heroes:
+				if candidate.id==entry.hero: hero_name=candidate.name
+			score_line(board,[str(i+1),entry.get("player","Hero"),hero_name,"%02d:%02d" % [int(entry.seconds)/60,int(entry.seconds)%60],str(entry.score),"WIN" if entry.win else "END"],Color("ffe0a2") if i==0 else Color("deebf8"),19)
 	else:
+		var rows=GridContainer.new()
+		rows.columns=2
+		rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		rows.add_theme_constant_override("h_separation",24)
+		rows.add_theme_constant_override("v_separation",22)
+		scroll.add_child(rows)
 		for achievement in game.career.achievements:
 			var unlocked = game.career.data.unlocked.has(achievement.id)
 			var value = minf(achievement.target,float(game.career.data[achievement.scope].get(achievement.key,0)))
 			var row=HBoxContainer.new();rows.add_child(row)
-			var icon=TextureRect.new();icon.custom_minimum_size=Vector2(54,54);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			row.add_theme_constant_override("separation",18)
+			var icon=TextureRect.new();icon.custom_minimum_size=Vector2(72,72);icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.texture=load("res://assets/illustrated/achievements/"+achievement.id+".svg")
-			if not unlocked: icon.modulate=Color(.42,.49,.52)
+			if not unlocked: icon.modulate=Color(.62,.69,.75)
 			row.add_child(icon)
 			var text=VBoxContainer.new();row.add_child(text)
-			text.add_child(label(achievement.name+"  ·  "+str(int(value))+" / "+str(int(achievement.target)),17))
-			text.add_child(label(achievement.description,14))
+			text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var heading=label(achievement.name+"   ·   %d / %d" % [value,achievement.target],19,Color("ffe0a2") if unlocked else Color("e1edf6"))
+			var detail=label(achievement.description,17,Color("b1c8d8"))
+			for line in [heading,detail]:
+				line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+				text.add_child(line)
+			progress_line(text,value/maxf(1,achievement.target),ThemeTokens.STAR_GOLD if unlocked else ThemeTokens.MENU_TEAL)
+	var actions=HBoxContainer.new()
+	actions.alignment=BoxContainer.ALIGNMENT_CENTER
+	box.add_child(actions)
+	actions.add_child(button("PAGE UP",func():scroll.scroll_vertical=maxi(0,scroll.scroll_vertical-500)))
+	var back=button("BACK",func():start_menu() if not game.run_active else pause_menu(game.run_recorded),true)
+	back.custom_minimum_size.x=260
+	back.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	actions.add_child(back)
+	actions.add_child(button("PAGE DOWN",func():scroll.scroll_vertical+=500))
+	back.grab_focus()
+
+func score_line(board: VBoxContainer,values: Array,tint: Color,points: int):
+	var row=HBoxContainer.new()
+	board.add_child(row)
+	for i in range(values.size()):
+		var cell=label(str(values[i]),points,tint)
+		cell.custom_minimum_size.x=[68,188,171,94,120,91][i]
+		cell.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		cell.clip_text=true
+		cell.tooltip_text=cell.text
+		cell.mouse_filter=Control.MOUSE_FILTER_PASS
+		row.add_child(cell)
 
 func add_prompts(parent: HBoxContainer, bindings: Array):
 	parent.add_theme_constant_override("separation",8)
@@ -1985,13 +2148,13 @@ func bindings_menu(message: String="",focus_key: String=""):
 	var rows=report_scroll(box)
 	var heading=HBoxContainer.new();rows.add_child(heading)
 	for caption in ["ACTION","KEYBOARD / MOUSE","CONTROLLER"]:
-		var title=label(caption,15);title.custom_minimum_size.x=280;heading.add_child(title)
+		var title=label(caption,18,ThemeTokens.STAR_GOLD);title.custom_minimum_size.x=398;heading.add_child(title)
 	for action in ControlBindings.KEYS:
 		var row=HBoxContainer.new();rows.add_child(row)
-		var name_label=label(ControlBindings.LABELS[action],17);name_label.custom_minimum_size.x=280;row.add_child(name_label)
+		var name_label=label(ControlBindings.LABELS[action],19);name_label.custom_minimum_size.x=398;row.add_child(name_label)
 		for device in ["keyboard","controller"]:
 			var pick=button(ControlBindings.display(game.career.data.settings,action,device),func():begin_binding(action,device))
-			pick.custom_minimum_size.x=280;row.add_child(pick);binding_buttons[action+":"+device]=pick
+			pick.custom_minimum_size.x=398;row.add_child(pick);binding_buttons[action+":"+device]=pick
 	binding_status=label(message if message!="" else "Choose a binding above. Press Escape or Menu to cancel capture.",15);box.add_child(binding_status)
 	var actions=HBoxContainer.new();box.add_child(actions)
 	actions.add_child(button("RESET DEFAULTS",func():
@@ -2028,8 +2191,8 @@ func capture_binding(event: InputEvent) -> bool:
 
 func icon_text_row(rows: VBoxContainer,key: String,weapon: bool,text: String):
 	var row=HBoxContainer.new();rows.add_child(row)
-	var icon=PowerIcon.new();icon.key=key;icon.weapon_icon=weapon;icon.custom_minimum_size=Vector2(38,38);row.add_child(icon)
-	var title=label(text,17);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(title)
+	var icon=PowerIcon.new();icon.key=key;icon.weapon_icon=weapon;icon.custom_minimum_size=Vector2(50,50);row.add_child(icon)
+	var title=label(text,19);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(title)
 
 func update_skill_strip():
 	skill_strip.visible=not modal.visible and game.run_active

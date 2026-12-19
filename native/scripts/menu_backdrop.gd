@@ -1,6 +1,7 @@
 extends ColorRect
 
 # Continue the intro clock at its final frame. The standalone film keeps its fade.
+var show_title=true
 var seconds=TitleIntro.LENGTH
 
 func _ready():
@@ -11,6 +12,7 @@ func _ready():
 	ink.set_shader_parameter("title",TitleIntro.TITLE)
 	ink.set_shader_parameter("seconds",seconds)
 	ink.set_shader_parameter("landing",true)
+	ink.set_shader_parameter("show_title",show_title)
 	material=ink
 
 func _process(delta: float):

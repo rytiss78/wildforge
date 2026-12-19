@@ -441,6 +441,16 @@ func sell_menu():
 
 func confirm_sale(item):
 	var box=game.hud.open("SELL "+item.name,"Receive %d gold   ·   Cannot be undone" % payout(item))
+	var panel=box.get_parent()
+	panel.size=Vector2(810,620)
+	panel.position=(game.get_viewport().get_visible_rect().size-panel.size)*.5
+	box.alignment=BoxContainer.ALIGNMENT_CENTER
+	var icon=PowerIcon.new()
+	icon.key=game.hud.icon_key(item)
+	icon.weapon_icon=item.kind=="weapon"
+	icon.custom_minimum_size=Vector2(185,185)
+	icon.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	box.add_child(icon)
 	if item.has("deal"): box.add_child(game.hud.label("Remove "+item.terms+"\n"+Bargains.preview(game,item.deal)))
 	elif item.kind=="weapon": box.add_child(game.hud.label("Lose rank %d and deployed equipment" % item.rank))
 	else:
@@ -448,6 +458,11 @@ func confirm_sale(item):
 		box.add_child(game.hud.label("%s    %.2f → %.2f" % [key,game.stats[key],game.stats[key]-item.salvage_delta]))
 	box.add_child(game.hud.button("CONFIRM SALE",func():sell(item)))
 	var cancel=game.hud.button("CANCEL",sell_menu,true);box.add_child(cancel);cancel.grab_focus()
+	for child in box.get_children():
+		if child is Label:
+			child.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			child.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.get_child(1).size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 
 func sell(item):
 	if game.mode!="merchant" or pending_purchase>=0 or not eligible_sale(item): return
