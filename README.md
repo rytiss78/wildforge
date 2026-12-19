@@ -6,6 +6,10 @@ You have six minutes on a floating island. Pick a hero, chase down treasure and 
 
 ![A bell warden and its glass-hearted pack in Clover Woods](docs/screenshots/build-36/island-cast-0.png)
 
+## Build 39 · Starwater
+
+Pick your hero and pet on a floating island, see friends arrive in the lobby and compare your best runs. Read the [Windows installation instructions and release notes](native/docs/build39-release.md).
+
 ## Build 38 · Wildcasts
 
 Turn a dash, a gold pickup streak or a ground slam into a spell. Choose two Wildcasts and upgrade them together at level 8. See the [installation instructions and release notes](native/docs/build38-release.md).
