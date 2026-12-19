@@ -84,6 +84,17 @@ static func run(game):
 	game.coop.leave()
 	game.hud.start_menu()
 	var original_hero=game.hero
+	for hero in game.rules.data.heroes:
+		var choice=game.hud.menu_controls().filter(func(c):return c is Button and c.text==hero.name)[0]
+		choice.grab_focus()
+		game.hud.controller_accept()
+		for tick in range(3): await game.get_tree().process_frame
+		var stage=game.hud.portrait.island
+		okay=expect(game.hero.id==hero.id and stage.effect_kind==HeroTricks.TRICKS[hero.id].kind and stage.companion.kind==Pet.chosen(game.career.data.settings),"island selection "+hero.id) and okay
+		var viewport=game.get_viewport().get_visible_rect()
+		okay=expect(game.hud.menu_controls().all(func(b):return viewport.encloses(b.get_global_rect())),"menu controls fit "+hero.id) and okay
+		if hero.id in ["white-supra","duck","goblin","florist","icecream"]:
+			okay=expect(await capture(game,"island-"+hero.id),"menu preview "+hero.id) and okay
 	var hero_button=game.hud.menu_controls().filter(func(c):return c is Button and c.text=="Stone Granny")[0]
 	hero_button.grab_focus();game.hud.controller_accept()
 	for frame in range(4): await game.get_tree().process_frame
@@ -91,8 +102,10 @@ static func run(game):
 	okay=expect(await capture(game,"hero"),"ui assertion 44") and okay
 	var hero_pets=game.hud.menu_controls().filter(func(c):return c is Button and c.name.begins_with("Pet_"))
 	okay=expect(hero_pets.size()==Pet.KINDS.size() and hero_pets.all(func(b):return b.text==""),"hero screen shows the pet wisps, no names") and okay
-	hero_pets.filter(func(b):return b.name=="Pet_fuzzbat")[0].pressed.emit()
+	hero_pets.filter(func(b):return b.name=="Pet_fuzzbat")[0].grab_focus()
+	game.hud.controller_accept()
 	await game.get_tree().process_frame
+	okay=expect(game.hud.portrait.island.companion.kind=="fuzzbat" and game.get_viewport().gui_get_focus_owner().name=="Pet_fuzzbat","pet on island and controller focus follow selection") and okay
 	okay=expect(game.career.data.settings.pet=="fuzzbat","picking a pet on the hero screen saves it") and okay
 	var prior_treats=game.career.data.settings.get("pet_treats",{}).duplicate()
 	var all_max={}
@@ -114,7 +127,7 @@ static func run(game):
 	var fairy_button=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")
 	if not fairy_button.is_empty(): fairy_button[0].pressed.emit()
 	await game.get_tree().process_frame
-	okay=expect(Pet.chosen(game.career.data.settings)=="fairy" and await capture(game,"fairy"),"select unlocked fairy") and okay
+	okay=expect(Pet.chosen(game.career.data.settings)=="fairy" and game.hud.portrait.island.companion.kind==Pet.FAIRY and await capture(game,"fairy"),"select unlocked fairy") and okay
 	game.hud.coop_menu()
 	await game.get_tree().process_frame
 	var coop_fairy=game.hud.menu_controls().filter(func(c):return c is Button and c.name=="Pet_fairy")

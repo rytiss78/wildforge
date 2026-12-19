@@ -36,6 +36,7 @@ func begin():
 	game.hud.modal.visible=false
 	game.camera_locked=true
 	ink.shader=ART
+	ink.set_shader_parameter("landing",not recording)
 	ink.set_shader_parameter("lake",LAKE)
 	ink.set_shader_parameter("title",TITLE)
 	ink.set_shader_parameter("light_scale",EffectDetail.flashes)
@@ -66,7 +67,12 @@ func _process(delta: float):
 	if review:
 		var still=captured<STILLS.size() and time>=STILLS[captured]
 		if still or recording: capture(frame,still)
+		if not recording and frame>0 and time>=3.65 and time-delta<3.65: capture_dock()
 	frame+=1
+
+func capture_dock():
+	await RenderingServer.frame_post_draw
+	game.get_viewport().get_texture().get_image().save_png("user://intro-dock.png")
 
 func capture(index: int,still: bool):
 	await RenderingServer.frame_post_draw
@@ -89,8 +95,12 @@ func finish():
 	sound.stop()
 	game.camera_locked=false
 	game.hud.root.visible=true
-	game.hud.start_menu()
+	game.hud.start_menu(false,time>=LENGTH)
 	if review:
+		if not recording:
+			await get_tree().create_timer(.6).timeout
+			await RenderingServer.frame_post_draw
+			game.get_viewport().get_texture().get_image().save_png("user://intro-menu.png")
 		var checks={
 			"captured":captured==STILLS.size(),
 			"duration":time>=LENGTH and time<LENGTH+.25,

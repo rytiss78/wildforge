@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform sampler2D lake : source_color, filter_linear, repeat_disable;
 uniform sampler2D title : source_color, filter_linear, repeat_disable;
 uniform float seconds;
+uniform bool landing = false;
 uniform float light_scale = 1.0;
 
 const vec2 SIZE = vec2(1672.0,941.0);
@@ -50,6 +51,9 @@ void fragment() {
 	float t=seconds;
 	vec2 p=UV*SIZE;
 	vec3 col=texture(lake,UV).rgb;
+	float dock=landing ? smoothstep(3.24,4.,t) : 0.;
+	vec2 center=mix(vec2(836.,460.),vec2(273.,102.),dock);
+	vec2 logo=(p-center)/mix(1.,.34,dock)+vec2(836.,460.);
 	vec2 q=p-SUN;
 	float strike=exp(-abs(t-1.16)*6.);
 	// Soft moving bands of light travel through the painted sky.
@@ -58,11 +62,15 @@ void fragment() {
 	float stars=step(.994,hash21(floor(p/28.)));
 	col+=stars*exp(-length(mod(p,28.)-vec2(14.))*.9)*(.45+.4*sin(t*4.+p.x*.05))*(1.-smoothstep(150.,340.,p.y));
 
+	// Bring up quiet side lighting for the menu without covering the skyline.
+	float side=1.-smoothstep(310.,610.,min(p.x,SIZE.x-p.x));
+	float bottom=smoothstep(590.,835.,p.y);
+	col=mix(col,vec3(.012,.036,.075),dock*max(.85*side,.80*bottom));
 	if (p.y<579.) {
-		vec4 mark=print_at(p,t);
-		float shadow=print_at(p-vec2(5.,10.),t).a;
+		vec4 mark=print_at(logo,t);
+		float shadow=print_at(logo-vec2(5.,10.),t).a;
 		col*=1.-shadow*.72;
-		col+=FIRE*exp(-abs(length(q)-60.)*.026)*(.11*smoothstep(.6,1.3,t)+strike*.34*light_scale);
+		col+=(1.-dock)*FIRE*exp(-abs(length(q)-60.)*.026)*(.11*smoothstep(.6,1.3,t)+strike*.34*light_scale);
 		col=mix(col,mark.rgb,mark.a);
 		// A falling ember splits at the crown of the eclipse.
 		if(t<.65){
@@ -90,12 +98,17 @@ void fragment() {
 		float height=(slope+.47*chop+.28*swell)*(40.+depth*.78);
 		vec2 hit=vec2(p.x+height*.48,558.-depth*1.42+height);
 		vec4 bounce=print_at(hit,t-.032);
-		float mask=smoothstep(0.,5.,depth)*(1.-smoothstep(65.,211.,depth));
+		float mask=(1.-dock)*smoothstep(0.,5.,depth)*(1.-smoothstep(65.,211.,depth));
 		float glint=smoothstep(-.34,.04,chop+slope*.4)*mask;
 		col=mix(col,bounce.rgb,bounce.a*glint*.88);
 		col+=FIRE*exp(-abs(q.x)*.018)*mask*glint*(.17*smoothstep(.8,1.3,t)+strike*.6);
 		col+=vec3(.19,.51,.65)*max(swell,0.)*glint*.28;
 	}
-	float fade=smoothstep(0.,.36,t)*(1.-smoothstep(3.55,4.,t));
+	if(dock>0. && p.y>579.) {
+		float path=exp(-abs(q.x+110.)*.006);
+		float light=noise(vec2(p.x*.014,p.y*.84-t*.82));
+		col+=vec3(.15,.55,.72)*path*dock*max(0.,light-.60)*(1.-bottom);
+	}
+	float fade=smoothstep(0.,.36,t)*(landing ? 1. : 1.-smoothstep(3.55,4.,t));
 	COLOR=vec4(col*fade,1.);
 }

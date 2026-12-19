@@ -904,7 +904,23 @@ func update(delta: float):
 		if not HeroRules.can_dash(game.hero): dash_status.visible=false
 	if is_instance_valid(wait_room) and not wait_room.visible: wait_room.visible=true
 
-func start_menu(focus_hero: bool=false):
+func landing_button(pick: Button,selected: bool=false,large: bool=false):
+	pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	pick.custom_minimum_size.y=50 if large else 40
+	pick.add_theme_font_size_override("font_size",23 if large else 18)
+	for state in ["normal","hover","pressed","focus"]:
+		var look=StyleBoxFlat.new()
+		look.content_margin_left=16
+		look.content_margin_right=8
+		look.set_corner_radius_all(7)
+		look.bg_color=Color("246072",.72) if state!="normal" else Color("235164",.66) if selected else Color.TRANSPARENT
+		if selected or state=="focus":
+			look.border_width_left=4
+			look.border_color=ThemeTokens.STAR_GOLD if selected else ThemeTokens.MENU_TEAL
+		pick.add_theme_stylebox_override(state,look)
+	pick.add_theme_color_override("font_color",ThemeTokens.STAR_GOLD if selected else Color("e1ecf3"))
+
+func start_menu(focus_hero: bool=false,arriving: bool=false):
 	if not focus_hero: game.roll_menu_hero()
 	game.mode="start"
 	game.run_active=false
@@ -916,30 +932,18 @@ func start_menu(focus_hero: bool=false):
 	var background=preload("res://scripts/menu_backdrop.gd").new()
 	modal.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Landing-page hero type: huge display title, gold rule, tagline.
-	var title=label("WILDFORGE",96)
-	title.add_theme_color_override("font_color",Color("f4da9e"))
-	title.add_theme_font_override("font",DISPLAY_FONT)
-	title.position=Vector2(114,64)
-	modal.add_child(title)
-	var rule=ColorRect.new();rule.position=Vector2(120,208);rule.size=Vector2(340,3)
-	rule.color=ThemeTokens.MENU_GOLD
-	modal.add_child(rule)
-	var strap=label("Grow strange. Fight hard. Start again.",20)
-	strap.position=Vector2(120,226)
-	strap.add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
-	modal.add_child(strap)
-	# Menu console (task 5b): void panels with cool borders; the gilt forge
-	# frame stays on the in-run HUD clusters only.
-	var nav_panel=PanelContainer.new()
-	nav_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
-	modal.add_child(nav_panel)
+	var landing=Control.new()
+	landing.name="Landing"
+	modal.add_child(landing)
+	landing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if arriving:
+		landing.modulate.a=0.
+		landing.create_tween().tween_property(landing,"modulate:a",1.,.38)
 	var nav=VBoxContainer.new()
-	nav.custom_minimum_size=Vector2(326,0)
-	nav.add_theme_constant_override("separation",12)
-	var nav_inset=MarginContainer.new();nav_panel.add_child(nav_inset)
-	for side in ["left","right","top","bottom"]: nav_inset.add_theme_constant_override("margin_"+side,14)
-	nav_inset.add_child(nav)
+	nav.position=Vector2(94,242)
+	nav.custom_minimum_size.x=344
+	nav.add_theme_constant_override("separation",7)
+	landing.add_child(nav)
 	menu_start=button("START RUN",func():
 		if game.coop.active and not game.coop.hosting: tell("The party host starts the run.")
 		else: game.start_run()
@@ -954,36 +958,36 @@ func start_menu(focus_hero: bool=false):
 	var gap2=Control.new();gap2.custom_minimum_size.y=10;nav.add_child(gap2)
 	nav.add_child(button("Settings",settings_menu))
 	nav.add_child(button("Quit",func(): game.career.save();game.get_tree().quit()))
-	nav_panel.position=Vector2(96,277);nav_panel.size=Vector2(374,0)
-	var hero_panel=PanelContainer.new()
-	hero_panel.position=Vector2(533,277)
-	hero_panel.size=Vector2(1266,626)
-	hero_panel.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
-	modal.add_child(hero_panel)
-	hero_inset=MarginContainer.new();hero_panel.add_child(hero_inset)
-	for side in ["left","right","top","bottom"]: hero_inset.add_theme_constant_override("margin_"+side,18)
-	# The pet has its own panel under the menu (user, November 2): it stays put
-	# while heroes are browsed; only picking a pet redraws it.
-	var pet_box=PanelContainer.new();pet_box.name="PetPanel"
-	pet_box.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL,ThemeTokens.MENU_BORDER,ThemeTokens.MENU_RADIUS_PANEL))
-	pet_box.position=Vector2(96,700);pet_box.size=Vector2(374,203);modal.add_child(pet_box)
-	pet_inset=MarginContainer.new();pet_box.add_child(pet_inset)
-	for side in ["left","right","top","bottom"]: pet_inset.add_theme_constant_override("margin_"+side,12)
+	menu_start.custom_minimum_size.y=64
+	menu_start.add_theme_font_size_override("font_size",26)
+	menu_start.add_theme_font_override("font",DISPLAY_FONT)
+	paint_button(menu_start,Color("236d69"))
+	for pick in nav.get_children():
+		if pick is Button and pick!=menu_start: landing_button(pick,false,true)
+	hero_inset=Control.new()
+	hero_inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	landing.add_child(hero_inset)
+	hero_inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pet_inset=MarginContainer.new()
+	pet_inset.name="PetPanel"
+	pet_inset.position=Vector2(108,730)
+	pet_inset.size=Vector2(355,205)
+	landing.add_child(pet_inset)
 	fill_pet_panel()
 	fill_hero_panel(focus_hero)
 	# Keep hero selection focused on the selected hero; repeat rules in Help only.
 	var footer=HBoxContainer.new()
-	footer.position=Vector2(120,997)
-	modal.add_child(footer)
+	footer.position=Vector2(108,997)
+	landing.add_child(footer)
 	add_prompts(footer,[["↑↓","D-pad","Navigate"],["Enter","A","Select"]])
 	# The exact build ID (CoopSession.build_id) so players can check they match.
 	var version=label("v%s  ·  BUILD %d  ·  %s" % [ProjectSettings.get_setting("application/config/version"),ProjectSettings.get_setting("application/config/build_number",0),CoopSession.build_id().left(7)],14)
 	version.name="ReleaseVersion";version.position=Vector2(1280,1026);version.size=Vector2(570,28);version.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	version.add_theme_color_override("font_color",ThemeTokens.MENU_MUTED)
-	modal.add_child(version)
+	landing.add_child(version)
 	if not focus_hero: menu_start.grab_focus()
 
-var hero_inset: MarginContainer
+var hero_inset: Control
 var pet_inset: MarginContainer
 
 # The hero half of the hero screen: list, preview and facts. Picking a hero only
@@ -991,50 +995,59 @@ var pet_inset: MarginContainer
 func fill_hero_panel(focus_hero: bool=false):
 	if not is_instance_valid(hero_inset): return
 	for child in hero_inset.get_children(): hero_inset.remove_child(child);child.queue_free()
-	var columns=HBoxContainer.new()
-	columns.add_theme_constant_override("separation",29)
-	hero_inset.add_child(columns)
-	# Character-select card grid, like a site roster instead of one long list.
+	var roster=VBoxContainer.new()
+	roster.position=Vector2(1370,74)
+	roster.size=Vector2(470,900)
+	roster.add_theme_constant_override("separation",12)
+	hero_inset.add_child(roster)
+	var heading=label("CHOOSE YOUR HERO",22,ThemeTokens.STAR_GOLD)
+	heading.add_theme_font_override("font",DISPLAY_FONT)
+	roster.add_child(heading)
 	var hero_list=GridContainer.new()
 	hero_list.columns=2
-	hero_list.custom_minimum_size.x=240
-	hero_list.add_theme_constant_override("separation",8)
-	var hero_scroll=ScrollContainer.new();hero_scroll.custom_minimum_size=Vector2(252,580);hero_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;columns.add_child(hero_scroll);hero_scroll.add_child(hero_list)
-	var head=label("HERO",13,ThemeTokens.STAR_GOLD);head.size_flags_horizontal=Control.SIZE_EXPAND_FILL;hero_list.add_child(head)
+	hero_list.add_theme_constant_override("h_separation",10)
+	hero_list.add_theme_constant_override("v_separation",3)
+	roster.add_child(hero_list)
 	var selected_hero: Button
 	for item in game.rules.data.heroes:
 		var pick=button(item.name,func():game.select_hero(item);fill_hero_panel(true))
-		pick.custom_minimum_size.y=38
-		pick.add_theme_font_size_override("font_size",14)
+		landing_button(pick,item.id==game.hero.id)
 		pick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		if item.id==game.hero.id: selected_hero=pick
-		if item.id==game.hero.id: pick.add_theme_stylebox_override("normal",menu_style(ThemeTokens.MENU_PANEL_HOVER,ThemeTokens.MENU_GOLD,ThemeTokens.MENU_RADIUS_BUTTON))
 		hero_list.add_child(pick)
 	portrait = HeroPortrait.new()
-	portrait.custom_minimum_size=Vector2(426,560)
-	columns.add_child(portrait)
+	portrait.position=Vector2(499,15)
+	portrait.size=Vector2(800,800)
+	hero_inset.add_child(portrait)
 	var preview_stats=game.rules.data.stats.duplicate(true);game.rules.apply_effects(preview_stats,game.hero.effects)
-	portrait.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",float(preview_stats.armor),float(preview_stats.shield))
+	portrait.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",float(preview_stats.armor),float(preview_stats.shield),game.hero.id)
+	portrait.island.show_pet(game.career.data.settings)
 	MustacheBook.wear(portrait.preview_actor,str(game.career.data.settings.get("mustache","")) if MustacheBook.owned(game.career.data.unlocked,str(game.career.data.settings.get("mustache",""))) else "")
 	var bio=VBoxContainer.new()
-	bio.custom_minimum_size.x=413
-	bio.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	bio.add_theme_constant_override("separation",8)
-	columns.add_child(bio)
-	bio.add_child(label(game.hero.name,29))
-	# Facts, not filler (user, November 2): health, speed and jump in numbers.
-	# Stats as a stat card, not a plain text line.
-	var facts=label(hero_facts(game.hero,preview_stats),16,Color("d6e2d4"));facts.name="HeroFacts"
-	var facts_card=PanelContainer.new();facts_card.add_theme_stylebox_override("panel",menu_style(ThemeTokens.MENU_PANEL_RAISE,ThemeTokens.MENU_BORDER,12));facts_card.add_child(facts);bio.add_child(facts_card)
-	var perk=label(game.hero.perk+"  ↑",19,ThemeTokens.EARTH_TERRACOTTA);perk.tooltip_text="Grows stronger with every level";bio.add_child(perk)
-	var perk_description=label(str(game.hero.description).split(" Height ")[0],15);perk_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;bio.add_child(perk_description)
+	roster.add_child(bio)
+	var center=VBoxContainer.new()
+	center.position=Vector2(550,778)
+	center.size=Vector2(700,210)
+	center.add_theme_constant_override("separation",10)
+	hero_inset.add_child(center)
+	var nameplate=label(game.hero.name,44,Color("ffe5ad"))
+	nameplate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	nameplate.add_theme_font_override("font",DISPLAY_FONT)
+	center.add_child(nameplate)
+	var facts=label(hero_facts(game.hero,preview_stats),20,Color("d4eef1"))
+	facts.name="HeroFacts"
+	facts.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(facts)
+	var perk=label(game.hero.perk+"  ↑",23,ThemeTokens.STAR_GOLD);perk.tooltip_text="Grows stronger with every level";bio.add_child(perk)
+	var perk_description=label(str(game.hero.description).split(" Height ")[0],18,Color("e1ecf3"));perk_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;bio.add_child(perk_description)
 	# The V trick: its key, name, what it does and its cooldown.
 	var t=HeroTricks.TRICKS.get(str(game.hero.id),{})
 	if not t.is_empty():
 		var trick_row=HBoxContainer.new();trick_row.name="HeroTrick";trick_row.add_theme_constant_override("separation",8);bio.add_child(trick_row)
 		var key=label("[%s]" % ControlBindings.display(game.career.data.settings,"trick","controller" if game.input_kind=="xbox" else "keyboard"),19,ThemeTokens.STAR_GOLD);trick_row.add_child(key)
-		trick_row.add_child(label(str(t.name),19,ThemeTokens.EARTH_TERRACOTTA))
-		var trick_text=label(HeroTricks.describe(t),15);trick_text.name="TrickText";trick_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;bio.add_child(trick_text)
+		trick_row.add_child(label(str(t.name),21,ThemeTokens.STAR_GOLD))
+		var trick_text=label(HeroTricks.describe(t),18,Color("e1ecf3"));trick_text.name="TrickText";trick_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;bio.add_child(trick_text)
 	var starter=HBoxContainer.new()
 	var icon=PowerIcon.new()
 	icon.key=game.hero.weapon;icon.weapon_icon=true
@@ -1045,10 +1058,9 @@ func fill_hero_panel(focus_hero: bool=false):
 	icon.tooltip_text=WeaponDetails.describe(game.hero.weapon)
 	if not str(game.hero.weapon).is_empty() and HeroRules.armed(game.hero): bio.add_child(starter)
 	else: starter.queue_free()
-	bio.add_child(mustache_row())
+	center.add_child(mustache_row())
 	if focus_hero and is_instance_valid(selected_hero):
 		selected_hero.grab_focus()
-		reveal_selection.call_deferred(hero_scroll,selected_hero)
 
 func hero_facts(item: Dictionary,preview_stats: Dictionary) -> String:
 	var move=1.0;var jump=1.0
@@ -1061,7 +1073,7 @@ func hero_facts(item: Dictionary,preview_stats: Dictionary) -> String:
 # Mustaches on the hero screen (they replaced the hats, November 3): cycle with
 # the arrows; the preview wears it. Locked ones list the achievement in the tooltip.
 func mustache_row() -> HBoxContainer:
-	var row=HBoxContainer.new();row.name="MustacheRow";row.add_theme_constant_override("separation",8)
+	var row=HBoxContainer.new();row.name="MustacheRow";row.alignment=BoxContainer.ALIGNMENT_CENTER;row.add_theme_constant_override("separation",8)
 	var owned=[""]
 	for item in MustacheBook.MUSTACHES:
 		if MustacheBook.owned(game.career.data.unlocked,item.id): owned.append(item.id)
@@ -1092,6 +1104,8 @@ func fill_pet_panel():
 	column.add_child(pet_heading())
 	column.add_child(pet_picker(fill_pet_panel))
 	column.add_child(pet_summary())
+	if is_instance_valid(portrait) and portrait.is_inside_tree() and portrait.island!=null:
+		portrait.island.show_pet(game.career.data.settings)
 
 # The chosen pet's level and what it does, in numbers.
 func pet_summary() -> Label:
@@ -1100,7 +1114,7 @@ func pet_summary() -> Label:
 	var next=Pet.TREATS_AT[stage+1] if stage<2 else -1
 	var text="%s · LEVEL %d / 3\n%s" % [Pet.NAMES[kind],stage+1,Pet.benefit(kind,stage)]
 	text+="\n"+("🍬 %d / %d treats to level %d (final boss)" % [treats,next,stage+2] if next>0 else "★ fully grown")
-	var summary=label(text,13,Color("d6e2d4"));summary.name="PetSummary";summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var summary=label(text,16,Color("d6e2d4"));summary.name="PetSummary";summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	return summary
 
 func coop_menu():
@@ -1163,7 +1177,7 @@ func coop_menu():
 func pet_heading() -> Label:
 	var count=Pet.maxed_count(game.career.data.settings)
 	var hint="Aster the fairy unlocked" if count==Pet.KINDS.size() else "Aster the fairy  ·  %d/%d pets at level 3" % [count,Pet.KINDS.size()]
-	var heading=label("PETS     "+hint,14,ThemeTokens.STAR_GOLD)
+	var heading=label("PETS     "+hint,16,ThemeTokens.STAR_GOLD)
 	heading.name="PetProgress"
 	return heading
 
@@ -1202,7 +1216,10 @@ func pet_picker(rebuild: Callable,locked: bool=false) -> GridContainer:
 		pick.tooltip_text=Pet.NAMES[kind]+" · level %d / 3 · " % (icon.stage+1)+Pet.benefit(kind,icon.stage)
 		pick.pressed.connect(func():
 			game.career.data.settings.pet=kind;game.career.dirty=true;game.career.save()
-			rebuild.call())
+			rebuild.call()
+			if game.mode=="start":
+				var next=pet_inset.find_child("Pet_"+kind,true,false)
+				if next!=null: next.grab_focus())
 		row.add_child(pick)
 	return row
 
