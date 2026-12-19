@@ -1495,7 +1495,7 @@ func update_melee(delta: float):
 	for swing in melee_attacks:
 		swing.delay-=delta
 		if swing.delay>0: continue
-		slash_fx(swing.origin,swing.target)
+		slash_fx(swing.origin,swing.target,swing.get("toxic",false))
 		if swing.get("visual_only",false): continue
 		var hits=0
 		for enemy in enemies_near(swing.origin,swing.reach):
@@ -1505,7 +1505,7 @@ func update_melee(delta: float):
 			var critical=rules.rng.randf()<stat("crit")+float(swing.get("crit",0.0))
 			if critical: career.bump("crits")
 			var tip=float(swing.get("tip",1.0)) if offset.length()>swing.reach*.6 else 1.0
-			hit_enemy(enemy,{"kind":"saw","weapon_id":swing.get("weapon_id","saw"),"payload":swing.get("payload",""),"critical":critical,"damage":swing.damage*tip*(stat("critPower") if critical else 1.0)},"melee");hits+=1
+			hit_enemy(enemy,{"kind":"saw","toxic":swing.get("toxic",false),"weapon_id":swing.get("weapon_id","saw"),"payload":swing.get("payload",""),"critical":critical,"damage":swing.damage*tip*(stat("critPower") if critical else 1.0)},"melee");hits+=1
 			if enemy.dead or enemy.boss: continue
 			if swing.has("execute") and enemy.hp<enemy.maxHp*float(swing.execute): hurt_enemy(enemy,enemy.hp+1,"crit",str(swing.get("weapon_id","")))
 			elif swing.has("push"):
@@ -1518,7 +1518,7 @@ func update_melee(delta: float):
 			hit_stop=maxf(hit_stop,.025)
 	melee_attacks=melee_attacks.filter(func(swing):return swing.delay>0)
 
-func slash_fx(origin: Vector3,target: Vector3):
+func slash_fx(origin: Vector3,target: Vector3,toxic: bool=false):
 	if effects.size()>220: return
 	var forward=(target-origin).normalized();var radius_value=maxf(.7,origin.distance_to(target))
 	var vertices=PackedVector3Array();var uvs=PackedVector2Array();var indices=PackedInt32Array()
@@ -1530,9 +1530,10 @@ func slash_fx(origin: Vector3,target: Vector3):
 		if i<24: indices.append_array([i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2])
 	var arrays=[];arrays.resize(Mesh.ARRAY_MAX);arrays[Mesh.ARRAY_VERTEX]=vertices;arrays[Mesh.ARRAY_TEX_UV]=uvs;arrays[Mesh.ARRAY_INDEX]=indices
 	var mesh=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/melee_marks.gdshader");paint.set_shader_parameter("color",Color("fff1ba"))
+	var paint=ShaderMaterial.new();paint.shader=preload("res://shaders/melee_marks.gdshader");paint.set_shader_parameter("color",Color("92ff33") if toxic else Color("fff1ba"))
+	paint.set_shader_parameter("toxic",toxic)
 	var node=MeshInstance3D.new();node.mesh=mesh;node.material_override=paint;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(node);node.position=origin
-	effects.append({"node":node,"life":.24,"lifetime":.24,"velocity":Vector3.ZERO,"stationary":true,"mark_paint":paint,"slash":true})
+	effects.append({"node":node,"life":.46 if toxic else .24,"lifetime":.46 if toxic else .24,"velocity":Vector3.ZERO,"stationary":true,"mark_paint":paint,"slash":true})
 
 var separation_offsets={}
 
@@ -1596,6 +1597,7 @@ func spawn_network_enemy(actor: Dictionary) -> Dictionary:
 func fire(weapon: Dictionary, origin: Vector3):
 	var kind=ContentExpansion.kind(weapon.id)
 	var mods=weapon.get("modifiers",{})
+	var fused=SpellSynergy.paired(self,weapon.id)
 	if kind == "flowers": return
 	if WeaponActs.passive(weapon): return  # ticked by WeaponActs every frame
 	if kind=="saw":
@@ -1604,23 +1606,25 @@ func fire(weapon: Dictionary, origin: Vector3):
 		var victim=nearest_melee(origin,reach)
 		if victim.is_empty(): return
 		var contact=melee_contact(victim,origin);var duration=clampf(.8/(weapon.rate*stat("rate")),.07,.44)
-		avatar.begin_melee(weapon.id,contact,duration);sound.effect("slash",origin);coop.shot(weapon.id,origin,contact,duration)
+		avatar.begin_melee(weapon.id,contact,duration);sound.effect("slash",origin);coop.shot(weapon.id,origin,contact,duration,fused)
 		if weapon.get("evolved",false): WeaponEvolution.flare(self,contact)
-		melee_attacks.append({"origin":origin,"target":contact,"aim":(contact-origin).normalized(),"reach":reach,"damage":stat("damage")*weapon.damage*float(weapon.get("power",1.0))*(1+stats.get("airDamage",0.0) if not player.is_on_floor() else 1.0),"delay":duration*.5,"weapon_id":weapon.id,"payload":mods.get("payload",""),"sweep_dot":mods.get("sweepDot",.45)})
+		melee_attacks.append({"toxic":fused,"origin":origin,"target":contact,"aim":(contact-origin).normalized(),"reach":reach,"damage":stat("damage")*weapon.damage*float(weapon.get("power",1.0))*(1+stats.get("airDamage",0.0) if not player.is_on_floor() else 1.0),"delay":duration*.5,"weapon_id":weapon.id,"payload":mods.get("payload",""),"sweep_dot":mods.get("sweepDot",.45)})
 		return
 	var effective_range=weapon.range*stat("range")/18.0*(stat("turretRange") if weapon.turret else 1.0)
 	var target = nearest_enemy(origin,effective_range)
 	if target.is_empty(): return
+	var well_target=SpellSynergy.meteor_well(self,origin,effective_range) if kind=="meteor" and fused else {}
+	var destination=enemy_center(target) if well_target.is_empty() else well_target.node.position
 	avatar.shot(weapon.id)
 	if kind not in ["saw","flame","fire-turret"]: sound.effect(SkillBook.sound(kind),origin)
-	avatar.aim_weapon(weapon.id,enemy_center(target))
+	avatar.aim_weapon(weapon.id,destination)
 	if not weapon.turret: origin=avatar.muzzle_position(weapon.id)
 	elif weapon.node.has_meta("model"): weapon.node.get_meta("model").shoot()
 	# Weapon recoil shake
 	hit_shake = maxf(hit_shake, float(weapon.get("recoil", 0.05)) * 0.8)
 	# Weapon bob on fire
 	if is_instance_valid(weapon.node) and weapon.node.has_meta("model"): weapon.node.get_meta("model").recoil = float(weapon.get("recoil", 0.05))
-	if not kind in SkillBook.KINDS: coop.shot(weapon.id,origin,enemy_center(target))
+	if not kind in SkillBook.KINDS: coop.shot(weapon.id,origin,destination,.44,not well_target.is_empty() if kind=="meteor" else fused)
 	var shot_count = (3 if kind == "shotgun" else 1)+int(mods.get("extraShots",0))+mini(7,int(stats.multishot))
 	var aim = ((melee_contact(target,origin) if kind=="horn" else enemy_center(target))-origin).normalized()
 	var base_damage=stat("damage")*weapon.damage*float(weapon.get("power",1.0))*stats.get(kind+"Power",1.0)*(1+stats.get("airDamage",0.0) if not player.is_on_floor() else 1.0)
@@ -1642,12 +1646,11 @@ func fire(weapon: Dictionary, origin: Vector3):
 		pools.append({"node":well,"life":3.0*float(mods.get("durationScale",1))*float(stats.get("duration",1.0)),"mechanic":weapon.id,"radius":radius_value,"gravity":true,"damage":base_damage*.65});return
 	if kind=="meteor":
 		for meteor_index in range(1+int(mods.get("extraMeteors",0))+mini(5,int(stats.meteorCount))):
-			var position_value=target.node.position+Vector3.RIGHT.rotated(Vector3.UP,meteor_index*2.4)*meteor_index*.8
+			var position_value=destination+Vector3.RIGHT.rotated(Vector3.UP,meteor_index*2.4)*meteor_index*.8
 			position_value.y=world.height_at(position_value.x,position_value.z)
 			var warning=preload("res://scripts/danger_mark.gd").make(self,position_value,3.0*float(mods.get("areaScale",1)),"ally")
 			hazards.append({"node":warning,"life":.85+meteor_index*.12,"duration":.85+meteor_index*.12,"radius":3.0*float(mods.get("areaScale",1)),"damage":base_damage,"weapon_id":weapon.id,"friendly":true})
-			var meteor=shape(orb_mesh,Color("ffd27a"),self,position_value+Vector3.UP*14,1.0);meteor.scale=Vector3.ONE*6
-			effects.append({"node":meteor,"life":.85,"velocity":Vector3(0,-13,0),"meteor":true})
+			falling_meteor(position_value,not well_target.is_empty(),hazards[-1].duration)
 		return
 	ShotFx.muzzle(self,origin,aim,kind)
 	for i in range(shot_count):
@@ -1674,32 +1677,63 @@ func fire(weapon: Dictionary, origin: Vector3):
 		projectiles.append({"node":node,"velocity":aim.rotated(Vector3.UP,spread)*stat("projectileSpeed"),"damage":damage,"critical":critical,"life":2.0 if kind=="boomerang" else float(mods.get("fuse",1)) if kind=="bomb" else effective_range/stat("projectileSpeed")+0.25,"kind":kind,"weapon_id":weapon.id,"payload":mods.get("payload",""),"area_scale":mods.get("areaScale",1),"hit":[],"hit_radius":.1*minf(2.5,stat("size"))*float(mods.get("shotScale",1)),"pierce":int(stats.pierce)+int(mods.get("extraPierce",0))+(8 if kind=="rail" else 3 if kind=="harpoon" else 2+int(stats.boomerangPierce) if kind=="boomerang" else 0),"bounce":int(stats.ricochet)+int(mods.get("extraBounce",0))+(3+int(stats.discBounces) if kind=="disc" else 0),"return":stats.boomerang>0 or kind=="boomerang" or mods.get("returning",false),"return_clock":.55})
 		projectiles[-1].evolved=weapon.get("evolved",false)
 		projectiles[-1].rank=int(weapon.get("rank",1))
+		if kind=="bubble" and fused:
+			projectiles[-1].electric=true
+			projectiles[-1].bounce+=1
+			charge_bubble(node)
 		ShotFx.launch(projectiles[-1],kind,critical)
 	if projectiles.size() > 140:
 		for i in range(projectiles.size()-140): projectiles[0].node.queue_free();projectiles.pop_front()
 
 
-func remote_weapon_effect(id: String,origin: Vector3,target: Vector3,duration: float=.44):
+func charge_bubble(node: MeshInstance3D):
+	node.material_override=material(Color("56eaff"),2.4)
+	node.scale*=1.6
+	electric_ring(node,.22)
+
+func electric_ring(node: MeshInstance3D,radius: float):
+	var ring=TorusMesh.new()
+	ring.inner_radius=radius*.90;ring.outer_radius=radius*1.04
+	var belt=shape(ring,Color("fff466"),node,Vector3.ZERO,1.8)
+	belt.rotation=Vector3(.65,0.,-.5)
+
+func falling_meteor(point: Vector3,drawn: bool,duration: float,remote: bool=false):
+	var start=point+Vector3.UP*14
+	if drawn: start+=Vector3.RIGHT*7
+	var meteor=shape(orb_mesh,Color("b689ff") if drawn else Color("ffd27a"),self,start,1.0)
+	meteor.scale=Vector3.ONE*6
+	if drawn:
+		var tail=CylinderMesh.new()
+		tail.top_radius=.003;tail.bottom_radius=.11;tail.height=.7
+		var plume=shape(tail,Color("d89bff"),meteor,(start-point).normalized()*.34,1.)
+		plume.quaternion=Quaternion(Vector3.UP,(start-point).normalized())
+	var fall={"node":meteor,"life":duration,"velocity":(point-start)/duration,"stationary":true,"meteor":true}
+	if remote: fall.remote_impact=point
+	effects.append(fall)
+
+func remote_weapon_effect(id: String,origin: Vector3,target: Vector3,duration: float=.44,fused: bool=false):
 	var source=id
 	if WeaponActs.remote(self,source,origin,target): return
 	id=ContentExpansion.kind(id)
-	if id in SkillBook.KINDS: SkillBook.cast_visual(self,id,origin,target,duration);return
+	if id in SkillBook.KINDS: SkillBook.cast_visual(self,id,origin,target,duration,fused);return
 	if id=="saw":
-		melee_attacks.append({"origin":origin,"target":target,"delay":duration*.5,"visual_only":true});return
+		melee_attacks.append({"origin":origin,"target":target,"delay":duration*.5,"visual_only":true,"toxic":fused});return
 	if id=="gravity":
 		var point=target;point.y=world.height_at(point.x,point.z)+.12
 		var well=preload("res://scripts/area_visual.gd").make(self,"gravity",3,point)
 		effects.append({"node":well,"life":3.0,"velocity":Vector3.ZERO,"stationary":true})
 	elif id=="meteor":
-		var meteor=shape(orb_mesh,Color("ffd27a"),self,target+Vector3.UP*14);meteor.scale=Vector3.ONE*6
-		effects.append({"node":meteor,"life":.85,"velocity":Vector3(0,-13,0),"meteor":true,"remote_impact":target})
+		falling_meteor(target,fused,.85,true)
 	elif id in ["boomerang","disc","bomb","bubble","gun","shotgun","rail","harpoon","turret"]:
 		var node=MeshInstance3D.new();node.mesh=load("res://assets/style3d/baked/weapon_"+id+".res") if id in ["boomerang","disc","bomb"] else orb_mesh if id=="bubble" else brass_mesh
 		node.material_override=painted_shot;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(node);node.position=origin
 		if ShotShapes.has(source): node.mesh=ShotShapes.mesh(source);node.material_override=ShotShapes.material(source)
 		var aim=(target-origin).normalized();node.look_at(origin+aim)
 		effects.append({"node":node,"life":maxf(.05,origin.distance_to(target)/22),"velocity":aim*22,"visual_shot":true,"remote_impact":target,"bomb":id=="bomb"})
-		ShotFx.launch(effects[-1],id);ShotFx.muzzle(self,origin,aim,id)
+		if fused and id=="bubble": charge_bubble(node)
+		ShotFx.launch(effects[-1],id)
+		if fused and id=="shotgun" and effects[-1].has("trail"): effects[-1].trail.material_override=ShotFx.tracer_paint(Color("91faff"),1)
+		ShotFx.muzzle(self,origin,aim,id)
 	else: beam(origin,target,PowerIcon.color_for(id))
 
 func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
@@ -1711,7 +1745,9 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 	var damage = shot.damage
 	if enemy.boss: damage *= stat("bossDamage")
 	damage = Relics.hit(self,enemy,damage,cause=="crit")
+	var shatter=shot.get("shatter",false) and enemy.freeze>0.
 	hurt_enemy(enemy,damage,cause,str(shot.get("weapon_id",kind)))
+	if shatter: SpellSynergy.shatter(self,enemy,damage)
 	# Combat juice: screen shake + hit stop on hits
 	if not enemy.dead:
 		hit_shake = maxf(hit_shake, minf(.15, damage / 40.0))
@@ -1723,6 +1759,9 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 			enemy.bubble=1.5*stats.bubbleTime;enemy.slow=maxf(enemy.slow,.7);enemy.status_time=enemy.bubble
 			var shell=SphereMesh.new();shell.radius=enemy.get("radius",.7)*1.4;shell.height=shell.radius*2
 			var pop=shape(shell,Color("c6e4ed"),self,enemy_center(enemy));pop.material_override=pop.material_override.duplicate();pop.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;pop.material_override.albedo_color.a=.22
+			if shot.get("electric",false):
+				pop.material_override.albedo_color=Color(.08,.84,1.,.34)
+				electric_ring(pop,shell.radius)
 			effects.append({"node":pop,"life":enemy.bubble,"velocity":Vector3.ZERO,"bubble_enemy":enemy})
 		enemy.status_time = 4
 		# A fire or poison weapon's own burn grows with its power (square root, like
@@ -1732,7 +1771,7 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 		# already did; before, fire builds fell far behind the others late in a run.
 		var hit_scale=stat("damage")/float(rules.data.stats.damage)
 		set_damage_status(enemy,"fire",(stats.burn + (10.0*element if kind.contains("fire") or kind=="flame" else 0.0))*hit_scale,coop.local_id)
-		set_damage_status(enemy,"poison",(stats.poison + (9.0*element if kind.contains("poison") else 0.0))*hit_scale,coop.local_id)
+		set_damage_status(enemy,"poison",(stats.poison + (9.0*element if kind.contains("poison") or shot.get("toxic",false) else 0.0))*hit_scale,coop.local_id)
 		enemy.slow = maxf(enemy.slow,stats.slow + (.35 if kind.contains("ice") else 0.0))
 		if rules.rng.randf()<stats.freeze or kind.contains("ice") and rules.rng.randf()<.3:
 			enemy.freeze = .35 if enemy.boss else 1.6
@@ -1783,7 +1822,7 @@ func record_damage_number(enemy_id: int, damage: float, cause: String,position_v
 	if hp<=0 or update.downed: return
 	if not equipped.any(func(w):return w.id==weapon_id): weapon_id=""
 	# Every damaging hit shows a number, ordinary gun hits included (October 21 request).
-	var show_causes=["hit","lightning","crit","fire","ice","slam","explosion","melee","sonic","thorn","poison","aura","burn","heal","coop","gravity","meteor","bloom"]
+	var show_causes=["hit","shard","lightning","crit","fire","ice","slam","explosion","melee","sonic","thorn","poison","aura","burn","heal","coop","gravity","meteor","bloom"]
 	if cause not in show_causes: return
 	# De-dup: merge damage within 400ms for same enemy+cause to reduce visual noise
 	# A spell hits a whole crowd at once, and burn and poison tick on every enemy
@@ -2670,7 +2709,12 @@ func update_combat(delta: float):
 				hit_shake=maxf(hit_shake,.04)
 				if shot.bounce>0:
 					var target=nearest_enemy(shot.node.position,12,shot.hit)
-					if not target.is_empty(): shot.velocity=(enemy_center(target)-shot.node.position).normalized()*stat("projectileSpeed");shot.bounce-=1;break
+					if not target.is_empty():
+						if shot.get("electric",false):
+							CombatInk.beam(self,center,enemy_center(target),Color("8cfaff"),true,1.2)
+						shot.velocity=(enemy_center(target)-shot.node.position).normalized()*stat("projectileSpeed")
+						shot.bounce-=1
+						break
 				shot.pierce-=1
 				if shot.pierce<0 and not shot.return: shot.life=0;break
 	var skills_start=Time.get_ticks_usec() if profile_crowd else 0
@@ -3051,7 +3095,7 @@ func _process(delta: float):
 			effect.node.scale=Vector3.ONE
 			effect.node.advance(delta)
 		elif effect.has("bubble_enemy"):
-			if not effect.bubble_enemy.dead and is_instance_valid(effect.bubble_enemy.node): effect.node.position=enemy_center(effect.bubble_enemy)
+			if not effect.bubble_enemy.dead and is_instance_valid(effect.bubble_enemy.node): effect.node.position=enemy_center(effect.bubble_enemy);effect.node.rotation.y+=delta*4.
 			else: effect.life=0
 			effect.velocity=Vector3.ZERO;effect.node.scale=Vector3.ONE
 		elif effect.get("meteor",false): effect.node.scale=Vector3.ONE*6

@@ -26,6 +26,41 @@ const PAIRS={
 }
 const SPELL_NAMES={"inferno":"Inferno Halo","thunderstorm":"Storm Crown","blackhole":"Void Orb","tornado":"Twister Totem"}
 
+# Resolve once at launch. Only the named weapons fuse, not alternate skins with
+# the same archetype. A fusion never schedules a second cast.
+const PARTNER={"tornado":"flame","bubble":"lightning","shotgun":"ice","saw":"poison","meteor":"blackhole"}
+
+static func paired(g,id: String) -> bool:
+	if not PARTNER.has(id): return false
+	for weapon in g.equipped:
+		if weapon.id==PARTNER[id]: return true
+	return false
+
+static func meteor_well(g,origin: Vector3,reach: float) -> Dictionary:
+	for spell in g.skills:
+		if spell.kind!="blackhole" or spell.visual_only or spell.weapon_id!="blackhole" or spell.life<=0: continue
+		var point: Vector3=spell.node.position
+		if origin.distance_to(point)>reach or not g.target_visible(origin,point+Vector3.UP): continue
+		for enemy in g.enemies_near(point,spell.radius):
+			if not enemy.dead and point.distance_to(g.melee_contact(enemy,point))<=spell.radius:
+				return spell
+	return {}
+
+# The frozen target breaks on the first pellet. Send up to three splinters
+# straight to nearby enemies without recursively generating more pellet hits.
+static func shatter(g,enemy: Dictionary,damage: float):
+	enemy.freeze=0.
+	var at: Vector3=g.enemy_center(enemy)
+	var spark=CombatInk.star(g,at,2.1,Color("79f4ff"),7.,.28)
+	if spark!=null: spark.shards(Color("c3faff"),8,6.)
+	var excluded=[enemy.net_id]
+	for i in range(3):
+		var other=g.nearest_enemy(at,5.,excluded)
+		if other.is_empty(): break
+		excluded.append(other.net_id)
+		CombatInk.beam(g,at,g.enemy_center(other),Color("85efff"),false,.65)
+		g.hurt_enemy(other,damage*.6,"shard","shotgun")
+
 static func carried(g,strain: String) -> bool:
 	return MutationBook.strains_owned(g).has(strain)
 
@@ -73,7 +108,11 @@ static func fired(g,kind: String,strain: String):
 
 # A spell damaged one enemy (casts that deal damage only, never teammates' visuals).
 static func on_hit(g,spell: Dictionary,enemy: Dictionary):
-	if g.mutations.is_empty() or enemy.dead: return
+	if enemy.dead: return
+	if spell.get("fiery",false):
+		g.set_damage_status(enemy,"fire",6.,g.coop.local_id)
+		enemy.status_time=4.
+	if g.mutations.is_empty(): return
 	var kind=str(spell.kind)
 	if kind=="inferno" and on(g,kind,"ember"):
 		# The halo alone leaves a burn of 3; Firestorm leaves twice that, plus the

@@ -1062,13 +1062,19 @@ func receive(sender: int,message):
 				if not is_finite(damage): return
 				enemy.hit_owner=sender
 				var cause=str(message.get("cause","hit"))
-				if cause not in ["hit","crit","melee","slam","explosion","fire","poison","ice","sonic","thorn","aura","lightning","meteor","burrow","stomp","burn","gravity","bloom","stun","blind"]: cause="hit"
+				if cause not in ["shard","hit","crit","melee","slam","explosion","fire","poison","ice","sonic","thorn","aura","lightning","meteor","burrow","stomp","burn","gravity","bloom","stun","blind"]: cause="hit"
 				game.hurt_enemy(enemy,damage,cause,str(message.get("mechanic","")));remote_hits+=1
 				enemy.erase("hit_owner");enemy.status_owner=sender
 				if not enemy.dead:
 					var owned_ids=state.get("weapons",[]).map(func(w):return str(w.id))
 					var mechanic=str(message.get("mechanic",""))
 					if owned_ids.has(mechanic):
+						if SpellSynergy.PARTNER.has(mechanic) and owned_ids.has(SpellSynergy.PARTNER[mechanic]):
+							match mechanic:
+								"tornado": game.set_damage_status(enemy,"fire",6.,sender)
+								"saw": game.set_damage_status(enemy,"poison",9.+float(stats.get("poison",0)),sender)
+								"shotgun":
+									if cause!="shard": enemy.freeze=0.
 						ContentExpansion.payload(enemy,str(ContentExpansion.weapon(mechanic).get("modifiers",{}).get("payload","")))
 						mechanic=ContentExpansion.kind(mechanic)
 						if mechanic=="bubble": enemy.bubble=1.5*float(stats.get("bubbleTime",1));enemy.slow=maxf(enemy.slow,.7)
@@ -1078,7 +1084,7 @@ func receive(sender: int,message):
 							if pull.is_finite() and pull.distance_to(p)<65:
 								enemy.node.move_and_collide((pull-enemy.node.position).normalized()*minf(3,.05 if mechanic=="gravity" else .15+float(stats.get("harpoonPull",0))))
 					enemy.status_time=4;game.set_damage_status(enemy,"fire",float(stats.get("burn",0))+(10 if (mechanic=="flame" or mechanic.contains("fire")) else 0),sender);game.set_damage_status(enemy,"poison",float(stats.get("poison",0))+(9 if mechanic.contains("poison") else 0),sender);enemy.slow=maxf(enemy.slow,float(stats.get("slow",0)) + (.35 if mechanic.contains("ice") else 0))
-					if game.rules.rng.randf()<float(stats.get("freeze",0)): enemy.freeze=1.6
+					if game.rules.rng.randf()<float(stats.get("freeze",0)) or mechanic.contains("ice") and game.rules.rng.randf()<.3: enemy.freeze=.35 if enemy.boss else 1.6
 					if game.rules.rng.randf()<float(stats.get("blind",0)): enemy.blind=3
 					game.update_reaction(enemy,mechanic,damage)
 					if game.rules.rng.randf()<float(stats.get("banana",0)) and game.realm_time>enemy.get("slip_until",-3)+2:
@@ -1479,9 +1485,10 @@ func damage_player(id: int,amount: float,origin: Vector3,sound: String,status: S
 		game.update.rescue_progress.clear()
 		send_to(id,{"type":"damage","amount":amount,"position":array(origin),"sound":sound,"status":status,"threat":threat})
 
-func shot(weapon: String,origin: Vector3,target_position: Vector3,duration: float=.44):
+func shot(weapon: String,origin: Vector3,target_position: Vector3,duration: float=.44,fused: bool=false):
 	if not active: return
 	var message={"type":"shot","weapon":weapon,"origin":array(origin),"target":array(target_position),"actor":local_id,"duration":duration}
+	if fused: message.fused=true
 	if hosting: broadcast(message,false)
 	else: send_to(owner_id,message,false)
 
@@ -1494,7 +1501,7 @@ func show_shot(message: Dictionary):
 	if ContentExpansion.kind(weapon)=="saw": avatars[actor].get_meta("rig").begin_melee(weapon,target_position,duration)
 	else: avatars[actor].get_meta("rig").shot(weapon)
 	if weapon.contains("turret") and turret_models.has(str(actor)+":"+weapon): turret_models[str(actor)+":"+weapon].shoot()
-	game.remote_weapon_effect(weapon,origin,target_position,duration);game.sound.effect("slash" if weapon=="saw" else SkillBook.sound(weapon),origin)
+	game.remote_weapon_effect(weapon,origin,target_position,duration,message.get("fused",false)==true);game.sound.effect("slash" if weapon=="saw" else SkillBook.sound(weapon),origin)
 
 func flower_state() -> PackedFloat32Array:
 	var result=PackedFloat32Array()

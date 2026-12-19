@@ -33,17 +33,18 @@ static func extra(g) -> int:
 static func cast(g,weapon: Dictionary,kind: String,origin: Vector3,target: Dictionary,damage: float) -> bool:
 	if not kind in KINDS: return false
 	var scale=growth(g,weapon)
-	g.coop.shot(weapon.id,origin,g.enemy_center(target),clampf(scale*.1,.07,.44))
+	var fiery=SpellSynergy.paired(g,weapon.id)
+	g.coop.shot(weapon.id,origin,g.enemy_center(target),clampf(scale*.1,.07,.44),fiery)
 	# Rank already widens the area, so damage only grows with the square root of weapon power.
 	damage/=sqrt(maxf(1.0,float(weapon.get("power",1.0))))
-	start(g,kind,origin,target.node.position,scale,damage,str(weapon.id),false,int(weapon.get("rank",1)))
+	start(g,kind,origin,target.node.position,scale,damage,str(weapon.id),false,int(weapon.get("rank",1)),fiery)
 	return true
 
 # A teammate's spell: their scale arrives in the shot's duration field (scale/10).
-static func cast_visual(g,kind: String,origin: Vector3,target: Vector3,duration: float):
-	start(g,kind,origin,target,clampf(duration*10.0,1.0,MAX_SCALE),0.0,kind,true,1)
+static func cast_visual(g,kind: String,origin: Vector3,target: Vector3,duration: float,fiery: bool=false):
+	start(g,kind,origin,target,clampf(duration*10.0,1.0,MAX_SCALE),0.0,kind,true,1,fiery)
 
-static func start(g,kind: String,origin: Vector3,target: Vector3,scale: float,damage: float,weapon_id: String,visual_only: bool,rank: int):
+static func start(g,kind: String,origin: Vector3,target: Vector3,scale: float,damage: float,weapon_id: String,visual_only: bool,rank: int,fiery: bool=false):
 	var spell={"kind":kind,"age":0.0,"scale":scale,"damage":damage,"weapon_id":weapon_id,"visual_only":visual_only,"tick":0.0}
 	match kind:
 		"tornado":
@@ -55,6 +56,9 @@ static func start(g,kind: String,origin: Vector3,target: Vector3,scale: float,da
 				var entry=spell.duplicate();entry.life=3.6;entry.radius=1.7*scale
 				entry.velocity=heading.rotated(Vector3.UP,twist)*6.5;entry.curl=1.1 if i%2==0 else -1.1
 				entry.node=funnel(g,ground(g,origin+heading.rotated(Vector3.UP,twist)*(2.0+scale)),scale)
+				if fiery:
+					entry.fiery=true
+					entry.node.get_child(0).material_override.set_shader_parameter("fiery",true)
 				if i==0: entry.voice=SpellAudio.attach_loop(g,entry.node,"tornado")
 				g.skills.append(entry)
 		"blackhole":
@@ -125,7 +129,7 @@ static func tick(g,delta: float):
 				if hits: SpellSynergy.on_twister(g,spell,p)
 				if fresh:
 					var debris=CombatInk.begin(g,p+Vector3.UP*spell.radius*.6,.4,"trail")
-					if debris!=null: debris.shards(Color("d9cfb8"),3,spell.radius*1.6);debris.fall=-1.0
+					if debris!=null: debris.shards(Color("ff9c26") if spell.get("fiery",false) else Color("d9cfb8"),3,spell.radius*1.6);debris.fall=-1.0
 			"blackhole":
 				var grow=clampf(spell.age/.45,0,1)*(1.0-clampf((.25-spell.life)/.25,0,1)*.8)
 				var disk: Node3D=spell.node.get_child(0);disk.scale=Vector3.ONE*maxf(.05,grow);disk.rotation.y-=delta*3.0

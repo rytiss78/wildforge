@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform vec4 color:source_color=vec4(.72,.18,.15,1.0);
 uniform float fade=1.0;
+uniform bool toxic=false;
 uniform bool splatter=false;
 void fragment(){
  vec2 p=(UV-.5)*2.0;
@@ -14,7 +15,11 @@ void fragment(){
  vec3 ink=color.rgb;
  if(!splatter){
   float edge=smoothstep(.65,.97,abs(p.y));
-  ink=mix(vec3(1.0,.96,.79),vec3(1.0,.31,.035),edge);
+  ink=mix(color.rgb,toxic ? vec3(.05,.52,.025) : vec3(1.0,.31,.035),edge);
+  if(toxic){
+   float vein=sin(p.x*24.+p.y*4.+fade*6.);
+   ink=mix(ink,vec3(.88,1.,.26),smoothstep(.72,1.,vein)*.66);
+  }
   EMISSION=ink*.5*fade;
  }
  ALBEDO=ink;ALPHA=coverage*color.a*fade;

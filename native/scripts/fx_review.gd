@@ -22,8 +22,8 @@ static func step(g: Node3D,frames: int):
 		g.elapsed+=1.0/60.0;g.realm_time+=1.0/60.0;g.update_combat(1.0/60.0);g._process(1.0/60.0)
 		await g.get_tree().process_frame
 
-static func sheet(images: Array,name: String) -> bool:
-	var columns=4;var rows=ceili(images.size()/float(columns))
+static func sheet(images: Array,name: String,columns: int=4) -> bool:
+	var rows=ceili(images.size()/float(columns))
 	var board=Image.create(CELL.x*columns,CELL.y*rows,false,Image.FORMAT_RGBA8);board.fill(Color("101014"))
 	for i in range(images.size()):
 		var image: Image=images[i];image.convert(Image.FORMAT_RGBA8)
@@ -42,6 +42,63 @@ static func total_hp(g: Node3D) -> float:
 	var sum=0.0
 	for enemy in g.enemies: sum+=enemy.hp
 	return sum
+
+# Hold every weapon clock still and pull the trigger once per comparison.
+static func fusions(g,weapons,checks):
+	var images=[]
+	var origin=g.player.position+Vector3.UP*.9
+	for id in ["tornado","bubble","meteor","shotgun","saw"]:
+		for weapon in g.equipped:
+			if is_instance_valid(weapon.get("node")): weapon.node.queue_free()
+		g.equipped.clear()
+		for key in [id,SpellSynergy.PARTNER[id]]:
+			var item=weapons[key].duplicate(true);item.kind="weapon";item.strength=1.
+			g.equip_weapon(item);g.equipped[-1].clock=1e9
+		var partner=g.equipped[1]
+		for paired in [true,false]:
+			if not paired: g.equipped.pop_back()
+			clear_effects(g);g.avatar.finish_melee()
+			for spell in g.skills: spell.node.queue_free()
+			g.skills.clear()
+			for enemy in g.enemies:
+				enemy.node.position=enemy.home;enemy.node.velocity=Vector3.ZERO
+				enemy.fire=0.;enemy.poison=0.;enemy.freeze=0.;enemy.bubble=0.;enemy.status_time=0.
+			await step(g,2)
+			var key=id+("_paired" if paired else "_solo")
+			if id=="shotgun":
+				for enemy in g.enemies: enemy.freeze=2.
+			if id=="meteor" and paired:
+				g.fire(partner,origin)
+				var well=g.skills[0]
+				well.node.position=g.enemies[-1].node.position+Vector3.UP*.15
+			var before=total_hp(g)
+			g.fire(g.equipped[0],origin)
+			match id:
+				"meteor":
+					checks[key]=g.hazards.size()==1 and (g.hazards[0].node.position.distance_to(g.enemies[-1].node.position)<.5)==paired
+					await step(g,39)
+				"tornado":
+					await step(g,30)
+					checks[key]=g.skills.size()==1 and (g.enemies.any(func(e):return e.fire>0)==paired) and total_hp(g)<before
+				"saw":
+					await step(g,16)
+					checks[key]=total_hp(g)<before and g.enemies.any(func(e):return e.poison>0)==paired and g.pools.is_empty()
+				"shotgun","bubble":
+					var fired=g.projectiles.duplicate()
+					var first=g.nearest_enemy(origin,24)
+					for i in range(45):
+						await step(g,1)
+						if total_hp(g)<before: break
+					if id=="shotgun":
+						checks[key]=total_hp(g)<before and (g.enemies.any(func(e):return e.freeze<=0.)==paired)
+					else:
+						images.append(await frame(g))
+						await step(g,18)
+						checks[key]=fired.size()==1 and fired[0].hit.size()==(2 if paired else 1) and first.bubble>0
+			if id!="bubble": images.append(await frame(g))
+		if is_instance_valid(partner.get("node")): partner.node.queue_free()
+	clear_effects(g);g.avatar.finish_melee()
+	checks.fusion_sheet=sheet(images,"fusions",2)
 
 static func run(g: Node3D):
 	if DisplayServer.get_name()=="headless": g.get_tree().quit(1);return
@@ -65,6 +122,7 @@ static func run(g: Node3D):
 	var weapons={}
 	for weapon in g.rules.data.weapons: weapons[weapon.id]=weapon
 	var flights=[];var impacts=[];var checks={}
+	await fusions(g,weapons,checks)
 	for kind in KINDS:
 		for weapon in g.equipped:
 			if is_instance_valid(weapon.get("node")): weapon.node.queue_free()

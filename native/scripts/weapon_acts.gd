@@ -253,7 +253,10 @@ static func shotgun_shot(g,weapon: Dictionary,origin: Vector3,target: Dictionary
 		var node=MeshInstance3D.new();node.mesh=mesh;node.material_override=paint
 		node.scale=Vector3.ONE*0.9
 		var dir=aim.rotated(Vector3.UP,Bargains.spread(g,(i-(n-1)*.5)*fan))
-		shot(g,weapon,"shotgun",node,origin,dir*g.stat("projectileSpeed"),damage*0.6,reach,.12)
+		var pellet=shot(g,weapon,"shotgun",node,origin,dir*g.stat("projectileSpeed"),damage*0.6,reach,.12)
+		if SpellSynergy.paired(g,weapon.id):
+			pellet.shatter=true
+			if pellet.has("trail"): pellet.trail.material_override=ShotFx.tracer_paint(Color("91faff"),1)
 	ShotFx.muzzle(g,origin,aim,"shotgun")
 
 static func harpoon_shot(g,weapon: Dictionary,origin: Vector3,target: Dictionary,damage: float,reach: float):
