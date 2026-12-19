@@ -95,69 +95,64 @@ static func run(game):
 		checks["last_run_capture_"+str(repeat)]=await capture(game,"last-run")
 		var back=game.hud.menu_controls().filter(func(c):return c is Button and c.text=="BACK")
 		if not back.is_empty(): back[0].pressed.emit()
-	await review_wildcasts(game,checks)
+	await review_single_rewards(game,checks)
+	await review_hits(game,checks)
 	print("FEEDBACK_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if not checks.values().has(false) else 1)
 
-static func review_wildcasts(g,checks):
+static func review_single_rewards(g,checks):
 	g.start_run(151)
 	g.set_physics_process(false)
 	g.spawn_clock=1e9
 	g.clear_entities()
-	var book=g.wildcasts
 	for milestone in [2,5,8]:
 		g.level=milestone-1;g.level_choice_cooldown=0;g.xp=g.xp_target
 		g.level_up()
 		for i in range(500):
 			await g.get_tree().process_frame
 			if g.mode=="offer" and g.hud.offer_guard<=0: break
-		checks["draft_"+str(milestone)]=g.mode=="offer" and book.draft.size()==g.offers.size() and not book.draft.is_empty()
-		if not checks["draft_"+str(milestone)]: return
+		checks["offers_"+str(milestone)]=g.mode=="offer" and g.hud.cards.size()==g.offers.size() and not g.offers.is_empty()
+		if not checks["offers_"+str(milestone)]: return
 		var pick=0
-		for i in range(book.draft.size()):
-			var choice=book.draft[i].choice
-			if choice.get("upgrade","")=="relay" or choice.get("trigger","") in ["clock","pack","dash"]: pick=i
+		var labels=g.hud.modal.find_children("*","Label",true,false)
+		checks["simple_"+str(milestone)]=not labels.any(func(l):return l.text.contains("WILDCAST") or l.text.contains("→") or l.text.contains("Pairs with"))
 		g.hud.cards[pick].grab_focus()
-		checks["wild_view_"+str(milestone)]=await capture(g,"wild-"+str(milestone))
+		checks["single_view_"+str(milestone)]=await capture(g,"single-"+str(milestone))
 		checks["fit_"+str(milestone)]=g.hud.cards.all(func(card):
 			var column=card.get_child(0)
 			return column.position.y+column.size.y<=card.size.y)
 		g.hud.cards[pick].pressed.emit()
-		checks["picked_"+str(milestone)]=book.stage()==1+(milestone-2)/3 and g.mode=="playing"
+		checks["picked_"+str(milestone)]=g.mode=="playing"
 		if not checks["picked_"+str(milestone)]: return
-	checks.distinct_links=book.links[0].spell!=book.links[1].spell and book.links[0].trigger!=book.links[1].trigger
-	for i in range(3):
-		g.spawn_enemy(14+i)
-		var enemy=g.enemies[-1]
-		var at=g.player.position+Vector3(i-1,0,-3);at.y=g.world.height_at(at.x,at.z)
-		enemy.node.position=at;enemy.hp=100000;enemy.maxHp=100000;enemy.speed=0.;enemy.damage=0.
-	g.crowd_build()
-	for i in range(3):
-		var link=book.links[i%2]
-		g.elapsed+=9.
-		if link.trigger=="dash": g.dash_cooldown=0.;g.dash()
-		elif link.trigger=="hit":
-			for j in range(10): g.credit_damage(g.equipped[0].id,2.)
-		elif link.trigger=="stride":
-			for j in range(7):
-				g.player.position.x+=4.*(1 if j%2==0 else -1)
-				book.tick(g)
-		else:
-			for j in range(int(book.TRIGGERS[link.trigger][1])): book.charge(link.trigger)
-		book.tick(g)
-		var fired=book.total
-		book.tick(g)
-		checks["cast_"+str(i)]=fired==i+1 and book.total==fired
-		for j in range(225): SkillBook.tick(g,1./60.)
-	checks.relay=book.finish=="relay" and book.links[0].casts+book.links[1].casts==4
-	checks.wild_damage=g.damage_sources.keys().any(func(k):return str(k).begins_with("wildcast:"))
-	g.damage_numbers.clear()
-	for link in book.links:
-		for id in range(3): g.record_damage_number(id,10.,"hit",Vector3.ZERO,"wildcast:"+link.spell)
-	checks.wild_numbers=g.damage_numbers.size()==2 and g.damage_numbers.all(func(d):return d.value==30 and g.hud.card_bar.wildcast_slot(d.weapon_id).has_area())
-	checks.wild_hud=await capture(g,"wild-hud")
-	g.hud.pause_menu()
-	var buttons=g.hud.menu_controls().filter(func(c):return c is Button and c.text=="HERO STATS & EQUIPMENT")
-	if not buttons.is_empty(): buttons[0].pressed.emit()
-	checks.wild_build=g.mode=="build" and await capture(g,"wild-build")
-	g.start_run(152)
-	checks.new_draft=g.wildcasts.stage()==0 and g.wildcasts.total==0
+
+static func review_hits(g,checks):
+	g.start_run(180)
+	g.clear_entities()
+	g.camera_locked=true
+	g.set_physics_process(false)
+	var origin=g.player.position
+	g.camera.position=origin+Vector3(0,3.8,7.8)
+	g.camera.look_at(origin+Vector3(1,.8,0))
+	g.spawn_enemy(3)
+	var enemy=g.enemies[-1]
+	enemy.node.position=origin+Vector3(2.8,0,0)
+	enemy.hp=1000.;enemy.maxHp=1000.
+	var rig=enemy.node.get_meta("rig")
+	g.stats.dodge=0.
+	g.shield_hp=25
+	g.invulnerable=0.
+	var hp=g.hp
+	checks.resting=await capture(g,"before-hit")
+	g.hurt_enemy(enemy,2.,"hit","gun")
+	g.take_damage(5,enemy.node.position)
+	checks.shield_flash=g.avatar.flash_time>0 and g.hp==hp and g.shield_hp==20 and not g.avatar.flash_parts.is_empty()
+	checks.enemy_flash=rig.flash_time>0 and rig.batched!=null and rig.batched.get_shader_parameter("hit_flash")>0.
+	await RenderingServer.frame_post_draw
+	checks.hit_picture=g.get_viewport().get_texture().get_image().save_png("user://feedback-hit.png")==OK
+	await g.get_tree().create_timer(.25).timeout
+	checks.cleared=rig.flash_time==0. and g.avatar.flash_time==0. and g.avatar.flash_parts.is_empty() and rig.batched.get_shader_parameter("hit_flash")==0.
+	g.invulnerable=1.
+	g.take_damage(5)
+	checks.no_false_hit=g.avatar.flash_time==0.
+	g.invulnerable=0.;g.shield_hp=0.
+	g.take_damage(5)
+	checks.life_flash=g.hp<hp and g.avatar.flash_time>0.

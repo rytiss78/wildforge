@@ -347,14 +347,13 @@ static func run(game):
 		for frame in range(4): await game.get_tree().process_frame
 	game.hud.update(0)
 	okay=expect(await capture(game,"evolution-hud"),"evolved weapon HUD capture") and okay
-	# Hallmark: the first rank after an evolution grants the weapon its small
-	# second attack pattern, and the build menu carries the hallmark row.
+	var prior_power=evolving.power
 	var rank_item=evolving.duplicate(true);rank_item.erase("node");rank_item.kind="weapon";rank_item.strength=1.0
 	game.equip_weapon(rank_item)
-	okay=expect(evolving.rank==WeaponEvolution.RANK+1 and not str(evolving.get("hallmark","")).is_empty() and evolving.get("hallmark","")==WeaponEvolution.hallmark_pattern(evolving.id),"the first rank after evolution grants the hallmark") and okay
+	okay=expect(evolving.rank==WeaponEvolution.RANK+1 and not evolving.has("hallmark") and is_equal_approx(evolving.power,prior_power+.3),"rank only increases original attack power") and okay
 	game.hud.build_menu()
-	okay=expect(game.hud.find_children("*","Label",true,false).any(func(node):return node.text.begins_with("HALLMARK")),"the build menu carries the hallmark row") and okay
-	okay=expect(await capture(game,"hallmark-build-menu"),"hallmark build-menu capture") and okay
+	okay=expect(not game.hud.find_children("*","Label",true,false).any(func(node):return node.text.begins_with("HALLMARK")),"no secondary attacks advertised") and okay
+	okay=expect(await capture(game,"ranked-build-menu"),"hallmark build-menu capture") and okay
 	game.hud.close()
 	# Every upgrade draws a stat medallion; a contact sheet shows one per stat and condition.
 	okay=expect(game.rules.data.loot.all(func(item):return not StatGlyphs.resolve(str(item.id)).is_empty()),"every upgrade has a stat medallion") and okay
@@ -380,13 +379,34 @@ static func run(game):
 		item.name=item.title;item.tier=0;item.strength=1;fit_offers.append(item)
 	game.offers=fit_offers;game.hud.show_offers(fit_offers,"level",false)
 	okay=expect(await capture(game,"compatibility"),"ui assertion 91") and okay
-	okay=expect(game.hud.cards[0].find_child("LoadoutBenefit",true,false).text.contains("NO CURRENT BENEFIT") and game.hud.cards[2].find_child("LoadoutBenefit",true,false).text.contains("WORKS WITH"),"ui assertion 92") and okay
+	okay=expect(game.hud.cards[0].find_child("LoadoutBenefit",true,false).text=="No effect right now" and not game.hud.cards[2].find_child("LoadoutBenefit",true,false).visible,"only warn about unusable upgrades") and okay
 	var weapons=[]
 	for id in ["flame","popcorn-repeater","gravity","horn","lightning"]:
 		var item=game.rules.data.weapons.filter(func(w):return w.id==id)[0].duplicate(true)
 		item.kind="weapon";item.tier=2;item.strength=3.5;weapons.append(item)
 	game.offers=weapons;game.hud.show_offers(weapons,"chest",false)
 	okay=expect(await capture(game,"weapons") and game.hud.offer_layout_fits(),"ui assertion 98") and okay
+	for pick in game.hud.cards:
+		okay=expect(not pick.tooltip_text.contains("→") and not pick.tooltip_text.contains("Rank") and not pick.tooltip_text.contains("SYNERGY") and not pick.tooltip_text.contains("WORKS WITH"),"single weapon description") and okay
+	var card_sheet=game.hud.open("CARD ART","All permanent stat cards")
+	var card_grid=GridContainer.new()
+	card_grid.columns=8
+	card_grid.add_theme_constant_override("h_separation",12)
+	card_grid.add_theme_constant_override("v_separation",8)
+	card_sheet.add_child(card_grid)
+	for stat in Loadout.CARDS:
+		var cell=VBoxContainer.new()
+		cell.custom_minimum_size.x=142
+		card_grid.add_child(cell)
+		var art=PowerIcon.new()
+		art.key=stat
+		art.style="card"
+		art.custom_minimum_size=Vector2(142,134)
+		cell.add_child(art)
+		var caption=game.hud.label(Loadout.CARDS[stat].name,16)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(caption)
+	okay=expect(await capture(game,"stat-cards") and card_grid.get_child_count()==Loadout.CARDS.size(),"stat card gallery") and okay
 	var gallery=game.hud.open("POTION ICON REVIEW","Bottle colors match world pickups; badges show the effect")
 	var grid=GridContainer.new();grid.columns=7;gallery.add_child(grid)
 	for kind in PotionBook.TYPES:
@@ -499,7 +519,7 @@ static func results_review(game) -> bool:
 	game.credit_damage("effect:fire",8400.)
 	game.credit_damage("rocket",5250.)
 	game.credit_damage("ice",2100.)
-	game.credit_damage("wildcast:tornado",1300.)
+	game.credit_damage("tornado",1300.)
 	game.credit_damage("effect:pet",890.)
 	game.update.run_damage=17940
 	SpellSynergy.fired(game,"inferno","ember")

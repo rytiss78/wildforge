@@ -36,7 +36,6 @@ func setup(model_name: String):
 	batched.set_shader_parameter("brush",preload("res://assets/illustrated/clover-earth.png"))
 	batched.set_shader_parameter("gloss",.82)
 	mesh_node=MeshInstance3D.new();mesh_node.mesh=species.mesh;mesh_node.material_override=batched;body.add_child(mesh_node)
-	hit_material=StandardMaterial3D.new()
 	var r=float(species.orb_radius)
 	var sphere=SphereMesh.new()
 	sphere.radius=r;sphere.height=r*2;sphere.radial_segments=24;sphere.rings=12

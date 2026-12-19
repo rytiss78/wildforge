@@ -16,7 +16,9 @@ var previous_status=-1
 var hurt=0.0
 var identity=""
 var skin=Color("ffce75")
-var hit_material: StandardMaterial3D
+var flash_time=0.
+var flash_material: StandardMaterial3D
+var flash_parts=[]
 var fire_nodes=[]
 var poison_nodes=[]
 var ice_nodes=[]
@@ -48,7 +50,6 @@ func setup_solid(model_name: String) -> bool:
 		if socket==null:
 			socket=Node3D.new();arm.add_child(socket);socket.position=Vector3(0,-.3,-.2)
 		arm.set_meta("hand",socket)
-	hit_material=ToonArt.paint(skin).duplicate()
 	for i in range(3):
 		var flame=ToonArt.ball(body,Color("ffad61"),Vector3((i-1)*.23,.6+i*.13,-.34),Vector3(.18,.4,.17));flame.visible=false;fire_nodes.append(flame)
 		var droplet=ToonArt.ball(body,Color("9cdc73"),Vector3((i-1)*.27,.8,0),Vector3(.12,.14,.12));droplet.visible=false;poison_nodes.append(droplet)
@@ -185,6 +186,44 @@ func tick_melee(delta: float):
 	reach_glove.global_position=melee.hand.global_position
 	if t>=1: finish_melee()
 
+# Hit feedback uses the render clock, even when distant enemies skip simulation ticks.
+func _ready():
+	set_process(flash_time>0.)
+
+func flash_hit(hero: bool=false):
+	if flash_time>0. or EffectDetail.flashes<=0.: return
+	flash_time=.16 if hero else .13
+	if batched==null:
+		if flash_material==null:
+			flash_material=StandardMaterial3D.new()
+			flash_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			flash_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		flash_material.albedo_color=Color("ff171c") if hero else Color("fff5d5")
+		flash_parts.clear()
+		var surface=solid.model if solid!=null else self
+		for part in surface.find_children("*","MeshInstance3D",true,false):
+			if part.visible and part.material_overlay==null:
+				part.material_overlay=flash_material
+				flash_parts.append(part)
+	paint_hit()
+	set_process(true)
+
+func paint_hit():
+	var alpha=smoothstep(.025,.083,flash_time)*EffectDetail.flashes
+	if batched!=null:
+		batched.set_shader_parameter("hit_flash",alpha)
+	elif alpha>0.:
+		flash_material.albedo_color.a=.82*alpha
+	else:
+		for part in flash_parts:
+			if is_instance_valid(part) and part.material_overlay==flash_material: part.material_overlay=null
+		flash_parts.clear()
+
+func _process(delta: float):
+	flash_time=maxf(0.,flash_time-delta)
+	paint_hit()
+	if flash_time==0.: set_process(false)
+
 func animate(delta: float,movement: Vector3,on_floor: bool=true,slamming: bool=false):
 	clock+=delta
 	attack=maxf(0,attack-delta)
@@ -202,11 +241,6 @@ func animate(delta: float,movement: Vector3,on_floor: bool=true,slamming: bool=f
 		batched.set_shader_parameter("attack",1 if attack>0 else 0)
 		batched.set_shader_parameter("airborne",0 if on_floor else 1)
 		hurt=maxf(0,hurt-delta)
-		# Hit flash
-		if has_meta("flash_timer") and get_meta("flash_timer")>0:
-			var ft=get_meta("flash_timer")
-			set_meta("flash_timer",ft-delta)
-			hit_material.albedo_color=Color.WHITE
 		return
 	var walk=clampf(Vector2(movement.x,movement.z).length()/8,0,1)
 	if illustrated:
@@ -243,7 +277,6 @@ func statuses(fire: bool,poison: bool,frozen: bool,blind: bool):
 	previous_status=mask
 	if illustrated and hurt<=0: illustration.modulate=paint_tint
 	if batched!=null: batched.set_shader_parameter("tint",Vector3(.7,1,.5) if poison else Vector3(.75,1,1.15) if frozen else Vector3.ONE)
-	hit_material.albedo_color=skin.lerp(Color("91d467"),.7) if poison else skin.lerp(Color("b9e9f1"),.6) if frozen else skin
 	for i in range(3):
 		fire_nodes[i].visible=fire
 		fire_nodes[i].scale=Vector3(.18,.28+sin(clock*18+i)*.12,.17)

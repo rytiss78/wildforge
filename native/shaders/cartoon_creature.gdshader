@@ -14,6 +14,7 @@ render_mode cull_back;
 #include "res://shaders/cartoon_creature.gdshaderinc"
 
 uniform vec3 tint = vec3(1.0);
+uniform float hit_flash=0.0;
 uniform float corruption = 0.0;
 uniform float dissolve = 0.0;
 uniform vec3 rim_color = vec3(1.0, 0.85, 0.6);
@@ -84,7 +85,6 @@ void fragment() {
 	}
 	paint *= tint;
 	paint = mix(paint, paint * vec3(0.48, 0.38, 0.57), corruption);
-	paint = mix(paint, vec3(1.0), clamp(hurt * 3.0, 0.0, 0.45));
 	ALBEDO = mix(paint, vec3(0.03, 0.035, 0.05), max(melt, dissolve * 0.75));
 	ROUGHNESS = 1.0;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
@@ -93,6 +93,8 @@ void fragment() {
 	// Alpha below 0.6 marks glowing parts: alien eyes, bulbs and spots.
 	if (glowing) EMISSION += paint * 1.6;
 	EMISSION += vec3(0.32, 0.14, 0.5) * melt * 0.7;
+	ALBEDO=mix(ALBEDO,vec3(1.,.92,.74),hit_flash*.88);
+	EMISSION+=vec3(1.,.96,.89)*hit_flash;
 }
 
 // Three-band cel light (shadow, mid, lit) and a hard toon gloss spot.

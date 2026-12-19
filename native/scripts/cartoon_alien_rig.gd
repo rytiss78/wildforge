@@ -34,7 +34,6 @@ func setup(model_name: String):
 	identity=model_name;skin=COLORS.body
 	body.free();head.free()
 	body=squash;head=squash;add_child(squash)
-	hit_material=paint(COLORS.body)
 	# Body: a squat pear of a blob, with darker spots and a few warts.
 	part(squash,sphere(.5),"body",Vector3(0,.62,0),Vector3(1.25,.95,1.1))
 	for spot in [[Vector3(.42,.78,.18),.11],[Vector3(-.45,.66,.22),.09],[Vector3(.2,.95,.35),.08],[Vector3(-.25,.98,.3),.1],[Vector3(.5,.55,-.1),.07],[Vector3(-.12,.5,.48),.09]]:

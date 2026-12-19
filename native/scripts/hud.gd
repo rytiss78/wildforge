@@ -874,7 +874,6 @@ func update(delta: float):
 			var slot=weapons.slot_rect(str(dn.get("weapon_id",""))) if not str(dn.get("weapon_id","")).is_empty() else Rect2()
 			# Clutch's numbers rise from his own weapon rows (his tiles are hidden).
 			if ClutchPlay.first_person(game) and slot.size!=Vector2.ZERO: slot=clutch_hud.slot_rect(str(dn.weapon_id))
-			if source.begins_with("wildcast:"): slot=card_bar.wildcast_slot(source)
 			if slot.size!=Vector2.ZERO:
 				var top=damage_overlay.get_global_transform().affine_inverse()*Vector2(slot.get_center().x,slot.position.y)
 				if label_size.x>WEAPON_GAP+WeaponBar.TILE.x-22:
@@ -1065,7 +1064,7 @@ func fill_hero_panel(focus_hero: bool=false):
 	starter.add_child(icon)
 	var weapons=game.rules.data.weapons.filter(func(w):return w.id==game.hero.weapon)
 	starter.add_child(label(weapons[0].name if not weapons.is_empty() else "No weapon",16));starter.alignment=BoxContainer.ALIGNMENT_BEGIN
-	icon.tooltip_text=WeaponDetails.describe(game.hero.weapon)
+	icon.tooltip_text=WeaponDetails.summary(game.hero.weapon)
 	if not str(game.hero.weapon).is_empty() and HeroRules.armed(game.hero): bio.add_child(starter)
 	else: starter.queue_free()
 	center.add_child(mustache_row())
@@ -1466,17 +1465,13 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_left=10 if compact else 21;column.offset_right=-10 if compact else -21;column.offset_top=12 if compact else 18;column.offset_bottom=-12 if compact else -18
 	column.mouse_filter=Control.MOUSE_FILTER_IGNORE;column.add_theme_constant_override("separation",5 if compact else 8)
-	var tag="EVOLUTION" if item.kind=="evolution" else "KEY" if item.has("catalyst_for") else item.kind.to_upper()
+	var tag="EVOLUTION" if item.kind=="evolution" else item.kind.to_upper()
 	var rarity=label("%02d    %s   ·   %s" % [index+1,RunRules.RARITIES[item.tier].to_upper(),tag],12 if compact else 15,accent.lightened(.32))
 	rarity.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(rarity)
-	var bonus=game.wildcasts.option(item)
 	var icon_bg=Control.new()
 	icon_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	icon_bg.custom_minimum_size.y=128 if compact else 192
-	if not bonus.is_empty():
-		icon_bg.custom_minimum_size.y=112 if compact else 166
-		if not compact: card.custom_minimum_size.y=538
 	column.add_child(icon_bg)
 	var icon=PowerIcon.new();icon.key=icon_key(item);icon.weapon_icon=item.kind in ["weapon","evolution"]
 	if item.kind=="card": icon.style="card"
@@ -1493,51 +1488,26 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	if item.has("deal"): effect_desc=item.terms
 	# Dare and Wild Card (big update MB) list everything a level does.
 	if item.kind=="card" and str(item.stat) in ["curse","chaos"]: effect_desc=" · ".join(item.effects.slice(1 if item.stat=="chaos" else 0).map(func(e):return game.rules.describe(e)))
-	var text=WeaponDetails.describe(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
-	var description=label(text,14 if compact else 18,Color('e3edf2'));description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var text=WeaponDetails.summary(item.id) if item.kind=="weapon" else str(item.text) if item.kind=="evolution" else effect_desc
+	var description=label(text,16 if compact else 20,Color('e3edf2'));description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;description.max_lines_visible=4;description.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;card.tooltip_text=text;description.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	column.add_child(description)
-	var note=item.kind.capitalize()+" · "+str(item.get("family","Weapon"))
-	if item.kind=="weapon":
-		var owned=game.equipped.filter(func(w):return w.id==item.id)
-		if not owned.is_empty():
-			note="Equipped: Rank %d → %d" % [owned[0].rank,owned[0].rank+1]
-		elif game.equipped.size()>=RunRules.WEAPON_CAP:
-			note="New weapon — full slot required"
-		else:
-			note="New weapon — fills empty slot"
-		var synergy=SpellSynergy.note_for_spell(game,item.id)
-		if not synergy.is_empty(): note+=" · "+synergy
+	var note=""
 	var useful=true
-	if item.kind=="evolution":
-		var owned=game.equipped.filter(func(w):return w.id==item.weapon_id)
-		note="Rank %d %s + %s card ✓ · evolves once" % [owned[0].rank if not owned.is_empty() else WeaponEvolution.RANK,owned[0].name if not owned.is_empty() else "",WeaponEvolution.form(item.weapon_id).get("catalyst_text","")]
-	elif item.kind!="weapon":
-		var fit=UpgradeFit.describe(game,item);note=fit.text;useful=fit.useful
-		var unlocks=game.equipped.filter(func(w):return w.id==item.get("catalyst_for",""))
-		if not unlocks.is_empty(): note="EVOLUTION KEY · lets %s evolve into %s" % [unlocks[0].name,WeaponEvolution.evolved_name(unlocks[0])];useful=true
-		elif item.kind=="card":
-			var held=int(game.cards.get(str(item.stat),0))
-			note=("Card Lv %d → %d" % [held,held+1]) if held>0 else ("New card · slot %d/%d" % [game.cards.size()+1,Loadout.CARD_SLOTS])
-			useful=true
-	# Keep loadout advice, omit conditions and terms already printed above.
-	if note==text or note.begins_with("HERO BENEFIT · any loadout") and not "\n" in note: note=""
-	elif note.begins_with("WORKS WITH · ") and not "\n" in note:
-		var condition=note.get_slice(" · ",2)
-		if not condition.is_empty() and text.contains(condition): note=note.trim_suffix(" · "+condition)
+	if item.kind=="weapon":
+		if game.equipped.any(func(w):return w.id==item.id): note="Upgrade"
+		elif game.equipped.size()>=RunRules.WEAPON_CAP: note="Replace a weapon"
+	elif item.kind=="evolution": note="Upgrades your weapon"
+	elif item.kind=="card":
+		if game.cards.has(str(item.stat)): note="Upgrade"
+	else:
+		useful=UpgradeFit.describe(game,item).useful
+		if not useful: note="No effect right now"
 	var footer=label(note,12 if compact else 15,Color("98d7bb") if useful else Color("ffaa89"))
 	footer.name="LoadoutBenefit";footer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;footer.custom_minimum_size.y=34 if compact else 44
 	footer.max_lines_visible=4;footer.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	column.add_child(footer);card.tooltip_text+="\n"+note
-	if not bonus.is_empty():
-		var ink=SkillBook.COLORS.get(bonus.get("spell",""),ThemeTokens.STAR_GOLD)
-		var caption=game.wildcasts.title(bonus)
-		if bonus.has("upgrade"): caption+=" · "+game.wildcasts.FINISH[bonus.upgrade][1]
-		var line=label(caption,14 if compact else 17,ink.lightened(.24))
-		line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		line.custom_minimum_size.y=42 if compact else 54
-		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		column.add_child(line)
-		card.tooltip_text+="\nWildcast · "+caption
+	footer.visible=not note.is_empty()
+	column.add_child(footer)
+	if footer.visible: card.tooltip_text+="\n"+note
 	# Hover scale-up via tween
 	card.mouse_entered.connect(func():
 		if game.input_kind!="xbox": card.grab_focus()
@@ -1558,43 +1528,22 @@ func preview_offer(item: Dictionary):
 	if signature==preview_id: return
 	preview_id=signature
 	for child in offer_detail.get_children(): offer_detail.remove_child(child);child.queue_free()
-	var bonus=game.wildcasts.option(item)
-	var pairing=""
-	var heading="SELECTED  ·  "+item.name
-	if bonus.has("spell"):
-		var strains=SpellSynergy.PAIRS[bonus.spell].keys().map(func(s):return MutationBook.STRAINS[s].name)
-		pairing+="    +    "+game.wildcasts.ACTION[bonus.spell]+"    ·    Pairs with "+" / ".join(strains)
-	var sel=label(heading,16 if not bonus.is_empty() else 18,ThemeTokens.MENU_TEXT);sel.add_theme_font_override("font",DISPLAY_FONT);offer_detail.add_child(sel)
-	var comparison=""
+	offer_detail.add_child(label("Selected   ·   "+item.name,19,ThemeTokens.STAR_GOLD))
+	var detail=""
 	if item.kind=="weapon":
-		var owned=game.equipped.filter(func(w):return w.id==item.id)
-		var before=float(owned[0].power) if not owned.is_empty() else 0.0
-		var after=before+item.strength*.3 if before>0 else item.strength
-		comparison="Weapon power %.2f → %.2f  ·  " % [before,after]+("Upgrades your equipped weapon" if before>0 else "Uses one weapon slot")+"  ·  "+WeaponDetails.describe(item.id)
-	elif item.kind=="evolution":
-		var owned=game.equipped.filter(func(w):return w.id==item.weapon_id)
-		var before=float(owned[0].power) if not owned.is_empty() else 0.0
-		comparison="Weapon power %.2f → %.2f  ·  %s  ·  Keeps its rank and slot" % [before,before*float(WeaponEvolution.form(item.weapon_id).get("power",1)),item.text]
-	else:
-		var candidate=game.stats.duplicate(true);game.rules.apply_effects(candidate,item.get("effects",[]))
-		var effects=item.get("effects",[])
-		var effect={} if effects.is_empty() else effects[0]
-		var source=game.rules.loot_by_id.get(item.id,{})
-		comparison=game.rules.describe(effect) if effect else ""
-		comparison+=" · "+UpgradeFit.describe(game,item).text
-		if effect and not str(effect.key).begins_with("augment-") and not str(effect.key).begins_with("mut:"): comparison+="  ·  Current %s → %s" % [snappedf(game.stats.get(effect.key,0),.01),snappedf(candidate.get(effect.key,0),.01)]
-		if not source.is_empty() and item.tier>0 and source.has("effects") and source.effects.size()>0: comparison+="  ·  Common version: "+game.rules.describe(source.effects[0])
-	if item.has("deal"): comparison=item.terms+"    "+Bargains.preview(game,item.deal)
-	var detail=label(comparison+pairing,16,ThemeTokens.MENU_MUTED);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;offer_detail.add_child(detail)
+		var held=game.equipped.filter(func(w):return w.id==item.id)
+		if not held.is_empty(): detail="+%d%% weapon power" % roundi(30.*float(item.get("strength",1))/maxf(.01,held[0].power))
+		else: detail="Replaces a weapon" if game.equipped.size()>=RunRules.WEAPON_CAP else "Uses one weapon slot"
+	elif item.has("deal"): detail=Bargains.preview(game,item.deal)
+	elif item.kind=="card": detail="Improves your card" if game.cards.has(item.stat) else "Uses one card slot"
+	elif item.kind=="evolution": detail="Keeps your weapon slot"
+	else: detail="Applies to your hero" if UpgradeFit.describe(game,item).useful else "No effect right now"
+	offer_detail.add_child(label(detail,17,ThemeTokens.MENU_MUTED))
 
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
 	offer_guard=.8
-	game.wildcasts.prepare(game,source,items)
-	var subtitle="Pick one reward to keep. Reroll to replace the whole selection."
-	if not game.wildcasts.draft.is_empty():
-		subtitle="WILDCAST  ·  Pick a reward and its bonus spell. Triggers near enemies every 5s or as shown. Uses no weapon slot."
-		if game.wildcasts.stage()==2: subtitle="WILDCAST  ·  Upgrade both spells for the rest of this run."
+	var subtitle="Choose one reward."
 	var box=open("LEVEL %d   /   CHOOSE A POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
 	if coop_split: game.coop.publish_reward_options(items,source,game.offer_kind,game.offer_elite)
 	var panel=box.get_parent();panel.position=Vector2(80,83);panel.size=Vector2(1760,914)
@@ -1634,7 +1583,7 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 		paint_button(ban,Color("c0392b"));actions.add_child(ban)  # banish is red
 	if items.any(func(item):return item.kind=="weapon"):
 		actions.add_child(button("Keep my weapons",func():game.skip_offer(),false,"large"))
-	var hints=label("1–5 choose   ·   ← → / D-pad browse   ·   Enter / A confirm   ·   R / Y reroll",14,Color("b5c5cf"));hints.add_theme_color_override("font_color",Color("b5c5cf"));box.add_child(hints)
+	var hints=label("1–5 choose   ·   Arrows / D-pad browse   ·   Enter / A confirm   ·   R / Y reroll",14,Color("b5c5cf"));hints.add_theme_color_override("font_color",Color("b5c5cf"));box.add_child(hints)
 	if not cards.is_empty(): cards[0].grab_focus();preview_offer(items[0])
 	if animate: animate_offers()
 
@@ -1700,11 +1649,11 @@ func chest_reveal(tier: int, progress_value: float):
 	blast.color=Color(0,0,0,0)
 
 func replace_menu(item: Dictionary):
-	var box = open("⚔  WEAPON SLOTS FULL", "Choose a weapon to replace. Your other items stay.")
+	var box = open("⚔  WEAPON SLOTS FULL", "Make room for "+item.name+". Choose what to leave behind.")
 	for i in range(game.equipped.size()):
 		var weapon = game.equipped[i]
-		box.add_child(button("%s ★%d   →   %s" % [weapon.name,weapon.rank,item.name],func(): game.replace_weapon(i,item),true))
-	box.add_child(button("←  CHOOSE ANOTHER",func(): game.mode="offer"; show_offers(game.offers,game.offer_source)))
+		box.add_child(button("Replace "+weapon.name,func(): game.replace_weapon(i,item),true))
+	box.add_child(button("CHOOSE ANOTHER",func(): game.mode="offer"; show_offers(game.offers,game.offer_source)))
 	box.get_child(3).grab_focus()
 
 func report_scroll(box: VBoxContainer) -> VBoxContainer:
@@ -1722,21 +1671,11 @@ func stat_table_row(rows: VBoxContainer, values: Array, heading: bool=false):
 		cell.custom_minimum_size.x=210 if i==0 else 105
 		row.add_child(cell)
 
-func wildcast_rows(rows):
-	var book=game.wildcasts
-	if book.links.is_empty(): return
-	rows.add_child(label("WILDCASTS   ·   "+("Next at level "+str(book.GATES[book.stage()]) if book.finish.is_empty() else book.FINISH[book.finish][0]+" · "+book.FINISH[book.finish][1]),17,ThemeTokens.STAR_GOLD))
-	for link in book.links:
-		var pairs=SpellSynergy.PAIRS[link.spell].keys().map(func(s):return MutationBook.STRAINS[s].name)
-		var text="%s    ·    %.1fs recharge    ·    %d %s    ·    Pairs with %s" % [book.title(link),book.cooldown(link),link.casts,"cast" if link.casts==1 else "casts"," / ".join(pairs)]
-		icon_text_row(rows,link.spell,true,text)
-
 func build_menu(return_to_pause: bool=false,detailed: bool=false):
 	game.mode="build"
 	var box=open("YOUR HERO","Current combat stats and equipment" if not detailed else "Base + Hero + Gear/run + Buffs + Augments = Total")
 	var rows=report_scroll(box)
 	rows.add_child(label("%s · HP %d / %d · Shield %d" % [game.hero.name,game.hp,game.stats.maxHp,game.shield_hp],20))
-	wildcast_rows(rows)
 	if detailed:
 		stat_table_row(rows,["STAT","BASE","HERO","GEAR/RUN","BUFFS","AUGMENTS","TOTAL"],true)
 		for entry in RunReport.stat_rows(game): stat_table_row(rows,[entry.name,snappedf(entry.base,.01),snappedf(entry.hero,.01),snappedf(entry.gear,.01),snappedf(entry.buff,.01),snappedf(entry.augment,.01),snappedf(entry.total,.01)])
@@ -1757,13 +1696,10 @@ func build_menu(return_to_pause: bool=false,detailed: bool=false):
 		if detailed: rows.add_child(label("Power %.1f · Rate %.2f/s · Reach %.1fm" % [power,rate,reach],16))
 		if detailed:
 			var detail=label(WeaponDetails.describe(weapon.id),14);detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(detail)
-		var recipe=WeaponEvolution.recipe(game,weapon)
+		var recipe=WeaponEvolution.recipe(game,weapon) if detailed else ""
 		if not recipe.is_empty():
 			var evolution=label(recipe,14,WeaponEvolution.GOLD);evolution.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(evolution)
-		var hallmark=str(weapon.get("hallmark",""))
-		if not hallmark.is_empty():
-			var mark=label("HALLMARK · "+WeaponEvolution.hallmark_text(weapon.id),14,Color("9fe7ff"));mark.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;rows.add_child(mark)
-	var synergies=SpellSynergy.lines(game)
+	var synergies=SpellSynergy.lines(game) if detailed else []
 	if not synergies.is_empty():
 		rows.add_child(label("SPELL SYNERGIES",18))
 		for line in synergies:
@@ -1824,7 +1760,6 @@ func run_report_rows(rows: VBoxContainer,results: bool=false,ranked: Array=[],ru
 		rows.add_child(label("SURVIVED %02d:%02d · %d BOSS PHASES · %d DAMAGE" % [int(game.elapsed)/60,int(game.elapsed)%60,game.boss_phases_reached,game.update.run_damage],16))
 	if game.coop.active: rows.add_child(label(game.update.party_line(),15))
 	if not results:
-		wildcast_rows(rows)
 		rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
 		ranked=RunReport.ranked_damage(game)
 	var index=0
@@ -1848,7 +1783,6 @@ func run_report_rows(rows: VBoxContainer,results: bool=false,ranked: Array=[],ru
 			RunResults.reveal(bar,minf(.35,index*.07))
 		index+=1
 	if ranked.is_empty(): rows.add_child(label("No damage recorded yet.",16))
-	if results: wildcast_rows(rows)
 	var skills=game.owned.filter(func(item):return item.kind=="skill")
 	if not skills.is_empty(): rows.add_child(label("CHOSEN SKILLS",18))
 	for item in skills: icon_text_row(rows,icon_key(item),false,item.name)

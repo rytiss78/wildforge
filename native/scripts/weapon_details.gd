@@ -45,6 +45,34 @@ const MECHANICS = {
 	"grudge-blade":"Slashes in front and behind, stronger with every kill this run."
 }
 
+# Keep the short offer copy independent of the detailed equipment reference.
+static func summary(id: String) -> String:
+	var weapon=ContentExpansion.weapon(id)
+	if weapon.has("archetype") and weapon.has("description"): return str(weapon.description).get_slice(". ",0).trim_suffix(".")+"."
+	return {
+		"flame":"Burns enemies in a short cone of fire.",
+		"gun":"Fires rapid shots at the nearest enemy.",
+		"shotgun":"Fires a wide spread of pellets.",
+		"rail":"Pierces enemies in a straight line.",
+		"ice":"Chills enemies until they freeze.",
+		"rocket":"Fires homing rockets that explode on impact.",
+		"gravity":"Pulls enemies into a damaging vortex.",
+		"horn":"Blasts enemies back with sound.",
+		"lightning":"Strikes groups of enemies with lightning.",
+		"bubble":"Traps the target in a floating bubble.",
+		"tornado":"Sweeps enemies into a moving tornado.",
+		"inferno":"Sends a ring of fire out from your hero.",
+		"thunderstorm":"Rains lightning on nearby enemies.",
+		"blackhole":"Pulls enemies into an exploding black hole.",
+		"poison":"Throws a flask that leaves a poison cloud.",
+		"saw":"Sweeps a spinning blade through enemies.",
+		"harpoon":"Spears enemies and pulls them closer.",
+		"ghost":"Sends a ghost jumping between enemies.",
+		"boomerang":"Hits enemies on the way out and back.",
+		"flowers":"Plants flowers as you walk.",
+		"bomb":"Drops mines as you move."
+	}.get(id,describe(id).get_slice(". ",0).trim_suffix(".")+".")
+
 static func describe(id: String) -> String:
 	var item=ContentExpansion.weapon(id)
 	if item.has("archetype"): return str(item.description)+" "+str(MECHANICS.get(item.archetype,""))

@@ -92,8 +92,9 @@ void fragment(){float melt=0.0;if(dissolve>0.0){vec3 q=dissolve_p*4.0;float n=.5
 		# slight self-light so bodies read brighter than the ground around them.
 		shader.code=shader.code.replace("uniform float dissolve=0.0;","uniform float dissolve=0.0;
 uniform vec3 rim_color=vec3(1.0,.62,.34);
+uniform float hit_flash=0.0;
 uniform float rim_strength=1.8;")
-		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}","ROUGHNESS=1.0;SPECULAR=0.0;float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),1.8);EMISSION+=(rim_color*rim*rim_strength+ALBEDO*.22)*(1.0-dissolve);}")
+		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}","ROUGHNESS=1.0;SPECULAR=0.0;float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),1.8);EMISSION+=(rim_color*rim*rim_strength+ALBEDO*.22)*(1.0-dissolve);ALBEDO=mix(ALBEDO,vec3(1.,.92,.74),hit_flash*.88);EMISSION+=vec3(.82,.76,.63)*hit_flash;}")
 	if not animated:
 		shader.code=shader.code.replace("void vertex(){","varying vec3 world_position;void vertex(){world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;if(!glacier && COLOR.g>COLOR.r*1.04 && VERTEX.y>2.0){VERTEX.x+=sin(TIME*1.3+VERTEX.z*.2)*.05;}")
 		shader.code=shader.code.replace("void fragment(){", "void fragment(){"+sightline_cutaway("world_position"))

@@ -36,24 +36,181 @@ static func tone_of(stat: String) -> Color:
 
 # --- cards -----------------------------------------------------------------
 static func draw_card(ci: CanvasItem,stat: String,c: Vector2,r: float,tier_color: Color=Color.TRANSPARENT):
-	var tone=tone_of(stat);var frame=tone if tier_color==Color.TRANSPARENT else tier_color
-	var half=Vector2(r*.72,r*.98);var rect=Rect2(c-half,half*2)
-	var back=StyleBoxFlat.new();back.bg_color=INK;back.set_corner_radius_all(int(r*.16));ci.draw_style_box(back,rect.grow(maxf(1.5,r*.06)))
-	var face=StyleBoxFlat.new();face.bg_color=PAPER;face.set_corner_radius_all(int(r*.14));face.border_color=frame;face.set_border_width_all(maxi(2,int(r*.09)))
-	ci.draw_style_box(face,rect)
-	var inner=rect.grow(-r*.2);var plate=StyleBoxFlat.new();plate.bg_color=tone.darkened(.45);plate.set_corner_radius_all(int(r*.1))
-	ci.draw_style_box(plate,inner)
-	for i in range(12):
-		var direction=Vector2.from_angle(i*TAU/12)
-		ci.draw_line(c+direction*r*.31,c+direction*r*(.61 if i%3==0 else .49),Color("b0763f"),maxf(1,r*.035))
-	ci.draw_circle(c,r*.465,Color("dca857"))
-	ci.draw_circle(c,r*.415,tone.darkened(.59))
-	ci.draw_arc(c,r*.385,PI,PI*1.6,14,Color("ffe7aa"),maxf(1,r*.026),true)
-	var entry=StatGlyphs.STATS.get(stat,["arcane","star"])
-	StatGlyphs.glyph(ci,entry[1],c,r*.32,Color("fff4dc"))
-	# Corner pips like a playing card.
-	for corner in [rect.position+Vector2(r*.2,r*.2),rect.end-Vector2(r*.2,r*.2)]:
-		ci.draw_colored_polygon(PackedVector2Array([corner+Vector2(0,-r*.11),corner+Vector2(r*.08,0),corner+Vector2(0,r*.11),corner+Vector2(-r*.08,0)]),frame)
+	# One large illustration per card. The same geometry scales down to the HUD.
+	var tone=tone_of(stat)
+	var frame=tone if tier_color==Color.TRANSPARENT else tier_color
+	var half=Vector2(.81,.985)*r
+	var rect=Rect2(c-half,half*2)
+	var plate=StyleBoxFlat.new()
+	plate.set_corner_radius_all(roundi(r*.17))
+	plate.bg_color=INK
+	ci.draw_style_box(plate,rect.grow(maxf(1.,.04*r)))
+	plate=plate.duplicate()
+	plate.bg_color=Color("102339").lerp(tone,.14)
+	plate.border_color=frame.lightened(.16)
+	plate.set_border_width_all(maxi(1,roundi(.05*r)))
+	ci.draw_style_box(plate,rect)
+	facet(ci,c,r,Color(tone,.17),[-.76,-.8,-.64,-.93,.62,-.93,.75,-.79,.75,-.45,-.75,.4])
+	for sign_y in [-1,1]:
+		var tip=c+Vector2(0,sign_y*r*.83)
+		StatGlyphs.star(ci,tip,r*.085,4,.5,PAPER)
+		for side in [-1,1]:
+			ci.draw_line(tip+Vector2(side*r*.15,0),tip+Vector2(side*r*.56,0),Color(frame,.7),maxf(1,r*.029),true)
+	card_picture(ci,stat,c,r*.695,tone)
+
+static func card_picture(ci: CanvasItem,stat: String,c: Vector2,r: float,tone: Color):
+	var gold=Color("ffbf46")
+	var light=Color("fff1ba")
+	var ice=Color("89ebff")
+	var dark=Color("102137")
+	var red=Color("ff516a")
+	var mint=Color("60eda4")
+	var violet=Color("cba2ff")
+	var w=maxf(1.,r*.075)
+	match stat:
+		"damage","rate","speed":
+			draw_action(ci,c,r,stat,tone.lightened(.15))
+		"maxHp","regen","lifesteal":
+			StatGlyphs.heart(ci,c,r*.95,Color("9d193a"))
+			StatGlyphs.heart(ci,c-Vector2(0,.085)*r,r*.86,red)
+			ci.draw_arc(c+Vector2(-.37,-.31)*r,r*.26,PI,PI*1.52,10,Color("ffbfac"),r*.095,true)
+			if stat=="lifesteal":
+				for side in [-1,1]:
+					facet(ci,c,r,light,[side*.67,-.31,side*.26,-.32,side*.38,.44])
+				ci.draw_circle(c+Vector2(.44,.62)*r,r*.145,red)
+			else:
+				StatGlyphs.plus(ci,c,r*.33,light)
+				if stat=="regen":
+					ci.draw_arc(c,r*.93,-.7,PI,25,mint,r*.105,true)
+					StatGlyphs.arrow(ci,c+Vector2(.88,-.43)*r,r*.37,Vector2(.4,.9),mint)
+		"armor","shield":
+			if stat=="shield":
+				ci.draw_circle(c,r*.94,Color("387dce"))
+				ci.draw_circle(c,r*.8,Color("1a486c"))
+				ci.draw_arc(c,r*.9,PI*.96,PI*1.68,22,ice,w*1.55,true)
+				StatGlyphs.star(ci,c+Vector2(.52,-.65)*r,r*.32,4,.3,light)
+			var size=r*(.61 if stat=="shield" else .97)
+			facet(ci,c,size,light,[-.83,-.59,0,-.94,.83,-.59,.66,.31,0,.98,-.66,.31])
+			facet(ci,c,size,Color("437bb5"),[-.69,-.51,0,-.8,.69,-.51,.53,.26,0,.78,-.53,.26])
+			facet(ci,c,size,ice,[-.69,-.51,0,-.8,0,.78,-.53,.26])
+			StatGlyphs.star(ci,c,size*.36,4,.46,gold)
+		"crit","range":
+			for rad in [.87,.53,.2]: ci.draw_circle(c,r*rad,red if rad!=.53 else light)
+			if stat=="crit":
+				ci.draw_circle(c,r*.63,dark)
+				facet(ci,c,r,light,[-1.,0,-.56,-.39,0,-.49,.56,-.39,1.,0,.56,.39,0,.49,-.56,.39])
+				ci.draw_circle(c,r*.42,ice)
+				ci.draw_circle(c,r*.255,dark)
+				ci.draw_circle(c+Vector2(.12,-.15)*r,r*.105,Color.WHITE)
+			else:
+				for i in range(4):
+					var d=Vector2.from_angle(i*PI*.5)
+					ci.draw_line(c+d*r*.42,c+d*r,ice,w*1.5,true)
+		"critPower","bossDamage","knockback":
+			StatGlyphs.star(ci,c,r,9,.59,Color("f45a37"))
+			var symbol={"critPower":"fist","bossDamage":"crown","knockback":"push"}[stat]
+			StatGlyphs.glyph(ci,symbol,c+Vector2(0,.08)*r,r*.78,dark)
+			StatGlyphs.glyph(ci,symbol,c,r*.74,gold if stat=="bossDamage" else light)
+			if stat=="bossDamage": ci.draw_circle(c+Vector2(0,.27)*r,r*.12,red)
+		"projectileSpeed","multishot","ricochet":
+			if stat=="ricochet":
+				ci.draw_line(c+Vector2(-.84,-.61)*r,c+Vector2(-.15,.62)*r,gold,w*2,true)
+				ci.draw_line(c+Vector2(-.15,.62)*r,c+Vector2(.57,-.41)*r,light,w*2,true)
+				ci.draw_line(c+Vector2(-.8,.8)*r,c+Vector2(.8,.8)*r,ice,w*2,true)
+				ci.draw_circle(c+Vector2(.62,-.54)*r,.29*r,gold)
+				StatGlyphs.star(ci,c+Vector2(-.15,.6)*r,.29*r,5,.36,Color.WHITE)
+			else:
+				for i in ([-1,0,1] if stat=="multishot" else [0]):
+					var d=Vector2.from_angle(-.55+i*.72)
+					var at=c+d*r*.42
+					for j in [-1,0,1]:
+						var off=d.orthogonal()*j*r*.11
+						ci.draw_line(at+off-d*r*(1.22 if j==0 else .92),at+off,gold if j==0 else red,w*.83,true)
+					ci.draw_line(at-d*r*.28,at+d*r*.24,gold,w*4,true)
+					ci.draw_circle(at+d*r*.25,r*.16,light)
+					ci.draw_line(at-d*r*.1,at+d*r*.21,light,w,true)
+		"coinRadius","goldGain","interest":
+			if stat=="coinRadius":
+				for i in range(3): ci.draw_arc(c,r*.87,2.1*i,2.1*i+1.66,16,ice,w,true)
+				StatGlyphs.coin(ci,c,r*.57)
+			else:
+				for i in range(3):
+					var at=c+Vector2(-.43+i*.42,.23-i*.23)*r
+					ci.draw_circle(at,r*.535,Color("b26723"))
+					StatGlyphs.coin(ci,at-Vector2(0,.06)*r,r*.49)
+				if stat=="interest": StatGlyphs.arrow(ci,c+Vector2(.47,.37)*r,r*.56,Vector2(.7,-.7),mint)
+				else: StatGlyphs.plus(ci,c+Vector2(.47,.43)*r,r*.35,mint)
+		"jumpHeight","dashCooldown","dodge":
+			var direction=Vector2.UP if stat=="jumpHeight" else Vector2.RIGHT
+			if stat=="dashCooldown":
+				ci.draw_circle(c,r*.88,ice)
+				ci.draw_circle(c,r*.73,dark)
+				StatGlyphs.glyph(ci,"bolt",c,r*.7,gold)
+			elif stat=="dodge":
+				for i in [-1,0,1]:
+					var at=c+Vector2(i*.6,0)*r
+					var color=Color(ice,.35+.32*(i+1))
+					ci.draw_circle(at-Vector2(0,.43)*r,r*.22,color)
+					facet(ci,at,r,color,[-.23,.02,0,-.18,.24,.02,.28,.69,-.31,.69])
+			else:
+				for i in range(2): StatGlyphs.arrow(ci,c+Vector2(0,.18-.56*i)*r,r*.62,direction,mint)
+				ci.draw_arc(c+Vector2(0,.42)*r,.67*r,.28,PI-.28,16,gold,w,true)
+		"pickup":
+			StatGlyphs.glyph(ci,"magnet",c+Vector2(0,.15)*r,r*.85,red)
+			for i in [-1,1]: StatGlyphs.coin(ci,c+Vector2(.54*i,-.69)*r,r*.24)
+		"xpGain":
+			# An open book and a star.
+			for side in [-1,1]:
+				facet(ci,c,r,violet,[0,-.34,side*.94,-.55,side*.94,.64,0,.91])
+				facet(ci,c,r,light,[0,-.41,side*.82,-.6,side*.82,.48,0,.73])
+				for i in range(3):
+					var y=-.12+i*.24
+					ci.draw_line(c+Vector2(side*.16,y)*r,c+Vector2(side*.69,y-.14)*r,Color("be8555"),w,true)
+			StatGlyphs.star(ci,c-Vector2(0,.52)*r,.47*r,5,.52,gold)
+		"chaos":
+			facet(ci,c,r,light,[-.84,-.38,0,-.94,.84,-.38,0,.08])
+			facet(ci,c,r,violet,[-.84,-.38,0,.08,0,.93,-.84,.49])
+			facet(ci,c,r,ice,[0,.08,.84,-.38,.84,.49,0,.93])
+			for pos in [Vector2(0,-.41),Vector2(-.26,.39),Vector2(-.6,.01),Vector2(.22,.53),Vector2(.44,.25),Vector2(.65,-.04)]:
+				ci.draw_circle(c+pos*r,r*.105,dark)
+		"size":
+			facet(ci,c,r,violet,[-.8,-.27,-.48,-.73,.46,-.73,.8,-.27,0,.85])
+			facet(ci,c,r,Color("784ac2"),[-.8,-.27,.8,-.27,0,.85])
+			facet(ci,c,r,ice,[-.36,-.27,0,-.72,.35,-.27,0,.85])
+			for side in [-1,1]: StatGlyphs.arrow(ci,c+Vector2(.7*side,.49)*r,r*.4,Vector2(.7*side,.7),gold)
+		"luck":
+			ci.draw_line(c,c+Vector2(.47,.86)*r,Color("35904a"),w*1.6,true)
+			for i in range(4):
+				var d=Vector2.from_angle(PI*.25+i*PI*.5)
+				var at=c+d*r*.56
+				ci.draw_circle(at,r*.38,Color("1aa967"))
+				ci.draw_arc(at,r*.30,PI,PI*1.6,12,mint,w,true)
+				ci.draw_line(c,at,mint,w*.75,true)
+			ci.draw_circle(c,r*.135,gold)
+		"thorns":
+			for i in range(7):
+				var d=Vector2.from_angle(i*TAU/7.)
+				ci.draw_colored_polygon(PackedVector2Array([c+d*r,c+d.rotated(.36)*r*.47,c+d.rotated(-.36)*r*.47]),mint)
+			ci.draw_circle(c,r*.52,Color("24764e"))
+			StatGlyphs.glyph(ci,"shield",c,r*.38,light)
+		"turretDamage":
+			StatGlyphs.glyph(ci,"turret",c+Vector2(-.15,.04)*r,r*.9,ice)
+			ci.draw_rect(Rect2(c+Vector2(-.72,.47)*r,Vector2(1.13,.14)*r),gold)
+			ci.draw_circle(c+Vector2(-.15,.08)*r,.21*r,Color("245575"))
+			StatGlyphs.star(ci,c+Vector2(.67,-.55)*r,r*.36,6,.45,gold)
+		"curse","keyPower":
+			var symbol={"curse":"skull","keyPower":"key"}[stat]
+			var color={"curse":violet,"keyPower":gold}[stat]
+			StatGlyphs.glyph(ci,symbol,c+Vector2(0,.1)*r,r*.89,color.darkened(.56))
+			StatGlyphs.glyph(ci,symbol,c,r*.89,color)
+			StatGlyphs.star(ci,c+Vector2(.52,-.54)*r,r*.28,4,.32,light)
+		"duration":
+			facet(ci,c,r,ice,[-.64,-.76,.64,-.76,.16,0,.64,.76,-.64,.76,-.16,0])
+			facet(ci,c,r,gold,[-.38,-.49,.38,-.49,0,.1])
+			facet(ci,c,r,gold,[-.52,.68,0,.2,.52,.68])
+			for i in [-1,1]: ci.draw_line(c+Vector2(-.73,i*.8)*r,c+Vector2(.73,i*.8)*r,light,w*2,true)
+		_:
+			StatGlyphs.glyph(ci,StatGlyphs.STATS.get(stat,["arcane","star"])[1],c,r*.87,PAPER)
 
 # --- items -----------------------------------------------------------------
 static func draw_item(ci: CanvasItem,key: String,c: Vector2,r: float) -> bool:

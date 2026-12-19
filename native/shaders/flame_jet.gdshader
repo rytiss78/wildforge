@@ -17,14 +17,14 @@ void vertex(){
  VERTEX=axis*reach*u+mix(side,lift,VERTEX.y)*w+lift*u*(.25+.32*pulse)+side*u*.14*sin(seed-TIME*19.+u*12.);
 }
 void fragment(){
- vec2 p=floor(UV*vec2(88.,25.))/vec2(88.,25.);
+ vec2 p=UV;
  float wave=p.x*23.-TIME*29.+seed;
  float edge=abs(p.y+.15*sin(wave))+.15*sin(wave*1.6)+.08*cos(4.*wave+p.y*7.)+pow(p.x,3.)*1.04;
  float hot=edge*.65+p.x*.78;
- vec3 c=mix(vec3(1.,.04,.008),vec3(1.,.29,.012),1.-step(.96,hot));
- c=mix(c,vec3(1.,.77,.06),1.-step(.71,hot));
- c=mix(c,vec3(1.,.98,.65),1.-step(.43,hot));
- c=mix(c,gold?vec3(1.,.65,.04):vec3(.69,.018,.004),step(.79,edge));
+ vec3 c=mix(vec3(1.,.04,.008),vec3(1.,.29,.012),1.-smoothstep(.96-.035,.96+.035,hot));
+ c=mix(c,vec3(1.,.77,.06),1.-smoothstep(.71-.035,.71+.035,hot));
+ c=mix(c,vec3(1.,.98,.65),1.-smoothstep(.43-.035,.43+.035,hot));
+ c=mix(c,gold?vec3(1.,.65,.04):vec3(.69,.018,.004),smoothstep(.765,.815,edge));
  ALBEDO=c;
  ALPHA=(1.-smoothstep(.86,.95,edge))*fade*(.96-.55*p.x);
 }

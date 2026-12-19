@@ -716,7 +716,6 @@ func pose() -> Dictionary:
 	var weapons=[]
 	for weapon in game.equipped:
 		var state={"id":weapon.id,"rank":weapon.rank,"evolved":weapon.get("evolved",false)}
-		if not str(weapon.get("hallmark","")).is_empty(): state.hallmark=weapon.hallmark
 		if weapon.turret and is_instance_valid(weapon.get("node")): state.placement=array(weapon.node.position)
 		weapons.append(state)
 	var build={"weapons":weapons,"skills":game.owned.filter(func(item):return item.kind in ["skill","mutation"]).map(func(item):return str(item.name).left(48))}
@@ -1424,6 +1423,7 @@ func apply_actors(packed,seq: int):
 		if found.is_empty() or found.dead: continue
 		EnemySurface.replicate(found,Vector3(packed[base+6],packed[base+7],packed[base+8]),Vector3(packed[base+9],packed[base+10],packed[base+11]))
 		EclipseCorruption.apply(found,int(packed[base+12+ACTOR_STATUS.size()]))
+		if packed[base+4]<found.hp and found.node.has_meta("rig"): found.node.get_meta("rig").flash_hit()
 		found.hp=packed[base+4];found.maxHp=packed[base+5];replica_snapshot(found,Vector3(packed[base+1],packed[base+2],packed[base+3]))
 		for i in range(ACTOR_STATUS.size()): found[ACTOR_STATUS[i]]=packed[base+12+i]
 		EliteMods.replicate(found)

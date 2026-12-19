@@ -65,7 +65,7 @@ func setup(model_name: String):
 	for material in [paint,ink]: material.set_shader_parameter("size",MODEL_HEIGHT*.4)
 	# Strong colours, little glow: the giant must not wash out to white.
 	ink.set_shader_parameter("width",.016);paint.set_shader_parameter("self_light",.06);paint.set_shader_parameter("rim_strength",.45)
-	batched=paint;hit_material=StandardMaterial3D.new()
+	batched=paint
 	for i in range(2):
 		var hand=Node3D.new();hand.position=HAND_REST[i];floater.add_child(hand);hands.append(hand)
 	for i in range(3): skins.append(i)

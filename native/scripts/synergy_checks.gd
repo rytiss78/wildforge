@@ -78,8 +78,7 @@ static func run(game: Node3D) -> Dictionary:
 	checks.synergy_fire_whirl=twister.burning==0 and whirl.burning>=1 and whirl.seen.has("tornado:ember")
 	var cyclone=cast(game,"tornado",["venom_dash"],120)
 	checks.synergy_toxic_cyclone=cyclone.pools>twister.pools and cyclone.seen.has("tornado:venom")
-	# Cards name the synergy: a mutation card with a spell equipped, and a spell card
-	# with the strain carried; the build menu lists the active ones.
+	# Synergy details live in the detailed equipment view, away from the reward.
 	game.equipped.clear();MutationBook.reset(game)
 	var inferno=game.rules.data.weapons.filter(func(w):return w.id=="inferno")[0].duplicate(true);inferno.kind="weapon";inferno.strength=1.0
 	game.equip_weapon(inferno)
@@ -87,8 +86,8 @@ static func run(game: Node3D) -> Dictionary:
 	MutationBook.take(game,MutationBook.card("ember_kill",1));game.equipped.clear()
 	var offers=[inferno.duplicate(true)];offers[0].tier=1
 	game.offers=offers;game.mode="offer";game.offer_kind="weapon";game.offer_source="level";game.hud.show_offers(offers,"level",false)
-	checks.synergy_spell_card=game.hud.cards[0].tooltip_text.contains("SPELL SYNERGY · Firestorm")
-	game.hud.close();game.equip_weapon(inferno);game.hud.build_menu(true)
+	checks.synergy_spell_card=game.hud.cards[0].tooltip_text==WeaponDetails.summary("inferno") and not game.hud.cards[0].tooltip_text.contains("Firestorm")
+	game.hud.close();game.equip_weapon(inferno);game.hud.build_menu(true,true)
 	checks.synergy_build_menu=game.hud.find_children("*","Label",true,false).any(func(l):return l.text.begins_with("Firestorm · Inferno Halo + Ember"))
 	game.hud.close();game.mode="playing";game.equipped.clear();MutationBook.reset(game);game.clear_entities();game.invulnerable=0.0
 	# Spell sounds: each spell casts its own sound (not a borrowed generic one),

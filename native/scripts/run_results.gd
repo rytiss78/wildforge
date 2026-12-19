@@ -127,15 +127,8 @@ static func highlights(hud,stack,ranked):
 		feature(hud,stack,synergy.spell,synergy.name,"%d activation%s" % [synergy.count,"s" if synergy.count!=1 else ""])
 		wrapped_label(hud,stack,SpellSynergy.SPELL_NAMES[synergy.spell]+"  +  "+MutationBook.STRAINS[synergy.strain].name,18,SOFT)
 	else:
-		var link={}
-		for current in g.wildcasts.links:
-			if current.casts>link.get("casts",0): link=current
-		if not link.is_empty():
-			stack.add_child(hud.label("TOP WILDCAST",19,AQUA))
-			feature(hud,stack,link.spell,SpellSynergy.SPELL_NAMES[link.spell],"%d casts" % link.casts)
-		else:
-			stack.add_child(hud.label("SYNERGY TO TRY",19,AQUA))
-			wrapped_label(hud,stack,"Pair Twister Totem with an Ember mutation to ignite trapped enemies.",19,SOFT)
+		stack.add_child(hud.label("SYNERGY TO TRY",19,AQUA))
+		wrapped_label(hud,stack,"Pair Twister Totem with an Ember mutation to ignite trapped enemies.",19,SOFT)
 
 static func wrapped_label(hud,stack,text,points,color):
 	var line=hud.label(text,points,color)

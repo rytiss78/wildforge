@@ -46,12 +46,7 @@ func refresh():
 			continue
 		var weapon = game.equipped[i]
 		panel.set_meta("weapon_id",weapon.id)
-		panel.tooltip_text = weapon.name+" · Level "+str(weapon.rank)+"\n"+WeaponDetails.describe(weapon.id)
-		var recipe=WeaponEvolution.recipe(game,weapon)
-		if not recipe.is_empty(): panel.tooltip_text+="\n"+recipe
-		var spell_name=SpellSynergy.SPELL_NAMES.get(ContentExpansion.kind(weapon.id),"")
-		for line in SpellSynergy.lines(game):
-			if not spell_name.is_empty() and line.contains(spell_name): panel.tooltip_text+="\n"+line
+		panel.tooltip_text=weapon.name+"\n"+WeaponDetails.summary(weapon.id)
 		var evolved=weapon.get("evolved",false)
 		if weapon.id==selected.get("id",""):
 			panel.add_theme_stylebox_override("panel",tile_style(Color("fff0c9"),.85,3));panel.set_meta("selected_turret",true)

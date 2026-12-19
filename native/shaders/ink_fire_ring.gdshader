@@ -19,7 +19,7 @@ void fragment(){
   ALBEDO=color;EMISSION=color*.5;
   ALPHA=max(rim,trail*.35)*fade;
  } else {
-  float u=floor(UV.x*384.)/384.;float v=floor((1.-UV.y)*28.)/28.;
+  float u=UV.x;float v=1.-UV.y;
   u+=.012*v*sin(v*6.+TIME*9.);
   float tongue=.55+.45*sin(u*6.2832*28.0+TIME*7.0)*sin(u*6.2832*9.0-TIME*3.0);
   float edge=v-tongue;

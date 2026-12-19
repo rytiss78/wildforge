@@ -351,8 +351,8 @@ func preview(item):
 	if item.has("deal"): return item.terms+"\n"+Bargains.preview(game,item.deal)
 	if item.kind=="weapon":
 		var same=game.equipped.filter(func(w):return w.id==item.id)
-		var change="New weapon" if same.is_empty() else "Rank %d → %d    ·    Power %.2f → %.2f" % [same[0].rank,same[0].rank+1,same[0].power,same[0].power+item.strength*.3]
-		return change+"    ·    "+WeaponDetails.describe(item.id)
+		if same.is_empty(): return WeaponDetails.summary(item.id)
+		return "+%d%% weapon power" % roundi(30.*item.strength/maxf(.01,same[0].power))
 	var after=game.stats.duplicate(true)
 	game.rules.apply_effects(after,item.effects)
 	var effect=item.effects[0]

@@ -17,7 +17,7 @@ func _ready():
 	# draw the same strain medallion the skill strip uses.
 	if str(key).begins_with("mutation:"): resized.connect(queue_redraw);return
 	# Stat upgrades draw their own octagonal medallion instead of a picture.
-	if not weapon_icon and not StatGlyphs.resolve(str(key)).is_empty(): drawn_stat=true;resized.connect(queue_redraw);return
+	if style=="card" or not weapon_icon and not StatGlyphs.resolve(str(key)).is_empty(): drawn_stat=true;resized.connect(queue_redraw);return
 	var art=TextureRect.new()
 	art.texture=IllustratedIcons.texture(key,weapon_icon)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -54,7 +54,13 @@ static func draw_mutation(ci: CanvasItem,key: String,c: Vector2,r: float):
 	var tone=MutationBook.STRAINS[definition.strain].color if definition.has("strain") else Color("e6c36a")
 	ci.draw_circle(c,r,ink);ci.draw_circle(c,r*.9,tone.darkened(.45))
 	ci.draw_arc(c,r*.9,0,TAU,48,tone,maxf(2.0,r*.1))
-	if definition.group=="core": glyph(ci,MutationBook.TRIGGERS[definition.trigger].glyph,c,r*.55,light)
+	if definition.group=="core":
+		# Lead with the effect. The small inset shows what triggers it.
+		emblem(ci,definition.strain,c-Vector2(.09,.09)*r,r*.61,tone.lightened(.48))
+		var at=c+Vector2(.54,.56)*r
+		ci.draw_circle(at,r*.43,ink)
+		ci.draw_circle(at,r*.36,tone.darkened(.68))
+		glyph(ci,MutationBook.TRIGGERS[definition.trigger].glyph,at,r*.26,light)
 	elif definition.group=="rule": emblem(ci,definition.strain,c,r*.6,light);ci.draw_arc(c,r*.72,0,TAU,48,Color(tone,.8),maxf(1.0,r*.04))
 	else: starburst(ci,c,r*.62,light,8)
 
@@ -144,4 +150,3 @@ static func color_for(name: String) -> Color:
 	if name in ["goldGain","discount","keyPower","walkGold","hurtGold","interest","coinRadius","potGold"]: return Color("f6d178")
 	if name in ["armor","shield","dodge"]: return Color("81b5de")
 	return Color("a1dccc")
-

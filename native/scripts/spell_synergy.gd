@@ -38,8 +38,6 @@ static func spell_kinds(g) -> Array:
 	for weapon in g.equipped:
 		var kind=ContentExpansion.kind(str(weapon.id))
 		if kind not in kinds: kinds.append(kind)
-	for link in g.wildcasts.links:
-		if link.spell not in kinds: kinds.append(link.spell)
 	return kinds
 
 static func active(g) -> Array:
