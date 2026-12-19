@@ -103,6 +103,7 @@ var pots = []
 var harvestables = []
 var barrels = []  # ExplosiveBarrels
 var pet: Pet
+var starting_treats=0
 # Walking upside down under the island (Underside, October 31).
 var underside:=Underside.new()
 # HeroTricks state: cooldown, a roll or leap in progress, timed stat boosts.
@@ -571,6 +572,7 @@ func start_run(shared_seed: int=-1):
 	shield_delay=0.0;ghost_time=0.0;burrow_time=0.0;knock_velocity=Vector3.ZERO;walking_gold=0.0
 	if is_instance_valid(pet): pet.queue_free()
 	var pet_kind=Pet.chosen(career.data.settings);var eaten=Pet.saved_treats(career.data.settings,pet_kind)
+	starting_treats=eaten
 	pet=Pet.create(self,player,pet_kind,Pet.stage_for(eaten));pet.treats=eaten;pet.facing=avatar
 	gold = 0
 	paid_chests = 0
@@ -1084,7 +1086,7 @@ func record_run(win: bool, abandoned: bool = false):
 		if not recent.has(id) and recent.size()<8: recent.append(id)
 	career.data.recentWeapons=recent
 	journal.finish(self,win or events.get("guardian_defeated",false))
-	career.score({"islands":journal.pages,"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
+	career.score({"combo":hud.combo.best,"islands":journal.pages,"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
 	# Career totals: sum kills and deaths across all runs
 	career.bump("deaths",death_count)
 	# Best run time and max level
@@ -1093,6 +1095,7 @@ func record_run(win: bool, abandoned: bool = false):
 	career.save()
 
 func end_run(win: bool):
+	win=win or events.get("final_defeated",false)
 	Rushes.expire(self)
 	record_run(win)
 	if coop.active and coop.hosting: coop.broadcast({"type":"finish","win":win})

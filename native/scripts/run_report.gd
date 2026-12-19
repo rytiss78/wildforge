@@ -23,8 +23,19 @@ static func source_name(game,key: String) -> String:
 		if MutationBook.STRAINS.has(strain): return MutationBook.STRAINS[strain].name+" mutations"
 	return key.trim_prefix("effect:").replace("_"," ").capitalize()
 
-static func ranked_damage(game) -> Array:
+# Count actual activations, including non-damaging effects like Phoenix Ring.
+static func top_synergy(game) -> Dictionary:
+	var counts=game.mutation_state.get("synergies",{})
+	var best={}
+	for spell in SpellSynergy.PAIRS:
+		for strain in SpellSynergy.PAIRS[spell]:
+			var hits=int(counts.get(spell+":"+strain,0))
+			if hits>best.get("count",0):
+				best={"count":hits,"name":SpellSynergy.PAIRS[spell][strain].name,"spell":spell,"strain":strain}
+	return best
+
+static func ranked_damage(game,sources: Dictionary=game.damage_sources) -> Array:
 	var result=[]
-	for key in game.damage_sources: result.append({"source":key,"name":source_name(game,key),"amount":game.damage_sources[key]})
+	for key in sources: result.append({"source":key,"name":source_name(game,key),"amount":sources[key]})
 	result.sort_custom(func(a,b):return a.amount>b.amount)
 	return result

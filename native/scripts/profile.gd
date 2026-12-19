@@ -11,7 +11,7 @@ const COSMETIC_REWARDS={"WF_WEAPON_MASTERY":"mastery_crown","WF_FORMATION_BREAKE
 func _init(catalog: Dictionary, smoke: bool = false):
 	achievements = catalog.achievements
 	if smoke: file = "user://smoke-career.json"
-	data = {"version":6,"feedback":[],"total":{},"best":{},"unlocked":{},"cosmetics":[],"weaponMastery":{},"recentWeapons":[],"blockDrop":{},"scores":[],"lastRun":{},"settings":{"sfx":0.65,"music":0.45,"voice":0.8,"rumble":true,"genre":"metal","name":"Local hero","lookSensitivity":1.0,"invertLook":false}}
+	data = {"version":6,"feedback":[],"total":{},"best":{},"unlocked":{},"cosmetics":[],"weaponMastery":{},"recentWeapons":[],"blockDrop":{},"scores":[],"runRecords":{},"lastRun":{},"settings":{"sfx":0.65,"music":0.45,"voice":0.8,"rumble":true,"genre":"metal","name":"Local hero","lookSensitivity":1.0,"invertLook":false}}
 	if FileAccess.file_exists(file):
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(file))
 		if saved is Dictionary:
@@ -99,7 +99,18 @@ func score(run: Dictionary):
 	run.score = int(run.kills * 20 + int(run.get("gold",0)) + run.seconds * 2 + run.level * 100 + run.bosses * 750 + run.chests * 150 + (10000 if run.win else 0))
 	run.date = Time.get_datetime_string_from_system()
 	run.player = data.settings.name
+	# Older profiles retain up to 100 scores. Seed these once, then keep
+	# records independently of leaderboard eviction.
+	var records: Dictionary=data.runRecords
+	if records.is_empty():
+		for previous in data.scores+[data.lastRun]:
+			for field in ["score","kills","localDamage"]:
+				records[field]=maxi(records.get(field,0),int(previous.get(field,0)))
+	var before=records.duplicate()
+	for field in ["score","kills","localDamage"]:
+		records[field]=maxi(records.get(field,0),int(run.get(field,0)))
 	data.lastRun=run.duplicate(true)
+	data.lastRun.previousRecords=before
 	# Detailed island pages belong to Last Run. Keep the 100-score table compact.
 	var entry=run.duplicate()
 	entry.erase("islands")

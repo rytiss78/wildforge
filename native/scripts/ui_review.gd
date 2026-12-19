@@ -480,5 +480,61 @@ static func run(game):
 	if chime!=null:
 		okay=expect(chime.save_to_wav("user://achievement-modern.wav")==OK,"ui assertion 142") and okay
 		print("ACHIEVEMENT_SOUND: original-synth length="+str(chime.get_length()))
+	okay=await results_review(game) and okay
 	print("UI_REVIEW_SAVED: "+("OK" if okay else "FAILED"))
 	game.get_tree().quit(0 if okay else 1)
+
+static func results_review(game) -> bool:
+	var settings=game.career.data.settings
+	settings.pet="blip"
+	settings.pet_treats={"blip":3}
+	game.start_run(8431)
+	game.elapsed=335
+	game.level=24
+	game.kills=1342
+	game.kill_types={"Daisybak":1342}
+	game.gold=765
+	game.hud.combo.best=76
+	game.pet.feed()
+	game.credit_damage("effect:fire",8400.)
+	game.credit_damage("rocket",5250.)
+	game.credit_damage("ice",2100.)
+	game.credit_damage("wildcast:tornado",1300.)
+	game.credit_damage("effect:pet",890.)
+	game.update.run_damage=17940
+	SpellSynergy.fired(game,"inferno","ember")
+	for i in range(12): SpellSynergy.fired(game,"tornado","ember")
+	var original_id=game.run_id
+	var count=game.career.data.scores.size()
+	game.end_run(true)
+	game.hud.update(.1)
+	var bar=game.hud.modal.find_child("DamageFill",true,false)
+	var okay=expect(bar!=null and bar.anchor_right==0.,"damage chart begins empty")
+	await game.get_tree().create_timer(1.05).timeout
+	okay=expect(is_equal_approx(bar.anchor_right,8400./17940.) and await capture(game,"victory"),"animated results") and okay
+	var labels=game.hud.modal.find_children("*","Label",true,false).map(func(l):return l.text)
+	okay=expect(labels.has("Fire Whirl") and labels.has("5250 damage") and labels.any(func(t):return t.contains("EVOLVED")),"top weapon excludes fire and most activated synergy wins") and okay
+	okay=expect(game.hud.menu_controls().all(func(b):return game.get_viewport().get_visible_rect().encloses(b.get_global_rect())),"result actions fit") and okay
+	activate(game,"ISLANDS")
+	activate(game,"BACK")
+	activate(game,"Settings")
+	activate(game,"BACK")
+	okay=expect(game.hud.modal.find_children("*","Label",true,false).any(func(l):return l.text=="VICTORY") and game.get_viewport().gui_get_focus_owner().text=="RUN AGAIN","return to victory and focus replay") and okay
+	game.hud.controller_accept()
+	okay=expect(game.mode=="playing" and game.run_id!=original_id and game.career.data.scores.size()==count+1 and game.pet.stage==1,"one-button fresh run keeps evolved pet and single score") and okay
+	game.kills=1342
+	game.kill_types={"Daisybak":1342}
+	game.elapsed=42.
+	game.end_run(false)
+	game.hud.update(.1)
+	await game.get_tree().create_timer(.8).timeout
+	var result=game.career.data.lastRun
+	okay=expect(result.previousRecords.kills==1342 and result.previousRecords.localDamage==17940 and not game.hud.modal.find_children("*","Label",true,false).any(func(l):return l.text.strip_edges()=="NEW"),"ties and lower scores do not earn records") and okay
+	okay=expect(await capture(game,"defeat"),"zero damage defeat") and okay
+	game.coop.active=true
+	game.coop.hosting=false
+	game.hud.pause_menu(true)
+	var replay=game.hud.modal.find_children("*","Button",true,false).filter(func(b):return b.text=="HOST STARTS NEXT RUN")
+	okay=expect(replay.size()==1 and replay[0].disabled and game.get_viewport().gui_get_focus_owner().text=="Stats & equipment","guest cannot restart the host run") and okay
+	game.coop.active=false
+	return okay

@@ -1314,49 +1314,40 @@ func update_party_list():
 		var join=button("%s · %s · %d / 4%s" % [entry.name,entry.address,entry.players," · RUNNING" if entry.playing else ""],func():game.coop.join_lan(entry.address))
 		join.clip_text=true;join.disabled=entry.playing or entry.players>=4;party_list.add_child(join)
 
+const RunResults=preload("res://scripts/run_results.gd")
+var last_result_id=""
+
 func pause_menu(ended: bool = false, win: bool = false):
 	game.mode = "ended" if ended else "paused"
-	var extra=" · Deaths %d" % game.death_count if game.death_count>0 else ""
-	var box = open("YOU WON" if win else "TRY AGAIN" if ended else "PAUSED", "%s · %d coins · %d enemies · best combo x%d · ★ %d%s" % [game.hero.name,game.gold,game.kills,combo.best,game.level,extra])
-	if ended: box.add_child(label(game.update.recap(),15))
-	# At the end of a run the run report sits beside the buttons (user request,
-	# October 25), instead of behind a RUN REPORT button.
 	if ended:
-		var columns=HBoxContainer.new();columns.add_theme_constant_override("separation",28);columns.size_flags_vertical=Control.SIZE_EXPAND_FILL;box.add_child(columns)
-		var actions=VBoxContainer.new();actions.add_theme_constant_override("separation",10);actions.custom_minimum_size.x=430;columns.add_child(actions)
-		var report=VBoxContainer.new();report.size_flags_horizontal=Control.SIZE_EXPAND_FILL;columns.add_child(report)
-		report.add_child(label("RUN REPORT  ·  "+run_report_summary(),17))
-		islands_link(report,game.journal.pages,func():pause_menu(true,win))
-		run_report_rows(report_scroll(report))
-		if game.run_recorded and game.run_active: game.career.bump("run_reports_viewed")
-		box=actions
-	# After a run ends, NEW RUN comes first and takes the focus.
-	if ended: box.add_child(button("↻  NEW RUN",game.start_run,true))
-	if not ended:
-		var columns=HBoxContainer.new()
-		box.add_child(columns)
-		var actions=VBoxContainer.new()
-		actions.custom_minimum_size.x=510
-		actions.add_theme_constant_override("separation",9)
-		columns.add_child(actions)
-		var preview=HeroPortrait.new()
-		preview.custom_minimum_size=Vector2(655,646)
-		columns.add_child(preview)
-		preview.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",0,0,game.hero.id)
-		preview.island.show_pet(game.career.data.settings)
-		box=actions
-		box.add_child(button("▶  CONTINUE",close,true))
-	if not ended and not game.update.downed: box.add_child(button("▦  BLOCK DROP",block_drop_menu))
+		RunResults.show(self,win)
+		return
+	var extra=" · Deaths %d" % game.death_count if game.death_count>0 else ""
+	var box = open("PAUSED", "%s · %d coins · %d enemies · best combo x%d · ★ %d%s" % [game.hero.name,game.gold,game.kills,combo.best,game.level,extra])
+	var columns=HBoxContainer.new()
+	box.add_child(columns)
+	var actions=VBoxContainer.new()
+	actions.custom_minimum_size.x=510
+	actions.add_theme_constant_override("separation",9)
+	columns.add_child(actions)
+	var preview=HeroPortrait.new()
+	preview.custom_minimum_size=Vector2(655,646)
+	columns.add_child(preview)
+	preview.setup(game.hero.model,game.hero.weapon if HeroRules.armed(game.hero) else "",0,0,game.hero.id)
+	preview.island.show_pet(game.career.data.settings)
+	box=actions
+	box.add_child(button("▶  CONTINUE",close,true))
+	if not game.update.downed: box.add_child(button("▦  BLOCK DROP",block_drop_menu))
 	box.add_child(button("HERO STATS & EQUIPMENT",func():build_menu(true)))
-	if not ended: islands_link(box,game.journal.pages,pause_menu)
-	if not ended: box.add_child(button("RUN REPORT",run_report_menu))
-	if not ended: box.add_child(button("↻  NEW RUN",game.start_run))
+	islands_link(box,game.journal.pages,pause_menu)
+	box.add_child(button("RUN REPORT",run_report_menu))
+	box.add_child(button("↻  NEW RUN",game.start_run))
 	box.add_child(button("★  ACHIEVEMENTS",func(): career_menu(false)))
 	box.add_child(button("♛  LOCAL SCORES",func(): career_menu(true)))
 	box.add_child(button("♫  SOUND / CONTROLS",settings_menu))
 	box.add_child(button("←  HEROES",func(): game.record_run(false,true); start_menu()))
 	# No QUIT on the end-of-run screen (user, November 2); the main menu has it.
-	if not ended: box.add_child(button("QUIT",func(): game.record_run(false,true); game.career.save(); game.get_tree().quit()))
+	box.add_child(button("QUIT",func(): game.record_run(false,true); game.career.save(); game.get_tree().quit()))
 	for control in box.get_children():
 		if control is Button and not control.disabled: control.grab_focus();break
 	for control in box.get_children():
@@ -1824,13 +1815,22 @@ func progress_line(parent: Control,ratio: float,colour: Color):
 	fill.anchor_right=clampf(ratio,0.,1.)
 	fill.anchor_bottom=1.
 	track.add_child(fill)
+	return fill
 
-func run_report_rows(rows: VBoxContainer):
-	rows.add_child(label("SURVIVED %02d:%02d · %d BOSS PHASES · %d DAMAGE" % [int(game.elapsed)/60,int(game.elapsed)%60,game.boss_phases_reached,game.update.run_damage],16))
+func run_report_rows(rows: VBoxContainer,results: bool=false,ranked: Array=[],run: Dictionary={}):
+	if results:
+		rows.add_child(label("%d BOSS PHASES    ·    %d DAMAGE" % [game.boss_phases_reached,run.get("localDamage",game.update.run_damage)],18,ThemeTokens.MENU_TEAL))
+	else:
+		rows.add_child(label("SURVIVED %02d:%02d · %d BOSS PHASES · %d DAMAGE" % [int(game.elapsed)/60,int(game.elapsed)%60,game.boss_phases_reached,game.update.run_damage],16))
 	if game.coop.active: rows.add_child(label(game.update.party_line(),15))
-	wildcast_rows(rows)
-	rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
-	var ranked=RunReport.ranked_damage(game)
+	if not results:
+		wildcast_rows(rows)
+		rows.add_child(label("YOUR DAMAGE BY WEAPON / EFFECT",18))
+		ranked=RunReport.ranked_damage(game)
+	var index=0
+	var total=0.
+	if results:
+		for source in ranked: total+=float(source.amount)
 	for entry in ranked:
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
@@ -1839,18 +1839,28 @@ func run_report_rows(rows: VBoxContainer):
 		if not weapon:
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)
 			if not matching.is_empty(): key=matching[0].id
-		icon_text_row(rows,key,weapon,"%s · %d damage" % [entry.name,entry.amount])
-		progress_line(rows,entry.amount/maxf(1,ranked[0].amount),ThemeTokens.MENU_TEAL)
-	rows.add_child(label("CHOSEN SKILLS",18))
-	for item in game.owned:
-		if item.kind=="skill": icon_text_row(rows,icon_key(item),false,item.name)
+		var line=icon_text_row(rows,key,weapon,"%s · %d damage" % [entry.name,entry.amount],entry.source=="effect:pet")
+		var share=entry.amount/maxf(.001,total if results else ranked[0].amount)
+		if results: line.add_child(label("%.1f%%" % (100.*share),19,RunResults.GOLD if index==0 else RunResults.AQUA))
+		var bar=progress_line(rows,share,RunResults.GOLD if results and index==0 else ThemeTokens.MENU_TEAL)
+		if results:
+			bar.name="DamageFill"
+			RunResults.reveal(bar,minf(.35,index*.07))
+		index+=1
+	if ranked.is_empty(): rows.add_child(label("No damage recorded yet.",16))
+	if results: wildcast_rows(rows)
+	var skills=game.owned.filter(func(item):return item.kind=="skill")
+	if not skills.is_empty(): rows.add_child(label("CHOSEN SKILLS",18))
+	for item in skills: icon_text_row(rows,icon_key(item),false,item.name)
 
-	if game.damage_sources.is_empty(): rows.add_child(label("No damage recorded yet.",16))
 	rows.add_child(label("ENEMIES DEFEATED",18))
-	if game.kill_types.is_empty(): rows.add_child(label("No enemies defeated.",16))
+	var defeated=run.get("killTypes",game.kill_types)
+	if defeated.is_empty(): rows.add_child(label("No enemies defeated.",16))
 	else:
-		for key in game.kill_types: rows.add_child(label("%s · %d" % [key,game.kill_types[key]],16))
-	rows.add_child(label("Score: 20×kills + gold + 2×seconds + level/boss/chest/victory bonuses.",14))
+		for key in defeated: rows.add_child(label("%s · %d" % [key,defeated[key]],16))
+	var formula=label("Score includes 20 per kill, 1 per coin, 2 per second and bonuses for levels, bosses, chests and victory.",14)
+	formula.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(formula)
 
 func party_builds_menu():
 	if not game.coop.active: return
@@ -2189,10 +2199,21 @@ func capture_binding(event: InputEvent) -> bool:
 		game.career.dirty=true;game.career.save();hint_device="";bindings_menu(result,key)
 	return true
 
-func icon_text_row(rows: VBoxContainer,key: String,weapon: bool,text: String):
+func icon_text_row(rows: VBoxContainer,key: String,weapon: bool,text: String,pet_icon: bool=false):
 	var row=HBoxContainer.new();rows.add_child(row)
-	var icon=PowerIcon.new();icon.key=key;icon.weapon_icon=weapon;icon.custom_minimum_size=Vector2(50,50);row.add_child(icon)
+	var icon
+	if pet_icon and is_instance_valid(game.pet):
+		icon=PetIcon.new()
+		icon.kind=game.pet.kind
+		icon.stage=game.pet.stage
+	else:
+		icon=PowerIcon.new()
+		icon.key=key
+		icon.weapon_icon=weapon
+	icon.custom_minimum_size=Vector2(50,50)
+	row.add_child(icon)
 	var title=label(text,19);title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(title)
+	return row
 
 func update_skill_strip():
 	skill_strip.visible=not modal.visible and game.run_active

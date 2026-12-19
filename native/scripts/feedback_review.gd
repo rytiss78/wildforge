@@ -82,6 +82,7 @@ static func run(game):
 	game.career.score(poor)
 	var restored=CareerProfile.new(game.rules.data,true)
 	checks.last_run_survives_trim=restored.data.lastRun.id=="recent-poor" and not restored.data.scores.any(func(r):return r.id=="recent-poor")
+	checks.record_persists=restored.data.runRecords.kills==100000 and restored.data.lastRun.previousRecords.kills==100000
 	checks.deaths_persist=restored.data.lastRun.deaths==2 and restored.data.total.deaths==2
 	# Remove the 100 fixture runs again: later exported reviews share this profile,
 	# and a full table of fixtures pushed their runs out (progression `persisted`).
