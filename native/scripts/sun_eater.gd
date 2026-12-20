@@ -70,45 +70,80 @@ func draw_color():
 
 # A rolling swarm uses the height field on open terrain. Return to the regular
 # movement code for walls, knock-ups and spell pulls.
+# Many wheels share the same few metres under a pull. One world query
+# covers their short sweeps for this tick. Any solid or saturated result
+# falls back to the exact ray, including on ledges and around scenery.
+static func clear_sweep(g,p: Vector3,end: Vector3) -> bool:
+	var key=Vector3i((p/5.).floor())
+	var center=Vector3(key)*5.+Vector3.ONE*2.5
+	if end.distance_squared_to(center)>36.: return false
+	if g.swarm_clear.has(key): return g.swarm_clear[key]
+	if g.swarm_probe==null:
+		var sphere=SphereShape3D.new()
+		sphere.radius=6.1
+		g.swarm_probe=PhysicsShapeQueryParameters3D.new()
+		g.swarm_probe.shape=sphere
+		g.swarm_probe.collision_mask=1
+	g.swarm_probe.transform=Transform3D(Basis.IDENTITY,center)
+	var hits=g.get_world_3d().direct_space_state.intersect_shape(g.swarm_probe,12)
+	var clear=hits.size()<12
+	for hit in hits:
+		if not hit.collider.has_meta("terrain"):
+			clear=false
+			break
+	g.swarm_clear[key]=clear
+	return clear
+
 static func roll_ground(g,enemy: Dictionary,target: Vector3,dt: float) -> bool:
 	var actor: CharacterBody3D=enemy.node
 	var p=actor.position
-	if enemy.get("surface_attached",false) or enemy.get("bubble",0)>0 or enemy.get("pull",Vector3.ZERO)!=Vector3.ZERO or enemy.blind>0 or enemy.get("slip_until",0)>g.realm_time: return false
+	if enemy.get("surface_attached",false) or enemy.get("bubble",0)>0 or enemy.blind>0 or enemy.get("slip_until",0)>g.realm_time: return false
 	var toward=target-p
 	if absf(toward.y)>2. and toward.length_squared()<36.: return false
 	toward.y=0.
 	if toward.length_squared()>19600.: return false
 	var aim=toward.normalized()
 	var speed: float=enemy.speed*(1.-minf(.7,enemy.slow))
+	var pull: Vector3=enemy.get("pull",Vector3.ZERO)
 	var step=Vector3.ZERO
 	if enemy.freeze<=0:
 		step=aim*minf(speed*dt,maxf(0.,toward.length()-enemy.radius-.52))
 		var cell=Vector2i(floori(p.x/3),floori(p.z/3))
-		var apart=Vector3.ZERO
-		var seen=0
-		for other in g.crowd.get(cell,[]):
-			if other.net_id==enemy.net_id or other.dead: continue
-			var offset=p-other.node.position
-			offset.y=0.
-			if offset.length_squared()<1.65: apart+=offset.normalized()*(1.29-offset.length())
-			seen+=1
-			if seen>=4: break
-		# Slow behind packed cells rather than stacking on the same spot.
-		var ahead=p+aim*1.6
-		var forward_cell=Vector2i(floori(ahead.x/3),floori(ahead.z/3))
-		if toward.length_squared()>6.25 and g.crowd.get(forward_cell,[]).size()>=7:
-			step*=.08
-		step+=apart.limit_length(1.)*dt*speed
+		# Vortex motion dominates separation while pulled.
+		if pull.is_zero_approx():
+			var apart=Vector3.ZERO
+			var seen=0
+			for other in g.crowd.get(cell,[]):
+				if other.net_id==enemy.net_id or other.dead: continue
+				var offset=p-other.node.position
+				offset.y=0.
+				if offset.length_squared()<1.65: apart+=offset.normalized()*(1.29-offset.length())
+				seen+=1
+				if seen>=4: break
+			# Slow behind packed cells rather than stacking on the same spot.
+			var ahead=p+aim*1.6
+			var forward_cell=Vector2i(floori(ahead.x/3),floori(ahead.z/3))
+			if toward.length_squared()>6.25 and g.crowd.get(forward_cell,[]).size()>=7:
+				step*=.08
+			step+=apart.limit_length(1.)*dt*speed
+	# Sweep the combined displacement. A blocked move leaves the pull for physics.
+	if pull.y!=0.: return false
+	step+=pull*dt
 	var next=p+step
 	var ground=g.world.height_at(next.x,next.z)
 	if absf(ground-p.y)>1.1: return false
 	if next.x*next.x+next.z*next.z>40000. and Vector2(next.x,next.z).length()>g.world.shore_radius(next)-RealmWorld.RIM_START-4.: return false
 	next.y=ground
 	# A solid in the wheel's path needs the same wall walk as other enemies.
-	if not step.is_zero_approx() and not g.target_visible(p+Vector3.UP*.65,next+Vector3.UP*.65+step.normalized()*enemy.radius): return false
-	actor.position=CrowdMover.keep_off(next,target,enemy.radius+.52,enemy.height)
-	actor.velocity=(actor.position-p)/dt
-	if aim.length_squared()>.01: actor.rotation.y=atan2(-aim.x,-aim.z)
+	if not step.is_zero_approx():
+		var end=next+Vector3.UP*.7+step.normalized()*enemy.radius
+		var shared=not g.swarm_groups.is_empty() and g.crowd.get(Vector2i(floori(p.x/3),floori(p.z/3)),[]).size()>12 and absf(ground-p.y)<.45 and clear_sweep(g,p+Vector3.UP*.7,end)
+		if not shared and not g.target_visible(p+Vector3.UP*.65,end-Vector3.UP*.05): return false
+	if pull!=Vector3.ZERO: enemy.pull=Vector3.ZERO
+	next=CrowdMover.keep_off(next,target,enemy.radius+.52,enemy.height)
+	var facing=Basis(Vector3.UP,atan2(-aim.x,-aim.z)) if aim.length_squared()>.01 else actor.basis
+	actor.transform=Transform3D(facing,next)
+	actor.velocity=(next-p)/dt
 	var rig=actor.get_meta("rig")
 	rig.animate(dt,actor.velocity)
 	rig.statuses(enemy.fire>0,enemy.poison>0,enemy.freeze>0,false)

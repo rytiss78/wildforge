@@ -66,6 +66,37 @@ static func run(game: Node3D):
 	checks.reordered_ids=game.enemies.size()==original_count and game.enemies.all(func(e):return not e.dead)
 	game.coop.receive_actor_ids(pages[0],pages[0].seq+1)
 	checks.lost_page_keeps_enemies=game.enemies.all(func(e):return not e.dead)
+	# Count damage from actual well pulses and simultaneous burns in the
+	# large-swarm scheduler. Check every ID as well as the HUD totals.
+	var wheels=game.enemies.filter(func(e):return e.model=="sun_eater")
+	var center=game.player.position+Vector3.RIGHT*12.
+	center.y=game.world.height_at(center.x,center.z)
+	for enemy in game.enemies:
+		if enemy.model!="sun_eater": enemy.node.position=game.player.position+Vector3.LEFT*40.
+	var start_damage=game.update.run_damage
+	var start_party=game.update.party_damage
+	var start_time=game.swarm_time
+	for enemy in wheels:
+		enemy.hp=1000.;enemy.maxHp=1000.
+		enemy.fire=3.;enemy.poison=2.;enemy.status_time=5.;enemy.dot_clock=0.
+		enemy.node.position=center+Vector3.RIGHT*3.
+		enemy.speed=0.
+	game.spawn_clock=9999
+	preload("res://scripts/skill_book.gd").start(game,"blackhole",game.player.position,center,1.,25.,"blackhole",false,1,false)
+	for frame in range(12): game.update_combat(1./30,1./60)
+	var removed=0.
+	var pulled=0
+	var damaged=0
+	for enemy in wheels:
+		removed+=1000.-enemy.hp
+		if enemy.node.position.x<center.x+2.9 and enemy.node.get_meta("rig").last_update>start_time: pulled+=1
+		if enemy.hp<999.: damaged+=1
+	checks.all_pulled=pulled==wheels.size() and wheels.size()>2048
+	checks.all_damaged=damaged==wheels.size()
+	checks.dot_credit=game.damage_sources.get("effect:poison",0)>0 and game.damage_sources.get("effect:fire",0)>0
+	checks.well_credit=is_equal_approx(float(game.damage_sources.get("blackhole",0)),2.*wheels.size())
+	checks.hit_totals=is_equal_approx(removed,game.update.run_damage-start_damage) and is_equal_approx(removed,game.update.party_damage-start_party)
+	print("Swarm damage ",removed," credited ",game.update.run_damage-start_damage," sources ",game.damage_sources," pulled ",pulled," of ",wheels.size())
 	game.clear_entities();game.events.clear();game.realm_time=0.;game.spawn_clock=99999;game.formation_clock=99999
 	# Real capsule movement against a wall with a group, rather than a mock steering check.
 	game.player.position=Vector3(0,game.world.height_at(0,0)+.3,-12)

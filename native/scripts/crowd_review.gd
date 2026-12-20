@@ -85,6 +85,9 @@ static func run(game):
 	# Share of monster steps moved by the script-side CrowdMover instead of a physics sweep.
 	result.glide_share=snappedf(float(CrowdMover.glided)/maxf(1.0,float(CrowdMover.glided+CrowdMover.slid)),.01)
 	result.sections={}
+	result.mean_ms={}
 	for key in game.crowd_sections:
-		var values=game.crowd_sections[key];values.sort();result.sections[key]=values[int(values.size()*.95)]
+		var values=game.crowd_sections[key]
+		result.mean_ms[key]=values.reduce(func(a,b):return a+b,0.)/values.size()
+		values.sort();result.sections[key]=values[int(values.size()*.95)]
 	print("CROWD_REVIEW "+JSON.stringify(result));game.get_tree().quit(0 if saved and (wheels==2000 if eclipse else count>=120) else 1)

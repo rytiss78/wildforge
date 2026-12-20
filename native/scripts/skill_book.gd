@@ -70,11 +70,23 @@ static func start(g,kind: String,origin: Vector3,target: Vector3,scale: float,da
 		"thunderstorm":
 			var count=mini(18,3+int(rank/3)+2*(0 if visual_only else extra(g)))
 			var points=[]
-			var near=g.enemies_near(origin,26.0).filter(func(e):return not e.dead and e.node.position.distance_to(origin)<26.0)
-			near.sort_custom(func(a,b):return a.node.position.distance_squared_to(target)<b.node.position.distance_squared_to(target))
-			for i in range(count):
-				if i<near.size() and not visual_only: points.append(near[i].node.position)
-				else: points.append(target+Vector3.RIGHT.rotated(Vector3.UP,i*2.39996)*(2.0+i*.9)*scale)
+			# Keep only the nearest strike positions. A full crowd sort compared
+			# the same world positions thousands of times for a handful of bolts.
+			var distances=PackedFloat64Array()
+			if not visual_only:
+				for enemy in g.enemies_near(origin,26.0):
+					var p: Vector3=enemy.node.position
+					if enemy.dead or p.distance_squared_to(origin)>=676.: continue
+					var d=p.distance_squared_to(target)
+					if points.size()==count and d>=distances[-1]: continue
+					var slot=distances.bsearch(d,false)
+					distances.insert(slot,d)
+					points.insert(slot,p)
+					if points.size()>count:
+						points.pop_back()
+						distances.resize(count)
+			for i in range(points.size(),count):
+				points.append(target+Vector3.RIGHT.rotated(Vector3.UP,i*2.39996)*(2.0+i*.9)*scale)
 			var entry=spell.duplicate();entry.life=count*.07+.3;entry.radius=2.2*scale;entry.points=points;entry.next=0
 			entry.node=Node3D.new();g.add_child(entry.node)
 			g.skills.append(entry)
@@ -138,7 +150,13 @@ static func tick(g,delta: float):
 				core.rotation.z=.42*sin(spell.age*3.)
 				core.rotation.y=spell.age*2.7
 				var center: Vector3=spell.node.position
-				for enemy in g.enemies_near(center,spell.radius*1.6):
+				# Pull is consumed on the next movement step. Between damage
+				# pulses only refresh actors about to move. The final pull
+				# and pulses still cover the whole field.
+				var next_tick=g.swarm_tick%4+1
+				var scheduled=g.crowd_live and not g.swarm_groups.is_empty() and not fresh and spell.life>0.
+				var candidates=g.swarm_groups[next_tick] if scheduled else g.enemies_near(center,spell.radius*1.6)
+				for enemy in candidates:
 					if enemy.dead: continue
 					var offset: Vector3=(center-enemy.node.position)*Vector3(1,0,1)
 					if offset.length()>spell.radius*1.6: continue

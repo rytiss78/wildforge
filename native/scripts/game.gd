@@ -188,6 +188,9 @@ var crowd_reach:=0.0
 var crowd_tall:=0.0
 var crowd_live:=false
 const CROWD_SLACK=3.0
+var swarm_clear: Dictionary={}
+var swarm_probe: PhysicsShapeQueryParameters3D
+var swarm_interval:=1
 var swarm_tick:=0
 var swarm_time:=0.
 var swarm_aim: Dictionary={}
@@ -502,6 +505,7 @@ func clear_entities():
 	coop.clear_flower_visuals();flower_serial=0
 	BiomeMechanics.clear(self);DeathFx.clear(self);fight_zoom=1.0;fight_zoom_target=1.0
 	damage_feedback_time=0;last_damage_taken=0
+	swarm_hits.clear();swarm_clear.clear();swarm_interval=1
 	swarm_tick=0;swarm_time=0.;swarm_aim={};swarm_groups.clear()
 	eclipse_run_velocity=Vector3.ZERO;pickup_merge_clock=0;enemy_step=0;crowd.clear();crowd_slots.clear();crowd_list.clear();crowd_live=false;damage_numbers.clear()
 	melee_attacks.clear();WeaponActs.clear()
@@ -1403,7 +1407,7 @@ func spawn_formation():
 func crowd_build(dense: bool=false):
 	swarm_groups.clear()
 	if dense:
-		for i in range(4): swarm_groups.append([])
+		for i in range(5): swarm_groups.append([])
 	crowd.clear();crowd_slots.clear();crowd_list.clear();crowd_reach=0.0;crowd_tall=0.0
 	for enemy in enemies:
 		if not enemy.dead: crowd_add(enemy)
@@ -1412,15 +1416,22 @@ func crowd_build(dense: bool=false):
 func crowd_add(enemy: Dictionary):
 	# A wall crawler's body leans sideways, so its reach on the map grows by its height.
 	if not swarm_groups.is_empty():
-		# Build the four upcoming movement lists in spawn order. Keep the
-		# close ring responsive and distribute outer rows over twelve ticks.
-		if enemy.model=="sun_eater" and enemy.node.position.distance_squared_to(player.position)>36.:
-			var due=posmod(-enemy.net_id-swarm_tick,12)
-			if due<4: swarm_groups[(swarm_tick+due)%4].append(enemy)
+		# Four movement slots plus the next slot for pulls across a rebuild.
+		# Keep the normal contact ring at 30 Hz outside massive swarms.
+		if enemy.model=="sun_eater":
+			var stride=6 if swarm_interval==2 else 12
+			if swarm_interval==1 and enemy.node.position.distance_squared_to(player.position)<36.: stride=2
+			var due=posmod(-enemy.net_id-swarm_tick,stride)
+			while due<=4:
+				swarm_groups[4 if due==4 else (swarm_tick+due)%4].append(enemy)
+				due+=stride
 		else:
 			for group in swarm_groups: group.append(enemy)
-	var up: Vector3=enemy.node.basis.y
-	crowd_reach=maxf(crowd_reach,float(enemy.get("radius",.6))+Vector2(up.x,up.z).length()*float(enemy.get("height",1.7)))
+	var reach: float=enemy.get("radius",.6)
+	if enemy.get("model","")!="sun_eater" or enemy.get("surface_attached",false):
+		var up: Vector3=enemy.node.basis.y
+		reach+=Vector2(up.x,up.z).length()*float(enemy.get("height",1.7))
+	crowd_reach=maxf(crowd_reach,reach)
 	crowd_tall=maxf(crowd_tall,float(enemy.get("height",1.7)))
 	var cell=Vector2i(floori(enemy.node.position.x/3),floori(enemy.node.position.z/3))
 	if not crowd.has(cell): crowd[cell]=[];crowd_slots[cell]=[]
@@ -1451,6 +1462,12 @@ func nearest_enemy(origin: Vector3, distance_value: float, excluded: Array = [])
 	var best_distance = distance_value*distance_value
 	for enemy in enemies:
 		if enemy.dead or excluded.has(enemy.net_id): continue
+		if not enemy.boss and not result.is_empty():
+			if result.boss: continue
+			# A wheel's center is half its height above its pivot. Bound
+			# even tilted actors before computing their exact centers.
+			var reach=sqrt(best_distance)+float(enemy.get("height",1.7))*.5
+			if origin.distance_squared_to(enemy.node.position)>reach*reach: continue
 		var distance = origin.distance_squared_to(melee_contact(enemy,origin) if enemy.boss else enemy_center(enemy))
 		if distance < distance_value*distance_value and (result.is_empty() or enemy.boss and not result.boss or enemy.boss==result.boss and distance<best_distance) and target_visible(origin,enemy_center(enemy)): best_distance=distance;result=enemy
 	return result
@@ -1572,7 +1589,7 @@ func spawn_network_enemy(actor: Dictionary) -> Dictionary:
 	if not enemy.boss: rig.bake_enemy();blob_shadow_only(rig)
 	if enemy.boss:
 		boss_name=enemy.title
-		
+
 	enemy.modifier=str(actor.get("modifier",""))
 	if enemy.modifier.is_empty(): enemy.erase("modifier")
 	else: EliteMods.badge(self,enemy)
@@ -1936,6 +1953,45 @@ func kill_status_indicator(enemy: Dictionary, name: String):
 		if is_instance_valid(old): old.queue_free()
 		enemy.node.get_meta("status_fx").erase(name)
 
+# Health, status and hit feedback stay immediate. Merge only the bookkeeping
+# for nonlethal solo hits that already share a HUD number.
+var swarm_hits: Dictionary={}
+
+func tally_swarm_hit(enemy: Dictionary,damage: float,cause: String,weapon: String):
+	var source=weapon if weapon!="" else "effect:"+cause
+	var key=source+"|"+cause
+	var entry=swarm_hits.get(key)
+	if entry==null:
+		swarm_hits[key]={"amount":damage,"cause":cause,"weapon":weapon,"id":enemy.net_id,"center":enemy_center(enemy),"source":source}
+	else:
+		entry.amount+=damage
+
+func tick_damage(enemy: Dictionary,dt: float):
+	var poison: float=enemy.poison*dt
+	var fire: float=enemy.fire*dt
+	if poison<=0 and fire<=0: return
+	if enemy.model=="sun_eater" and not coop.active and enemy.hp>poison+fire and not enemy.has("modifier") and not enemy.has("hit_owner") and not enemy.has("status_owner") and not enemy.has("fire_owner") and not enemy.has("poison_owner"):
+		enemy.hp-=poison+fire
+		enemy.node.set_meta("last_hit",realm_time)
+		enemy.node.get_meta("rig").flash_hit()
+		if poison>0: tally_swarm_hit(enemy,poison,"poison","")
+		if fire>0: tally_swarm_hit(enemy,fire,"fire","")
+		return
+	if poison>0: hurt_enemy(enemy,poison,"poison")
+	if fire>0: hurt_enemy(enemy,fire,"fire")
+
+func flush_swarm_hits():
+	if swarm_hits.is_empty(): return
+	var total=0.
+	for entry in swarm_hits.values():
+		total+=entry.amount
+		credit_damage(entry.source,entry.amount)
+		record_damage_number(entry.id,entry.amount,entry.cause,entry.center,entry.weapon)
+	update.party_damage+=total
+	update.run_damage+=total
+	if not journal.current.is_empty(): journal.member(self,coop.local_id).damage+=total
+	swarm_hits.clear()
+
 func credit_damage(source: String,amount: float):
 	if not journal.current.is_empty():
 		var sources=journal.current.damage
@@ -1950,7 +2006,7 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 		enemy.last_local_hit=elapsed
 		damage=MutationBook.modify_damage(self,enemy,damage)
 	if cause in ["hit","crit","melee","coop","sonic","lightning","explosion","meteor","burrow","stomp"]: blood_hit(enemy)
-	if cause not in ["poison","fire"]: CreatureVoice.hurt(self,enemy)
+	if enemy.get("model","")!="sun_eater" and cause not in ["poison","fire"]: CreatureVoice.hurt(self,enemy)
 	if enemy.node.has_meta("rig"): enemy.node.get_meta("rig").flash_hit()
 	# Status effect start sounds
 	if cause=="poison" and enemy.poison<=0: enemy.poison=4;enemy.status_time=4 # Cloud/DOT hits are silent; the firing sound marks the attack.
@@ -1980,6 +2036,11 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 	# The Colossus takes more damage while open after a heavy blow.
 	if enemy.get("boss_id",-1)==8: damage*=ColossusFight.damage_scale(self,enemy)
 	var credited=minf(enemy.hp,damage)
+	if crowd_live and not coop.active and enemy.get("model","")=="sun_eater" and damage<enemy.hp and mechanic in SkillBook.KINDS and not enemy.has("hit_owner") and not enemy.has("status_owner") and not enemy.has(cause+"_owner"):
+		enemy.hp-=damage
+		enemy.node.set_meta("last_hit",realm_time)
+		tally_swarm_hit(enemy,damage,cause,mechanic)
+		return
 	var owner=int(enemy.get("hit_owner",enemy.get(cause+"_owner",enemy.get("status_owner",coop.local_id)) if cause in ["poison","fire"] else coop.local_id))
 	if not journal.current.is_empty():
 		var actor=journal.member(self,owner)
@@ -2423,11 +2484,18 @@ func resolve_contact(enemy: Dictionary,target_player: Dictionary,enemy_delta: fl
 			BossBook.attack(self,enemy)
 	if hp>0 and stats.auraDamage>0 and player.position.distance_to(melee_contact(enemy,player.position))<4: hurt_enemy(enemy,stats.auraDamage*enemy_delta,"aura")
 
-func update_combat(delta: float):
+func update_combat(delta: float,physics_delta: float=0.):
+	if physics_delta<=0.: physics_delta=delta
+	var interval=2 if delta>physics_delta*1.5 else 1
+	if interval!=swarm_interval:
+		swarm_groups.clear()
+		swarm_interval=interval
+		swarm_tick=-1
 	EffectDetail.tick(self,delta)
 	var section_times={"movement":0.0,"visuals":0.0,"steering":0.0} if profile_crowd else {}
 	var combat_mark=Time.get_ticks_usec() if profile_crowd else 0
 	var dense=not coop.active and enemies.size()>300
+	swarm_clear.clear()
 	swarm_time+=delta
 	if has_meta("wheel_batch"): get_meta("wheel_batch").paint.set_shader_parameter("swarm_time",swarm_time)
 	swarm_tick+=1
@@ -2501,18 +2569,21 @@ func update_combat(delta: float):
 			if weapon.clock<=0 and ClutchPlay.trigger(self,weapon): weapon.clock=ClutchPlay.interval(self,weapon)
 			continue
 		if weapon.clock<=0:
+			var carry=clampf(-weapon.clock,0.,delta-physics_delta)
 			if weapon.turret and TurretPulse.pulses(str(weapon.id)): TurretPulse.fire(self,weapon)
 			else: fire(weapon,origin)
-			weapon.clock = 1.0/(weapon.rate*(stat("turretRate")*TURRET_RATE*WrenchTune.rate(self,weapon) if weapon.turret else stat("rate")))*(1.0 if weapon.turret else WeaponActs.pace(weapon))
+			weapon.clock = 1.0/(weapon.rate*(stat("turretRate")*TURRET_RATE*WrenchTune.rate(self,weapon) if weapon.turret else stat("rate")))*(1.0 if weapon.turret else WeaponActs.pace(weapon))-carry
 	if profile_crowd: combat_mark=profile_mark("attacks",combat_mark)
+	var wheels_can_roll=not coop.active and not underside.active() and not ClutchPlay.hidden(self)
+	var hero_target={"id":coop.local_id,"position":player.position}
 	for enemy in swarm_groups[swarm_tick%4] if dense else enemies:
 		if enemy.dead: continue
-		# Stagger large crowds; bosses and contact-range actors retain 30 Hz.
+		# Stagger large crowds; bosses retain 30 Hz.
 		var enemy_delta: float
 		if enemy.model=="sun_eater" and not coop.active:
-			if (enemy.net_id+swarm_tick)%2!=0: continue
+			if not dense and (enemy.net_id+swarm_tick)%2!=0: continue
 			var rig=enemy.node.get_meta("rig")
-			var stride=12 if dense and enemy.node.position.distance_squared_to(player.position)>36. else 2
+			var stride=12 if dense and (swarm_interval==2 or enemy.node.position.distance_squared_to(player.position)>36.) else 2
 			enemy_delta=clampf(swarm_time-rig.last_update,delta,stride/60. if rig.last_update==0. else .22)
 			rig.last_update=swarm_time
 		else:
@@ -2552,8 +2623,7 @@ func update_combat(delta: float):
 			# ends): the same damage per second, a fraction of the calls in big crowds.
 			enemy.dot_clock=float(enemy.get("dot_clock",0.0))+enemy_delta
 			if enemy.dot_clock>=.25 or enemy.status_time<=0:
-				if enemy.poison>0: hurt_enemy(enemy,enemy.poison*enemy.dot_clock,"poison")
-				if enemy.fire>0: hurt_enemy(enemy,enemy.fire*enemy.dot_clock,"fire")
+				tick_damage(enemy,enemy.dot_clock)
 				enemy.dot_clock=0.0
 			if enemy.dead: continue
 		if enemy.status_time<=0:
@@ -2562,9 +2632,11 @@ func update_combat(delta: float):
 		if enemy.has("modifier"): EliteMods.tick(self,enemy,enemy_delta)
 		# Thrown by a rope (Lasso): the throw moves it until it lands.
 		if enemy.get("thrown",false): continue
-		if enemy.model=="sun_eater" and not coop.active and not underside.active() and not ClutchPlay.hidden(self) and SunEater.roll_ground(self,enemy,player.position,enemy_delta):
-			if enemy.node.position.distance_squared_to(player.position)<36:
-				resolve_contact(enemy,{"id":coop.local_id,"position":player.position},enemy_delta)
+
+		var rolling=wheels_can_roll and enemy.model=="sun_eater" and SunEater.roll_ground(self,enemy,player.position,enemy_delta)
+		if rolling:
+			if enemy.node.position.distance_squared_to(player.position)<9.:
+				resolve_contact(enemy,hero_target,enemy_delta)
 			else: enemy.contact=maxf(0,enemy.contact-enemy_delta)
 			continue
 		var target_player=coop.target(enemy.node.position)
@@ -2652,7 +2724,7 @@ func update_combat(delta: float):
 		var surface_moved=EnemySurface.tick(self,enemy,surface_target,enemy_delta)
 		if profile_crowd: section_times.surface=float(section_times.get("surface",0.0))+(Time.get_ticks_usec()-section_start)/1000.0
 		if not surface_moved:
-			body.velocity.x=velocity.x*(enemy_delta/delta);body.velocity.z=velocity.z*(enemy_delta/delta)
+			body.velocity.x=velocity.x*(enemy_delta/physics_delta);body.velocity.z=velocity.z*(enemy_delta/physics_delta)
 			var vertical=enemy.get("vertical",0.0)
 			enemy.bubble=maxf(0,enemy.get("bubble",0.0)-enemy_delta)
 			if enemy.bubble>0 and not enemy.boss:
@@ -2663,16 +2735,16 @@ func update_combat(delta: float):
 			elif not body.is_on_floor(): vertical-=24*enemy_delta
 			else: vertical=0
 			if enemy.freeze>0 and (enemy.flying or enemy.bubble>0): vertical=0
-			body.velocity.y=vertical*(enemy_delta/delta)
+			body.velocity.y=vertical*(enemy_delta/physics_delta)
 			var slide_start=Time.get_ticks_usec() if profile_crowd else 0
 			# On open ground the monster glides along the terrain without a physics
 			# sweep (CrowdMover); near anything solid it slides as before.
-			enemy.glided=CrowdMover.glide(self,enemy,body,delta)
+			enemy.glided=CrowdMover.glide(self,enemy,body,physics_delta)
 			if not enemy.glided:
-				EnemySurface.step_up(enemy,Vector3(body.velocity.x,0,body.velocity.z)*delta)
+				EnemySurface.step_up(enemy,Vector3(body.velocity.x,0,body.velocity.z)*physics_delta)
 				body.move_and_slide()
 			if profile_crowd: section_times.slide=float(section_times.get("slide",0.0))+(Time.get_ticks_usec()-slide_start)/1000.0
-			enemy.vertical=body.velocity.y/(enemy_delta/delta)
+			enemy.vertical=body.velocity.y/(enemy_delta/physics_delta)
 			if body.position.y<world.height_at(body.position.x,body.position.z)-4: body.position.y=world.height_at(body.position.x,body.position.z)+.3;body.velocity.y=0
 			if aim.length()>.01: body.rotation.y=lerp_angle(body.rotation.y,atan2(-aim.x,-aim.z),enemy_delta*(1.4 if enemy.get("boss_id",-1)==8 else 6))
 		if profile_crowd:
@@ -2680,7 +2752,7 @@ func update_combat(delta: float):
 		if body.has_meta("rig"):
 			var rig: ActorRig=body.get_meta("rig")
 			rig.set_health(enemy.hp/enemy.maxHp,enemy.boss or enemy.health>=1.8)
-			rig.animate(enemy_delta,body.velocity if surface_moved else body.velocity/(enemy_delta/delta),body.is_on_floor() or enemy.get("glided",false) or enemy.get("surface_attached",false))
+			rig.animate(enemy_delta,body.velocity if surface_moved else body.velocity/(enemy_delta/physics_delta),body.is_on_floor() or enemy.get("glided",false) or enemy.get("surface_attached",false))
 			rig.statuses(enemy.fire>0,enemy.poison>0,enemy.freeze>0,enemy.blind>0)
 		if profile_crowd: section_times.visuals+=(Time.get_ticks_usec()-section_start)/1000.0
 		if enemy.get("slip_until",0)>realm_time: body.get_meta("rig").rotation.z=sin((enemy.slip_until-realm_time)*9)*.4
@@ -2828,6 +2900,7 @@ func update_combat(delta: float):
 		if hp>0 and stats.nova>0:
 			damage_area(player.position,7,stats.nova,"explosion");CombatInk.wave(self,player.position,7,Color("af71ff"));sound.effect("nova")
 		nova_clock=6
+	flush_swarm_hits()
 	if profile_crowd: profile_mark("cleanup",combat_mark)
 	crowd_live=false
 	if (not coop.active or coop.hosting) and xp>=xp_target and mode=="playing": level_up()
@@ -2927,7 +3000,7 @@ func _physics_process(delta: float):
 	var facing=direction
 	if profile_crowd: pre_mark=profile_mark("pre_face",pre_mark)
 	var view_start=Time.get_ticks_usec() if profile_crowd else 0
-	if enemies.size()<=300 or swarm_tick%6==1 or (not swarm_aim.is_empty() and (swarm_aim.dead or not is_instance_valid(swarm_aim.node))):
+	if enemies.size()<=300 or (enemy_step==0. and swarm_tick%6==1) or (not swarm_aim.is_empty() and (swarm_aim.dead or not is_instance_valid(swarm_aim.node))):
 		swarm_aim=nearest_enemy(player.position,24)
 	var target=swarm_aim
 	if profile_crowd: pre_mark=profile_mark("facing",view_start)
@@ -2999,7 +3072,13 @@ func _physics_process(delta: float):
 	update_events()
 	if profile_crowd: profile_mark("pre_combat",pre_mark)
 	var combat_start=Time.get_ticks_usec() if profile_crowd else 0
-	update_combat(delta)
+	enemy_step+=delta
+	# Combine two combat ticks only in massive solo Eclipse crowds.
+	# Movement/input and engine physics keep their original timestep.
+	var massive=not coop.active and not ClutchPlay.is_clutch(self) and enemies.size()>=1000 and has_meta("wheel_batch") and get_meta("wheel_batch").wheels.size()>=1000
+	if not massive or enemy_step>=delta*2.:
+		update_combat(enemy_step,delta)
+		enemy_step=0.
 	preload("res://scripts/force_pulse.gd").tick(self,delta)
 	if profile_crowd: combat_profile.append((Time.get_ticks_usec()-combat_start)/1000.0)
 	metric_clock+=delta
