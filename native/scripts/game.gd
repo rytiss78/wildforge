@@ -43,6 +43,7 @@ var paid_chests = 0
 const Rushes=preload("res://scripts/rushes.gd")
 var last_rush=""
 var deals={}
+var card_shrines=preload("res://scripts/card_shrines.gd").new()
 var journal=preload("res://scripts/island_log.gd").new()
 var gold = 0:
 	set(value):
@@ -687,6 +688,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	update.realm_started()
 	HeroPlay.realm_started(self);Dropai.clear_island()
 	Hunt.setup(self)
+	card_shrines.setup(self)
 	for weapon in equipped:
 		weapon.clock = 0
 		if weapon.turret: deploy_turret(weapon)
@@ -954,7 +956,9 @@ func choose_offer(index: int):
 		hp += maxf(0,stats.maxHp-previous_hp)
 		shield_hp = maxf(shield_hp,minf(stats.shield+stats.jumpShield,shield_hp+float(item_effects.filter(func(e):return e.key=="shield").reduce(func(sum,e):return sum+e.amount,0))))
 		owned.append(item)
-		if item.kind=="card": cards[str(item.stat)]=int(cards.get(str(item.stat),0))+1
+		if item.kind=="card":
+			if cards.is_empty(): journal.event(self,"First card")
+			cards[str(item.stat)]=int(cards.get(str(item.stat),0))+1
 		career.bump("loot")
 		families[item.family] = int(families.get(item.family,0))+1
 		career.best("family_"+item.family,families[item.family])
@@ -987,7 +991,7 @@ func roll_offers(excluded: Array=[]) -> Array:
 	return Bargains.inject(self,WeaponEvolution.inject(self,MutationBook.mix(self,rules.offers(offer_kind,stat("luck")+(stats.chestBonus*.2 if offer_source=="chest" else 0),offer_elite,stats,equipped,excluded+early_avoid(),"",EventLoot.MIN_TIER if event else -1),offer_source,event),offer_source),excluded)
 
 func reroll_offers():
-	if mode!="offer": return
+	if mode!="offer" or offer_source=="shrine": return
 	var price=reroll_price()
 	if gold<price: return
 	var new_offers=roll_offers(offers.map(func(item):return item.id))
@@ -1220,6 +1224,12 @@ func finish_reveal():
 # were already rolled from its own. The companion panel (party_seen /
 # hud.show_party_panel) shows what the other players picked.
 func open_shared_offer(pool: Array, kind: String, elite: bool, source: String, reward_id: String="", event: bool=false):
+	if source=="shrine":
+		pool=card_shrines.choices(self)
+		journal.event(self,"Card shrine")
+		if pool.is_empty():
+			hud.tell("All available cards are at maximum")
+			return
 	if pool.is_empty(): return
 	if reward_id.is_empty(): reward_id=run_id+":"+source+":"+str(realm)+":"+str(level if source=="level" else run_chests)
 	if party_reward_id!=reward_id: party_seen.clear()
@@ -1231,7 +1241,10 @@ func open_shared_offer(pool: Array, kind: String, elite: bool, source: String, r
 	offer_kind = kind;offer_elite = elite;offer_rerolls = 0
 	# Every card stays: a weapon a full loadout cannot hold opens the swap menu, as
 	# in solo. Hiding those left a weapon level with a single card.
-	if coop.active and not coop.hosting: offer_event=event;offers=roll_offers()
+	if source=="shrine":
+		offer_event=false
+		offers=pool
+	elif coop.active and not coop.hosting: offer_event=event;offers=roll_offers()
 	else: offers = WeaponEvolution.inject(self,pool.duplicate(true),source)
 	hud.show_offers(offers,source)
 
@@ -2969,6 +2982,8 @@ func _physics_process(delta: float):
 	if coop.frozen(): return
 	var pre_mark=Time.get_ticks_usec() if profile_crowd else 0
 	journal.tick(self,delta)
+	card_shrines.tick(self,delta)
+	if mode!="playing": return
 	condition_clock-=delta
 	if condition_clock<=0: ContentExpansion.refresh(self);condition_clock=.1
 	update.tick(delta)

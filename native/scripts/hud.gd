@@ -771,6 +771,9 @@ func update(delta: float):
 	map_view.visible=game.realm!=RealmWorld.ARENA
 	map_view.configure(game.world.seed_value,game.world.realm)
 	map_view.interactables.clear()
+	if game.run_active:
+		for site in game.card_shrines.sites:
+			if is_instance_valid(site.node) and site.node.visible: map_view.interactables.append({"position":site.node.position,"kind":"card_shrine"})
 	var hunt_shrine=game.Hunt.shrine(game)
 	if hunt_shrine and game.Hunt.state(game) in ["idle","active"]: map_view.interactables.append({"position":hunt_shrine.position,"kind":"hunt"})
 	if is_instance_valid(game.update.merchant): map_view.interactables.append({"position":game.update.merchant.position,"kind":"merchant"})
@@ -1545,8 +1548,8 @@ func preview_offer(item: Dictionary):
 func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var coop_split=game.coop.active and game.run_active
 	offer_guard=.8
-	var subtitle="Choose one reward."
-	var box=open("LEVEL %d   /   CHOOSE A POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
+	var subtitle="Choose one free card." if source=="shrine" else "Choose one reward."
+	var box=open("CARD SHRINE" if source=="shrine" else "LEVEL %d   /   CHOOSE A POWER" % game.level if source=="level" else "TREASURE FOUND",subtitle)
 	if coop_split: game.coop.publish_reward_options(items,source,game.offer_kind,game.offer_elite)
 	var panel=box.get_parent();panel.position=Vector2(80,83);panel.size=Vector2(1760,914)
 	if coop_split:
@@ -1564,7 +1567,7 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	for i in range(items.size()): choices.add_child(offer_card(items[i],i,func():if not card_rolling(i): game.choose_offer(i)))
 	# Level-ups and rerolls roll like a slot machine; a chest has already spun
 	# its own reels (ChestShow), so its cards just appear.
-	var rolling=(source!="chest") if spin<0 else spin==1
+	var rolling=(source not in ["chest","shrine"]) if spin<0 else spin==1
 	if rolling and animate and not items.is_empty():
 		var pool=[]
 		for k in range(12): pool.append(items[k%items.size()])
@@ -1576,16 +1579,17 @@ func show_offers(items: Array, source: String,animate: bool=true,spin: int=-1):
 	var detail_panel=PanelContainer.new();detail_panel.custom_minimum_size.y=64 if coop_split else 95
 	detail_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new());box.add_child(detail_panel)
 	offer_detail=VBoxContainer.new();offer_detail.add_theme_constant_override("separation",6);detail_panel.add_child(offer_detail)
-	var actions=HBoxContainer.new();actions.add_theme_constant_override("separation",12);box.add_child(actions)
-	var reroll=button("Reroll · %d gold" % game.reroll_price(),func():game.reroll_offers(),true,"large")
-	reroll.custom_minimum_size=Vector2(220,44);reroll.disabled=game.gold<game.reroll_price();actions.add_child(reroll)
-	paint_button(reroll,Color("2f9e4f"))  # reroll is green (user, November 2)
-	if game.update.banish_charges>0 and items.any(func(i):return i.kind!="weapon"):
-		var ban=button("Banish selected · %d left" % game.update.banish_charges,func():game.update.banish(game.update.focused_offer),false,"large")
-		paint_button(ban,Color("c0392b"));actions.add_child(ban)  # banish is red
-	if items.any(func(item):return item.kind=="weapon"):
-		actions.add_child(button("Keep my weapons",func():game.skip_offer(),false,"large"))
-	var hints=label("1–5 choose   ·   Arrows / D-pad browse   ·   Enter / A confirm   ·   R / Y reroll",14,Color("b5c5cf"));hints.add_theme_color_override("font_color",Color("b5c5cf"));box.add_child(hints)
+	if source!="shrine":
+		var actions=HBoxContainer.new();actions.add_theme_constant_override("separation",12);box.add_child(actions)
+		var reroll=button("Reroll · %d gold" % game.reroll_price(),func():game.reroll_offers(),true,"large")
+		reroll.custom_minimum_size=Vector2(220,44);reroll.disabled=game.gold<game.reroll_price();actions.add_child(reroll)
+		paint_button(reroll,Color("2f9e4f"))  # reroll is green (user, November 2)
+		if game.update.banish_charges>0 and items.any(func(i):return i.kind!="weapon"):
+			var ban=button("Banish selected · %d left" % game.update.banish_charges,func():game.update.banish(game.update.focused_offer),false,"large")
+			paint_button(ban,Color("c0392b"));actions.add_child(ban)  # banish is red
+		if items.any(func(item):return item.kind=="weapon"):
+			actions.add_child(button("Keep my weapons",func():game.skip_offer(),false,"large"))
+	var hints=label("1–%d choose   ·   Arrows / D-pad browse   ·   Enter / A confirm" % items.size() if source=="shrine" else "1–5 choose   ·   Arrows / D-pad browse   ·   Enter / A confirm   ·   R / Y reroll",14,Color("b5c5cf"));hints.add_theme_color_override("font_color",Color("b5c5cf"));box.add_child(hints)
 	if not cards.is_empty(): cards[0].grab_focus();preview_offer(items[0])
 	if animate: animate_offers()
 

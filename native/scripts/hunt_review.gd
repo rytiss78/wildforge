@@ -8,6 +8,33 @@ static func run(g):
 	if DisplayServer.get_name()=="headless": g.get_tree().quit(1);return
 	seed(407);AudioServer.set_bus_volume_db(0,-80);g.start_run(407);g.set_physics_process(false);g.set_process(false)
 	var checks={};var shrine=g.Hunt.shrine(g);g.player.position=shrine.position+Vector3(0,0,2)
+	var sites=g.card_shrines.sites
+	checks.three_shrines=sites.size()==3
+	var first=sites[0].node
+	g.mode="playing";g.player.position=first.position+Vector3(2,0,0)
+	g.camera.position=first.position+Vector3(4,7,10);g.camera.look_at(first.position+Vector3.UP)
+	for i in range(24): g.world.stream(first.position)
+	var purse=g.gold
+	g.card_shrines.tick(g,1.5)
+	g.player.position=first.position+Vector3.RIGHT*8.
+	g.card_shrines.tick(g,4.)
+	checks.shrine_retained=g.mode=="playing" and g.events.shrines[0]==1.5
+	g.player.position=first.position+Vector3.RIGHT*2.
+	g.card_shrines.tick(g,.1)
+	checks.shrine_ring=await capture(g,"shrine")
+	g.card_shrines.tick(g,1.4)
+	checks.shrine_offers=g.mode=="offer" and g.offers.size()==3 and g.offers.all(func(item):return item.kind=="card")
+	await g.get_tree().create_timer(.9).timeout
+	checks.shrine_menu=await capture(g,"shrine-cards")
+	var picked=g.offers[1]
+	g.reroll_offers()
+	g.hud.cards[1].pressed.emit()
+	g.card_shrines.tick(g,4.)
+	checks.shrine_once=g.mode=="playing" and g.gold==purse and g.cards.get(picked.stat,0)==1 and not first.visible
+	g.enter_realm(0,false)
+	checks.shrine_new_island=g.card_shrines.sites.size()==3 and g.events.shrines==[0.,0.,0.]
+	shrine=g.Hunt.shrine(g)
+	g.player.position=shrine.position+Vector3(0,0,2)
 	checks.early_locked=not g.Hunt.activate(g,g.player.position)
 	g.realm_time=75
 	checks.remote_blocked=not g.Hunt.activate(g,Vector3.ZERO)

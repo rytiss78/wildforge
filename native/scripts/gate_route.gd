@@ -9,6 +9,7 @@ var points=PackedVector3Array()
 var gate=Vector3.ZERO
 var blocked={}
 var lane={}
+var shrine_sites=[]
 
 # Mirror Vale and Thunder Dump already have tile networks. Prefer a detour
 # to editing a tile. A level change occupies two cells (ramp then landing).
@@ -134,7 +135,6 @@ func plan(w,preferred: Vector3):
 			parent[next]=cur
 			var key=Vector3i(-roundi(Vector2(next).distance_squared_to(goal)*100.),next.x,next.y)
 			pending.insert(pending.bsearch(key),key)
-	blocked.clear()
 	var cell=best
 	while true:
 		var p=Vector2(cell)*STEP
@@ -146,6 +146,50 @@ func plan(w,preferred: Vector3):
 	gate=points[-1]+Vector3.UP*.2
 	if best==target and absf(preferred.y-gate.y)<1.5:
 		gate=preferred
+	plan_shrines(w,goal)
+	blocked.clear()
+
+# Branches start at spawn and favour three different directions away from
+# the portal. Use the same obstacle and slope checks as the main route.
+func plan_shrines(w,goal: Vector2):
+	var direction=goal.normalized()
+	for angle in [1.65,-1.65,PI]:
+		var aim=direction.rotated(angle)*[18.,26.,33.][shrine_sites.size()]
+		var start=Vector2i.ZERO
+		var queue=[Vector3i.ZERO]
+		var parent={start:start}
+		var best=start
+		var score=INF
+		while not queue.is_empty():
+			var key: Vector3i=queue.pop_back()
+			var cell=Vector2i(key.y,key.z)
+			var pos=Vector2(cell)*STEP
+			var at=Vector3(pos.x,w.raw_height_at(pos.x,pos.y),pos.y)
+			var gap=Vector2(cell).distance_squared_to(aim)
+			if pos.length()>36. and not near(at,12.) and pos.distance_to(Vector2(60,-35))>15. and not shrine_sites.any(func(p):return Vector2(p.x,p.z).distance_to(pos)<40.):
+				var grade=0.
+				for d in NEIGHBOURS:
+					grade=maxf(grade,absf(w.raw_height_at(pos.x+d.x*STEP,pos.y+d.y*STEP)-at.y))
+				var value=gap+grade*grade*25.
+				if value<score:
+					best=cell
+					score=value
+			if score<4. or (best!=start and parent.size()>160): break
+			for d in NEIGHBOURS:
+				var next: Vector2i=cell+d
+				if parent.has(next) or blocked.has(next): continue
+				if not clear_ground(w,next):
+					blocked[next]=true
+					continue
+				parent[next]=cell
+				var entry=Vector3i(-roundi(Vector2(next).distance_squared_to(aim)*100.),next.x,next.y)
+				queue.insert(queue.bsearch(entry),entry)
+		if best==start: continue
+		var site=Vector2(best)*STEP
+		shrine_sites.append(Vector3(site.x,w.raw_height_at(site.x,site.y),site.y))
+		while best!=start:
+			lane[best]=true
+			best=parent[best]
 
 # Called only while populating a chunk or placing a barrel group. Test the
 # samples with a half-edge allowance so props cannot slip between them.

@@ -484,7 +484,7 @@ func send_to(id: int,message: Dictionary,reliable: bool=true):
 		peer.set_target_peer(id);peer.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED if unreliable else MultiplayerPeer.TRANSFER_MODE_RELIABLE;peer.put_packet(bytes)
 
 func broadcast(message: Dictionary,reliable: bool=true):
-	if hosting and message.get("type","") in ["level_up","chest_open"]:
+	if hosting and message.get("type","") in ["level_up","chest_open","card_shrine"]:
 		reward_log.append({"time":Time.get_ticks_msec()/1000.0,"message":message})
 		if reward_log.size()>24: reward_log.pop_front()
 	for id in members:
@@ -1145,6 +1145,8 @@ func receive(sender: int,message):
 			elif kind=="world_actors": apply_actors(message.get("actors"),seq)
 			elif kind=="world_orbs": apply_orbs(message.get("xp_orbs"),seq)
 			else: apply_players(message.get("players"),seq)
+		elif kind=="card_shrine" and game.run_active and (int(message.get("realm",-1))==game.realm or message.get("replay",false)):
+			shared_offer([],"card",false,"shrine",str(message.reward_id))
 		elif kind=="trial_reward" and game.run_active and int(message.get("realm",-1))==game.realm: game.Journey.reward(game)
 		elif kind=="journey_announcement": game.Journey.announce(game,str(message.title),str(message.detail))
 		elif kind=="shot": show_shot(message)

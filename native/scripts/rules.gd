@@ -192,6 +192,20 @@ func offers(kind: String, luck: float, elite: bool = false, current_stats: Dicti
 			break
 	return result
 
+# Shrine and level choices share the same slot, banish and stat-cap checks.
+func card_pool(luck: float,current_stats: Dictionary,cards: Dictionary) -> Array:
+	var result=[]
+	var stats_known=not current_stats.is_empty()
+	for stat in Loadout.CARDS:
+		var held=cards.has(stat)
+		if banished.has(stat) or (not held and cards.size()>=Loadout.CARD_SLOTS): continue
+		var card=Loadout.card_offer(stat,rarity(luck),int(cards.get(stat,0)))
+		if stats_known and current_stats.has(stat):
+			var candidate=current_stats.duplicate(true);apply_effects(candidate,card.effects)
+			if is_equal_approx(float(candidate[stat]),float(current_stats[stat])): continue
+		result.append(card)
+	return result
+
 # Level-up offers (big update MB): new weapons while a weapon slot is free,
 # ranks for the weapons you carry, new cards while a card slot is free, levels
 # for the cards you hold, and upgrades for your own weapons. weapon_focus (level
@@ -211,15 +225,7 @@ func level_offers(luck: float,current_stats: Dictionary,equipped: Array,cards: D
 			var rank_up=weapon.duplicate(true);rank_up.erase("node")
 			rank_up.tier=rarity(luck);rank_up.strength=[1.0,2.0,3.5,5.5][rank_up.tier];rank_up.kind="weapon"
 			pools.weapon.append(rank_up)
-	var stats_known=not current_stats.is_empty()
-	for stat in Loadout.CARDS:
-		var held=cards.has(stat)
-		if banished.has(stat) or (not held and cards.size()>=Loadout.CARD_SLOTS): continue
-		var card=Loadout.card_offer(stat,rarity(luck),int(cards.get(stat,0)))
-		if stats_known and current_stats.has(stat):
-			var candidate=current_stats.duplicate(true);apply_effects(candidate,card.effects)
-			if is_equal_approx(float(candidate[stat]),float(current_stats[stat])): continue
-		pools.card.append(card)
+	pools.card=card_pool(luck,current_stats,cards)
 	if not equipped.is_empty() and mechanic_pools.has("weapon_up"):
 		for attempt in range(40):
 			if pools.weapon_up.size()>=3: break

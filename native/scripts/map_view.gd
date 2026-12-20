@@ -53,6 +53,9 @@ func _draw():
 	for entry in interactables:
 		var p=point(entry.position,radius)
 		match entry.kind:
+			"card_shrine":
+				draw_circle(p,6,Color("113c43"))
+				draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*3,p+Vector2.DOWN*5,p+Vector2.LEFT*3]),Color("69ffe0"))
 			"hunt_target": draw_circle(p,4,Color("e17afa"));draw_circle(p,2,Color("fff2ff"))
 			"hunt":
 				draw_circle(p,6,Color("46235c"));draw_line(p-Vector2(3,3),p+Vector2(3,3),Color("efb5ff"),2);draw_line(p+Vector2(-3,3),p+Vector2(3,-3),Color("efb5ff"),2)
@@ -89,4 +92,3 @@ func _draw():
 	draw_colored_polygon(PackedVector2Array([hp+Vector2(0,-7),hp+Vector2(-5,5),hp+Vector2(5,5)]),Color("fff0b5"))
 	for member in party: draw_circle(point(member,radius),3,Color("398ace"))
 	for ping in pings: draw_arc(point(ping,radius),5,0,TAU,12,Color("d55746"),2,true)
-

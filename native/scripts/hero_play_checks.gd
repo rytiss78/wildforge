@@ -23,6 +23,7 @@ static func drive_island(g,realm: int) -> bool:
 	# Only remove combat interference. Keep the actual terrain, gate, pillars,
 	# pyramids, barrels, maze walls and streamed props in the physics space.
 	for enemy in g.enemies: enemy.node.collision_layer=0
+	if g.card_shrines.sites.size()!=3: return false
 	var path: PackedVector3Array=g.world.gate_route.points.duplicate()
 	print("GATE_ROUTE ",realm," seed ",g.seed_value," steps ",path.size()," gate ",g.gate_position)
 	if path.is_empty() or g.gate_position.length()<100. or path[-1].distance_to(g.gate_position)>=4.: return false
