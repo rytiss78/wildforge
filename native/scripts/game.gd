@@ -1398,34 +1398,6 @@ func spawn_formation():
 			enemies[-1].formation_leader=(i==0)
 			if i==0: enemies[-1].name=formation_names[(id-1)%3].capitalize()+" leader"
 
-func steer_enemy(enemy: Dictionary,aim: Vector3,delta: float=1.0/30.0) -> Vector3:
-	if enemy.flying or aim.length_squared()<.01: return aim
-	var body: CharacterBody3D=enemy.node
-	# Reuse the collision result; only repeat the full sweep after moving or turning.
-	var forward=aim.normalized()
-	enemy.avoid_probe=maxf(0,float(enemy.get("avoid_probe",0))-delta)
-	if enemy.get("avoid_probe",0)>0 and forward.dot(enemy.get("avoid_forward",Vector3.ZERO))>.98:
-		return aim.rotated(Vector3.UP,float(enemy.get("avoid_angle",0)))*float(enemy.get("avoid_scale",1))
-	enemy.avoid_probe=.10;enemy.avoid_forward=forward;enemy.avoid_angle=0.0;enemy.avoid_scale=1.0
-	if not enemy.has("avoid_collision"): enemy.avoid_collision=KinematicCollision3D.new()
-	var collision: KinematicCollision3D=enemy.avoid_collision
-	var lookahead=maxf(1.5,enemy.radius+1.0)
-	if not body.test_move(body.global_transform,aim.normalized()*lookahead,collision):
-		enemy.avoid_time=maxf(0,float(enemy.get("avoid_time",0))-delta)
-		return aim
-	var obstacle=collision.get_collider()
-	if not is_instance_valid(obstacle) or not obstacle.has_meta("natural_obstacle"): return aim
-	# Keep one passing side while blocked so enemies do not oscillate at a trunk.
-	if enemy.get("avoid_time",0)<=0: enemy.avoid_side=1 if int(enemy.net_id)%2==0 else -1
-	enemy.avoid_time=1.2
-	for angle in [.65,1.1,1.55,2.0]:
-		var detour=aim.rotated(Vector3.UP,angle*enemy.avoid_side)
-		if not body.test_move(body.global_transform,detour.normalized()*lookahead):
-			enemy.avoid_angle=angle*enemy.avoid_side
-			return detour
-	enemy.avoid_scale=-.4
-	return -aim*.4
-
 # Files every living enemy under its 3 m cell. Built at the start of update_combat
 # and again once the tick's spawns are in, just before enemies move.
 func crowd_build(dense: bool=false):
@@ -2632,7 +2604,6 @@ func update_combat(delta: float):
 			continue
 
 		var section_start=Time.get_ticks_usec() if profile_crowd else 0
-		if enemy.freeze<=0 and not enemy.get("surface_attached",false): aim=steer_enemy(enemy,aim,enemy_delta)
 		var cell=Vector2i(floori(enemy.node.position.x/3),floori(enemy.node.position.z/3))
 		var separation=Vector3.ZERO
 		var neighbors=ceili((enemy.radius+1.5)/3.0)

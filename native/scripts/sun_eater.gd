@@ -104,8 +104,8 @@ static func roll_ground(g,enemy: Dictionary,target: Vector3,dt: float) -> bool:
 	if absf(ground-p.y)>1.1: return false
 	if next.x*next.x+next.z*next.z>40000. and Vector2(next.x,next.z).length()>g.world.shore_radius(next)-RealmWorld.RIM_START-4.: return false
 	next.y=ground
-	# A solid in the wheel's path needs normal steering and climbing.
-	if step.length_squared()>.002 and not g.target_visible(p+Vector3.UP*.65,next+Vector3.UP*.65): return false
+	# A solid in the wheel's path needs the same wall walk as other enemies.
+	if not step.is_zero_approx() and not g.target_visible(p+Vector3.UP*.65,next+Vector3.UP*.65+step.normalized()*enemy.radius): return false
 	actor.position=CrowdMover.keep_off(next,target,enemy.radius+.52,enemy.height)
 	actor.velocity=(actor.position-p)/dt
 	if aim.length_squared()>.01: actor.rotation.y=atan2(-aim.x,-aim.z)

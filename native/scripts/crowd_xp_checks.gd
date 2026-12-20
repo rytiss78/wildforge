@@ -69,21 +69,26 @@ static func run(game: Node3D):
 	game.clear_entities();game.events.clear();game.realm_time=0.;game.spawn_clock=99999;game.formation_clock=99999
 	# Real capsule movement against a wall with a group, rather than a mock steering check.
 	game.player.position=Vector3(0,game.world.height_at(0,0)+.3,-12)
-	var wall=StaticBody3D.new();wall.collision_layer=1;game.add_child(wall)
-	var collider=CollisionShape3D.new();var box=BoxShape3D.new();box.size=Vector3(8,8,1);collider.shape=box;wall.add_child(collider);wall.position=Vector3(0,game.world.height_at(0,0)+4,0)
+	var wall=StaticBody3D.new();wall.set_meta("natural_obstacle",true);wall.collision_layer=1;game.add_child(wall)
+	var collider=CollisionShape3D.new();var box=BoxShape3D.new();box.size=Vector3(32,5,1);collider.shape=box;wall.add_child(collider);wall.position=Vector3(0,game.world.height_at(0,0)+2.5,0)
 	var starts={}
+	var climbed={}
 	for i in range(12):
-		game.spawn_enemy(20)
+		game.spawn_enemy(20,false,Vector3.INF,false,false,-1,CreatureBook.SUN_EATER if i%2 else 0)
 		if game.enemies.is_empty(): continue
 		var enemy=game.enemies[-1];enemy.flying=false;enemy.behavior="walk";enemy.speed=3;enemy.node.position=Vector3((i%4-1.5)*1.7,game.world.height_at(0,8)+.3,8+(i/4)*2.5);starts[enemy.net_id]=enemy.node.position
 	await game.get_tree().physics_frame
 	for frame in range(600):
 		game.update_combat(1.0/60)
+		for enemy in game.enemies:
+			if enemy.get("surface_attached",false) and absf(enemy.node.position.z)<1. and enemy.node.position.y>wall.position.y: climbed[enemy.net_id]=true
 		await game.get_tree().physics_frame
 	var progressed=0
 	for enemy in game.enemies:
-		if starts.has(enemy.net_id) and enemy.node.position.z< -1: progressed+=1
-	checks.crowd_advances_around_wall=progressed>=8
+		if starts.has(enemy.net_id) and enemy.node.position.z< -2 and enemy.node.position.y<wall.position.y: progressed+=1
+	checks.all_climbed=climbed.size()==12
+	checks.all_crossed=progressed==12
+	print("Climbed ",climbed.size())
 	print("CROWD_XP_CHECK "+JSON.stringify(checks)+" progressed="+str(progressed))
 	wall.queue_free();game.clear_entities();game.sound.active=false
 	for child in game.sound.get_children():

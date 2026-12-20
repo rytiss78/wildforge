@@ -31,19 +31,21 @@ static func run(g) -> Dictionary:
 	checks.charge_commits_after_dodge=enemy.get("charge",0)>0 and absf(enemy.node.velocity.x)<.1 and enemy.node.velocity.z< -1
 	enemy.freeze=1;g.update_combat(.04)
 	checks.freeze_cancels_charge=enemy.get("charge",0)==0 and enemy.get("windup",0)==0 and enemy.node.velocity.length()<.1
-	# Exercise the real collision/steering/climbing path against a thick tree.
+	# Direct pursuit climbs the full 18 m trunk and drops back to the hero.
 	g.player.position=Vector3(0,50,0);enemy.node.position=Vector3(0,50,14)
 	enemy.node.velocity=Vector3.ZERO;enemy.behavior="chase";enemy.freeze=0;enemy.surface_probe=0
 	var tree=Node3D.new();g.add_child(tree);tree.position=Vector3(0,50,7)
 	NatureScenery.collision(tree,0,0,2.0)
 	await g.get_tree().physics_frame
-	var climbed=false;var sideways=0.0
-	for i in range(480):
+	var climbed=false;var peak=50.0
+	for i in range(660):
 		g.update_combat(1.0/60);await g.get_tree().physics_frame
-		climbed=climbed or enemy.get("surface_attached",false) or enemy.node.position.y>50.5
-		sideways=maxf(sideways,absf(enemy.node.position.x))
-	checks.tree_does_not_trigger_climb=not climbed
-	checks.enemy_passes_tree=enemy.node.position.distance_to(g.player.position)<4 and sideways>1.5
+		climbed=climbed or enemy.get("surface_attached",false)
+		peak=maxf(peak,enemy.node.position.y)
+		if climbed and enemy.node.position.distance_to(g.player.position)<2: break
+	print("Tree pursuit peak ",peak," finish ",enemy.node.position)
+	checks.tree_climbed=climbed and peak>=67.9
+	checks.enemy_passes_tree=enemy.node.position.distance_to(g.player.position)<4 and not enemy.get("surface_attached",false)
 	tree.queue_free()
 	# Contact hurts at once (user request, October 25), stops once the hero leaves,
 	# repeats while touching, and a frozen enemy does not hit.
