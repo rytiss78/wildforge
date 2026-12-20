@@ -28,7 +28,7 @@ func _draw():
 		if game.events.has("swarm_until") and not game.events.get("final_ceremony",false):
 			var remaining=float(game.events.swarm_until)-game.realm_time
 			var regroup=remaining<=0 or int(game.events.get("wave_budget",1))<=0
-			var label="REGROUP" if regroup else game.Journey.TITLES[(stage-1)%3]
+			var label="REGROUP" if regroup else game.Journey.ECLIPSE_TITLE
 			if regroup: remaining+=6 if game.realm==RealmWorld.ARENA else 14
 			caption+="  /  %s  %ds" % [label,maxi(0,ceili(remaining))]
 		draw_string(font,Vector2(42,354),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("ffdf9a"))

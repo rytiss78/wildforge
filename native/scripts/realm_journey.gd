@@ -102,11 +102,9 @@ const PACKS=[
 	[0,4,0,1], [1,0,4,7], [2,0,8,1], [1,4,1,6],
 	[2,8,5,0], [4,4,0,5], [6,1,5,3]
 ]
-const TIDES=[[4,0,4,1],[2,0,8,5],[6,1,0,5]]
-const TITLES=["SCOUTS","IRON WALL","PURSUIT"]
+const ECLIPSE_TITLE="SUN EATERS"
 
 static func tide(g,stage: int,start: float,endless: bool):
-	var index=(stage-1)%TIDES.size()
 	g.events.eclipse_stage=stage
 	for enemy in g.enemies: EclipseCorruption.apply(enemy,stage)
 	g.events.swarm_until=start+(24 if endless else 26)
@@ -114,19 +112,15 @@ static func tide(g,stage: int,start: float,endless: bool):
 	g.events.wave_budget=mini(108,48+stage*4) if endless else mini(48,18+g.realm*3+stage*2)
 	g.spawn_clock=0
 	if stage>1:
-		announce(g,"ECLIPSE %d  /  %s" % [stage,TITLES[index]],"Hold out for a break in the wave.")
+		announce(g,"ECLIPSE %d  /  %s" % [stage,ECLIPSE_TITLE],"Hold out for a break in the wave.")
 
 static func spawn_tide(g):
 	if g.coop.active and not g.coop.hosting: return
 	if g.realm_time>=float(g.events.get("swarm_until",0)) or int(g.events.get("wave_budget",0))<=0: return
 	var endless=g.realm==RealmWorld.ARENA
-	var index=(int(g.events.eclipse_stage)-1)%TIDES.size()
-	var pack=TIDES[index]
 	var count=mini(g.events.wave_budget,5 if endless else 3)
 	for i in range(count):
-		var slot=int(g.events.wave_budget)%4
-		var species=PACKS[g.realm][slot] if not endless and i==0 else pack[slot]
-		g.spawn_enemy(23 if endless else 30,false,Vector3.INF,false,false,-1,species)
+		g.spawn_enemy(23 if endless else 30,false,Vector3.INF,false,false,-1,CreatureBook.SUN_EATER)
 		g.events.wave_budget-=1
 	g.spawn_clock=maxf(1.05,2.2-g.events.eclipse_stage*.09) if endless else 1.65
 
@@ -136,7 +130,7 @@ static func tick(g):
 	if g.coop.active and not g.coop.hosting: return
 	if g.realm_time>=RealmWorld.MAP_SECONDS and not g.events.get("eclipse",false):
 		g.events.eclipse=true;g.events.eclipse_stage=0
-		announce(g,"THE ECLIPSE","Scouts incoming. Reach the portal during the break.")
+		announce(g,"THE ECLIPSE","Sun Eaters incoming. Reach the portal during the break.")
 		g.sound.effect("blast",g.player.position)
 		if state(g)=="ready": g.gate.get_meta("marker").text="SUMMON GUARDIAN"
 	if g.events.get("eclipse",false):

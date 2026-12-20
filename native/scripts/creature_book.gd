@@ -30,5 +30,9 @@ static func pick(biome: int,rng: RandomNumberGenerator) -> Dictionary:
 		if roll<=0: return entry(biome,i)
 	return entry(biome,pool[0])
 
+const SUN_EATER=10
+
 static func entry(biome: int,index: int) -> Dictionary:
+	if index==SUN_EATER:
+		return {"species":index,"name":"Sun Eater","model":"sun_eater","health":1.,"speed":1.22,"damage":1.,"height":1.65,"radius":.69,"flying":false,"altitude":0.,"behavior":"chase","sound":"roar_bump","rarity":0}
 	return {"species":index,"name":NAMES[biome][index],"model":"creature_%d_%d" % [biome,index],"health":([2.4,1.5,3.0,.75,1.3,1.6,1.4][biome] if index==6 else HEALTH[index]),"speed":([.85,1.1,.65,1.65,1.35,1.45,.9][biome] if index==6 else SPEED[index]),"damage":DAMAGE[index],"height":([2.7,2.1,3.1,1.75,1.9,2.25,2.6][biome] if index==6 else HEIGHTS[index]),"radius":([.65,.75,.9,.43,.8,.7,.6][biome] if index==6 else RADII[index]),"flying":index in FLYING[biome],"altitude":3.5+index*.35,"behavior":("spit" if index==6 and biome in [1,2,4] else BEHAVIORS[index]),"sound":SOUNDS[index],"rarity":[0,0,1,1,2,3,3,0,2,1][index]}

@@ -115,7 +115,10 @@ static func tick(g):
 		if flame: flame.scale=Vector3.ONE*(1.0+sin(Time.get_ticks_msec()*.012+(0.0 if name=="FlameL" else 2.0))*.15)*(1.4 if current=="active" else 1.0)
 	g.sound.hunt_music(float(g.events.get("hunt_deadline",0))-g.realm_time if current=="active" else -1.0)
 	node.get_node("Title").text={"idle":"◆","active":"◆ ◆ ◆","complete":"✓","failed":"✕"}[current]
-	for enemy in g.enemies:
+	# Revisit the old marks once on completion or timeout to hide them.
+	var refresh=current=="active" or node.get_meta("marks_visible",false)
+	node.set_meta("marks_visible",current=="active")
+	for enemy in g.enemies if refresh else []:
 		if enemy.dead: continue
 		var marked=current=="active" and enemy.net_id in g.events.get("hunt_ids",[])
 		var marker=enemy.node.get_node_or_null("HuntMark")

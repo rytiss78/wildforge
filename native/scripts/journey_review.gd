@@ -50,7 +50,25 @@ static func run(game):
 	checks.eclipse=game.events.get("eclipse",false) and game.Journey.state(game)=="ready" and game.events.eclipse_stage==1
 	var before=game.enemies.size()
 	game.spawn_clock=0;game.update_combat(.01)
-	checks.scouts=game.enemies.size()>before and game.enemies.slice(before).all(func(e):return e.behavior!="spit")
+	checks.scouts=game.enemies.size()>before and game.enemies.slice(before).all(func(e):return e.model=="sun_eater" and e.behavior=="chase" and not e.elite and e.xp_reward>0)
+	var wheel=game.enemies[-1]
+	var batch=game.get_meta("wheel_batch")
+	var start_position=wheel.node.position
+	var incoming=game.spawn_network_enemy(game.coop.actor_descriptor(wheel))
+	checks.wheel_replica=incoming.model=="sun_eater" and incoming.node.get_meta("rig").batch==batch
+	game.enemies.erase(incoming);incoming.node.queue_free()
+	for i in range(10): game.update_combat(1./60)
+	checks.wheel_roll=wheel.node.position.distance_to(start_position)>.05 and wheel.node.get_meta("rig").roll>0.
+	var at=game.enemy_center(wheel)
+	game.camera.position=at+Vector3(2.4,1.35,3.8)
+	game.camera.look_at(at)
+	checks.wheel_image=await capture(game,"sun-eater")
+	var visible=batch.multimesh.visible_instance_count
+	game.hurt_enemy(wheel,wheel.hp*10.,"hit","gun")
+	checks.wheel_loot=wheel.dead and game.pickups.any(func(p):return p.kind=="xp" and p.value>0) and game.pickups.any(func(p):return p.kind=="gold" and p.value>0)
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	checks.wheel_removed=batch.multimesh.visible_instance_count==visible-1
 	game.realm_time=RealmWorld.MAP_SECONDS+30;game.Journey.tick(game)
 	var remaining=game.events.wave_budget
 	game.spawn_clock=0;game.update_combat(.01)

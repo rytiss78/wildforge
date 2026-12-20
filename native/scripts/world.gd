@@ -116,6 +116,9 @@ static func coast_radius(angle: float,world_seed: int,world_realm: int) -> float
 	var shape: Vector3=GRADE[grade_of(world_realm)].shape
 	return 344+24*sin(3*(angle+phase))+14*sin(5*(angle-phase))+8*cos(7*(angle+phase*.5))+shape.x*sin(4*(angle-phase*1.3))+shape.y*sin(6*(angle+phase))+shape.z
 
+# Minimum radius across the three coastline profiles, even if all waves align.
+const INLAND_SQ=246.0*246.0 # 344 - 24 - 14 - 8 - 8 - 22 - 22
+
 func shore_radius(p: Vector3) -> float:
 	return coast_radius(atan2(p.z,p.x),seed_value,realm)
 

@@ -188,6 +188,10 @@ var crowd_reach:=0.0
 var crowd_tall:=0.0
 var crowd_live:=false
 const CROWD_SLACK=3.0
+var swarm_tick:=0
+var swarm_time:=0.
+var swarm_aim: Dictionary={}
+var swarm_groups: Array=[]
 var player_chill=0.0
 var player_blind=0.0
 var status_tick=0.0
@@ -498,6 +502,7 @@ func clear_entities():
 	coop.clear_flower_visuals();flower_serial=0
 	BiomeMechanics.clear(self);DeathFx.clear(self);fight_zoom=1.0;fight_zoom_target=1.0
 	damage_feedback_time=0;last_damage_taken=0
+	swarm_tick=0;swarm_time=0.;swarm_aim={};swarm_groups.clear()
 	eclipse_run_velocity=Vector3.ZERO;pickup_merge_clock=0;enemy_step=0;crowd.clear();crowd_slots.clear();crowd_list.clear();crowd_live=false;damage_numbers.clear()
 	melee_attacks.clear();WeaponActs.clear()
 	if is_instance_valid(avatar): avatar.finish_melee()
@@ -1232,21 +1237,31 @@ func random_spawn(radius: float,anchor: Vector3=Vector3.INF) -> Vector3:
 	p.y = world.height_at(p.x,p.z)
 	return p
 
+const SunEater=preload("res://scripts/sun_eater.gd")
+
+func creature_rig(model_id: String,height: float):
+	if model_id=="sun_eater":
+		var wheel=SunEater.new()
+		wheel.setup_wheel(self,height)
+		return wheel
+	return world.model(model_id,height)
+
 func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1,pack_species: int=-1,variant: String=""):
 	if coop.active and not coop.hosting: return
-	if not boss and not make_spawn_room(): return
+	var wheel=pack_species==CreatureBook.SUN_EATER
+	if not boss and not make_spawn_room(wheel): return
 	var p=random_spawn(radius,anchor)
-	for attempt in range(12):
+	for attempt in range(0 if wheel else 12):
 		if p.distance_to(player.position)>3 and not enemies.any(func(e):return not e.dead and e.node.position.distance_to(p)<2.2) and spawn_is_clear(p,boss): break
 		p=random_spawn(radius+attempt*.6,anchor)
-	if not spawn_is_clear(p,boss):
+	if not wheel and not spawn_is_clear(p,boss):
 		p.x=-sin(p.z*.035)*9;p.y=world.height_at(p.x,p.z)
 	world.ensure_ground(p)
 	var biome=world.biome_at(p)
 	var species=CreatureBook.entry(biome,pack_species) if pack_species>=0 else CreatureBook.pick(biome,rules.rng)
 	# Elites ramp in: none in the first island's opening 90 seconds, then 4% rising to 8%.
 	var elite_chance=0.0 if realm==0 and realm_time<90 else lerpf(.04,.08,clampf(realm_time/300.0,0,1))
-	var elite=not boss and not structure and rules.rng.randf()<elite_chance
+	var elite=not wheel and not boss and not structure and rules.rng.randf()<elite_chance
 	if variant!="": elite=variant=="Elite Night"
 	var boss_id=(8 if realm==RealmWorld.ARENA else BossBook.choose(seed_value,realm,biome,boss_history)) if boss else -1
 	var boss_entry=BossBook.entry(boss_id) if boss else {}
@@ -1257,7 +1272,10 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	var radius_value=boss_entry.radius if boss else species.radius*body_scale*(1.25 if elite else 1.0)
 	var valid_spawn=false
 	for attempt in range(24):
-		if spawn_is_clear(p,boss) and not enemies.any(func(e):return not e.dead and Vector2(e.node.position.x-p.x,e.node.position.z-p.z).length()<radius_value+e.radius+.1):
+		if wheel:
+			if p.distance_to(player.position)>3 and spawn_is_clear(p,false,1):
+				valid_spawn=true;break
+		elif spawn_is_clear(p,boss) and not enemies.any(func(e):return not e.dead and Vector2(e.node.position.x-p.x,e.node.position.z-p.z).length()<radius_value+e.radius+.1):
 			valid_spawn=true;break
 		p=random_spawn(radius+attempt*.7,anchor)
 	if not valid_spawn: return
@@ -1270,8 +1288,11 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	var collider=CollisionShape3D.new();var capsule=CylinderShape3D.new()
 	capsule.radius=radius_value;capsule.height=maxf(height,radius_value*2)
 	collider.shape=capsule;collider.position.y=capsule.height*.5;node.add_child(collider)
+	if wheel and not coop.active:
+		node.collision_mask=1
+		node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if structure: height=2.2;radius_value=1.0;capsule.radius=radius_value;capsule.height=height;collider.position.y=height*.5
-	var rig=preload("res://scripts/magnet_guard_rig.gd").new() if structure else world.model("boss_"+str(boss_id) if boss else species.model,height)
+	var rig=preload("res://scripts/magnet_guard_rig.gd").new() if structure else creature_rig("boss_"+str(boss_id) if boss else species.model,height)
 	if structure: rig.setup("magnet_guard")
 	node.add_child(rig);node.set_meta("rig",rig)
 	node.position=p+Vector3.UP*.15
@@ -1314,6 +1335,7 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	Rushes.setup(self,enemy,variant)
 	enemies.append(enemy)
 	if crowd_live: crowd_add(enemy)
+	elif enemies.size()>300 and not crowd_list.is_empty(): crowd_add(enemy)
 
 # Much harder (user request, October 24): a quarter less XP per kill, enemies 10%
 # faster, one more enemy per wave and waves 15% closer together.
@@ -1358,9 +1380,11 @@ func enemy_xp_reward(enemy: Dictionary) -> float:
 	if enemy.get("elite",false): return clampf(3*strength,6,12)*XP_SCALE
 	return clampf(2*strength,1.5,5)*XP_SCALE
 
-func make_spawn_room() -> bool:
+func make_spawn_room(wheel: bool=false) -> bool:
+	var limit=SunEater.LIMIT if wheel and not coop.active else 125
+	if enemies.size()<limit: return true
 	enemies=enemies.filter(func(e):return not e.dead)
-	if enemies.size()<125: return true
+	if enemies.size()<limit: return true
 	var farthest={};var far_distance=55.0
 	for enemy in enemies:
 		if enemy.boss or enemy.get("magnet_guard",false) or enemy.net_id in events.get("hunt_ids",[]): continue
@@ -1421,7 +1445,10 @@ func steer_enemy(enemy: Dictionary,aim: Vector3,delta: float=1.0/30.0) -> Vector
 
 # Files every living enemy under its 3 m cell. Built at the start of update_combat
 # and again once the tick's spawns are in, just before enemies move.
-func crowd_build():
+func crowd_build(dense: bool=false):
+	swarm_groups.clear()
+	if dense:
+		for i in range(4): swarm_groups.append([])
 	crowd.clear();crowd_slots.clear();crowd_list.clear();crowd_reach=0.0;crowd_tall=0.0
 	for enemy in enemies:
 		if not enemy.dead: crowd_add(enemy)
@@ -1429,6 +1456,14 @@ func crowd_build():
 
 func crowd_add(enemy: Dictionary):
 	# A wall crawler's body leans sideways, so its reach on the map grows by its height.
+	if not swarm_groups.is_empty():
+		# Build the four upcoming movement lists in spawn order. Keep the
+		# close ring responsive and distribute outer rows over twelve ticks.
+		if enemy.model=="sun_eater" and enemy.node.position.distance_squared_to(player.position)>36.:
+			var due=posmod(-enemy.net_id-swarm_tick,12)
+			if due<4: swarm_groups[(swarm_tick+due)%4].append(enemy)
+		else:
+			for group in swarm_groups: group.append(enemy)
 	var up: Vector3=enemy.node.basis.y
 	crowd_reach=maxf(crowd_reach,float(enemy.get("radius",.6))+Vector2(up.x,up.z).length()*float(enemy.get("height",1.7)))
 	crowd_tall=maxf(crowd_tall,float(enemy.get("height",1.7)))
@@ -1570,7 +1605,7 @@ func blob_shadow_only(rig):
 func spawn_network_enemy(actor: Dictionary) -> Dictionary:
 	var node=CharacterBody3D.new();node.collision_layer=4;node.collision_mask=1
 	var collision=CollisionShape3D.new();var capsule=CylinderShape3D.new();capsule.radius=1.05 if actor.boss else .53;capsule.height=3.4 if actor.boss else 1.7;collision.shape=capsule;collision.position.y=capsule.height*.5;node.add_child(collision)
-	var entry=CreatureBook.entry(int(actor.biome),int(actor.species));var height=float(actor.get("height",9.0+tier*2 if actor.boss else entry.height*(1.25 if actor.elite else 1.0)));capsule.height=height;capsule.radius=float(actor.get("radius",2.8 if actor.boss else entry.radius));collision.position.y=height*.5;var rig=preload("res://scripts/magnet_guard_rig.gd").new() if actor.get("magnet_guard",false) else world.model("boss_"+str(clampi(int(actor.get("boss_id",0)),0,8)) if actor.boss else entry.model,height);node.add_child(rig);node.set_meta("rig",rig);node.position=CoopSession.vector(actor.position);add_child(node)
+	var entry=CreatureBook.entry(int(actor.biome),int(actor.species));var height=float(actor.get("height",9.0+tier*2 if actor.boss else entry.height*(1.25 if actor.elite else 1.0)));capsule.height=height;capsule.radius=float(actor.get("radius",2.8 if actor.boss else entry.radius));collision.position.y=height*.5;var rig=preload("res://scripts/magnet_guard_rig.gd").new() if actor.get("magnet_guard",false) else creature_rig("boss_"+str(clampi(int(actor.get("boss_id",0)),0,8)) if actor.boss else entry.model,height);node.add_child(rig);node.set_meta("rig",rig);node.position=CoopSession.vector(actor.position);add_child(node)
 	var enemy={"net_id":int(actor.id),"node":node,"hp":float(actor.hp),"maxHp":float(actor.maxHp),"boss":bool(actor.boss),"elite":bool(actor.elite),"biome":int(actor.biome),"dead":false,"speed":0.0,"fire":0.0,"poison":0.0,"status_time":0.0,"freeze":0.0,"blind":0.0,"slow":0.0,"phase":1,"startDamage":health_damage,"contact":0.0,"attack":2.5};enemy.merge(entry);enemy.height=height;enemy.radius=capsule.radius;enemy.flying=entry.flying and not enemy.boss;enemy.xp_reward=float(actor.get("xp_reward",enemy_xp_reward(enemy)))
 	Rushes.badge(enemy,actor.get("rush",""))
 	if actor.has("rush"): node.set_meta("rush",actor.rush)
@@ -1912,6 +1947,7 @@ func create_status_indicator(enemy: Dictionary, color: Color, name: String) -> N
 	return node
 
 func update_status_indicators(enemy: Dictionary):
+	if enemy.model=="sun_eater": return
 	var caught=int(enemy.get("status_caught",0));var bit=1
 	for effect in [["fire",enemy.status_time if enemy.fire>0 else 0,Color("ff6633")],["poison",enemy.status_time if enemy.poison>0 else 0,Color("44cc66")],["ice",enemy.freeze if enemy.freeze>.5 or is_instance_valid(enemy.get("indicator_ice")) else 0.0,Color("66bbdd")],["blind",enemy.blind,Color("554477")]]:
 		var id=effect[0];var flag=bit;bit*=2
@@ -2407,10 +2443,45 @@ func update_fight_zoom(delta: float):
 		fight_zoom_target=minf(1.6 if realm==RealmWorld.ARENA else 1.35,fight_zoom_target) if mode=="playing" else 1.0
 	fight_zoom=lerpf(fight_zoom,fight_zoom_target,1.0-exp(-delta*(1.2 if fight_zoom_target>fight_zoom else .6)))
 
+func resolve_contact(enemy: Dictionary,target_player: Dictionary,enemy_delta: float):
+	var touching=enemy_touching(enemy,target_player.position)
+	enemy.thorn_clock=maxf(0,enemy.get("thorn_clock",0)-enemy_delta)
+	if touching and target_player.id==coop.local_id and hp>0 and HeroPlay.hugs(self): HeroPlay.hug(self,enemy)
+	if touching and target_player.id==coop.local_id and stats.thorns>0 and enemy.thorn_clock<=0:
+		enemy.thorn_clock=.5;hurt_enemy(enemy,stats.thorns,"thorn")
+		if enemy.dead: return
+	if preload("res://scripts/combat_tactics.gd").contact_tick(self,enemy,target_player,touching,enemy_delta):
+		enemy.node.get_meta("rig").attack=.25
+		# The Eclipse hits harder island by island: 1.5x, 2x, then 2.5x contact damage.
+		coop.damage_player(target_player.id,(18+tier*5 if enemy.boss else (11+tier*4)*ENEMY_DAMAGE_SCALE)*enemy.damage*(1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.12)*((1.5+minf(tier,2.0)*.5) if events.get("eclipse",false) else 1.0),enemy.node.position,enemy.sound,"",enemy.get("name",enemy.model))
+		if target_player.id==coop.local_id and enemy.model!="sun_eater":
+			sound.enemy_effect("enemy-bite",enemy.node.position)
+			if enemy.get("biome",0)==1 and not buffs.has("poison"): player_poison=3
+			if enemy.get("biome",0)==4 and not buffs.has("fire"): player_fire=3
+			# Only bosses slow the hero, so a slow always has a visible cause.
+			if enemy.get("biome",0)==3 and enemy.boss: player_chill=2
+			if enemy.get("biome",0)==5: player_blind=2
+	if enemy.boss:
+		enemy.phase = 2 if enemy.hp<enemy.maxHp*.5 else 1
+		enemy.attack -= enemy_delta
+		if enemy.attack<=0 and enemy.blind<=0 and enemy.freeze<=0:
+			BossBook.attack(self,enemy)
+	if hp>0 and stats.auraDamage>0 and player.position.distance_to(melee_contact(enemy,player.position))<4: hurt_enemy(enemy,stats.auraDamage*enemy_delta,"aura")
+
 func update_combat(delta: float):
 	EffectDetail.tick(self,delta)
 	var section_times={"movement":0.0,"visuals":0.0,"steering":0.0} if profile_crowd else {}
-	crowd_build()
+	var combat_mark=Time.get_ticks_usec() if profile_crowd else 0
+	var dense=not coop.active and events.get("eclipse",false) and enemies.size()>300
+	swarm_time+=delta
+	if has_meta("wheel_batch"): get_meta("wheel_batch").paint.set_shader_parameter("swarm_time",swarm_time)
+	swarm_tick+=1
+	# At full density the 3m allowance covers another three physics steps.
+	if not dense or swarm_tick%4==0 or swarm_groups.is_empty():
+		crowd_build(dense)
+	else:
+		crowd_live=true
+	if profile_crowd: combat_mark=profile_mark("grid",combat_mark)
 	update_melee(delta)
 	WeaponActs.tick(self,delta)
 	spawn_clock -= delta
@@ -2444,7 +2515,8 @@ func update_combat(delta: float):
 		if not overtime: formation_clock-=delta
 		if not overtime and formation_clock<=0:
 			spawn_formation();formation_clock=105.0
-	crowd_build()
+	# New spawns already register with the live grid.
+	if not dense: crowd_build()
 	update_garden(delta)
 	for weapon in equipped:
 		if weapon.id=="flowers": continue
@@ -2477,13 +2549,22 @@ func update_combat(delta: float):
 			if weapon.turret and TurretPulse.pulses(str(weapon.id)): TurretPulse.fire(self,weapon)
 			else: fire(weapon,origin)
 			weapon.clock = 1.0/(weapon.rate*(stat("turretRate")*TURRET_RATE*WrenchTune.rate(self,weapon) if weapon.turret else stat("rate")))*(1.0 if weapon.turret else WeaponActs.pace(weapon))
-	for enemy in enemies:
+	if profile_crowd: combat_mark=profile_mark("attacks",combat_mark)
+	for enemy in swarm_groups[swarm_tick%4] if dense else enemies:
 		if enemy.dead: continue
 		# Stagger large crowds; bosses and contact-range actors retain 30 Hz.
-		var crowd_stride=3 if enemies.size()>80 and not enemy.boss and enemy.node.position.distance_squared_to(player.position)>16 else 2
-		enemy.simulation_elapsed=float(enemy.get("simulation_elapsed",float(enemy.net_id%crowd_stride)/60.0))+delta
-		if enemy.simulation_elapsed+.000001<float(crowd_stride)/60.0: continue
-		var enemy_delta=float(enemy.simulation_elapsed);enemy.simulation_elapsed=0.0
+		var enemy_delta: float
+		if enemy.model=="sun_eater" and not coop.active:
+			if (enemy.net_id+swarm_tick)%2!=0: continue
+			var rig=enemy.node.get_meta("rig")
+			var stride=12 if dense and enemy.node.position.distance_squared_to(player.position)>36. else 2
+			enemy_delta=clampf(swarm_time-rig.last_update,delta,stride/60. if rig.last_update==0. else .22)
+			rig.last_update=swarm_time
+		else:
+			var crowd_stride=3 if enemies.size()>80 and not enemy.boss and enemy.node.position.distance_squared_to(player.position)>16 else 2
+			enemy.simulation_elapsed=float(enemy.get("simulation_elapsed",float(enemy.net_id%crowd_stride)/60.0))+delta
+			if enemy.simulation_elapsed+.000001<float(crowd_stride)/60.0: continue
+			enemy_delta=float(enemy.simulation_elapsed);enemy.simulation_elapsed=0.0
 		if coop.active and not coop.hosting:
 			var previous=enemy.node.position
 			update_status_indicators(enemy)
@@ -2526,6 +2607,11 @@ func update_combat(delta: float):
 		if enemy.has("modifier"): EliteMods.tick(self,enemy,enemy_delta)
 		# Thrown by a rope (Lasso): the throw moves it until it lands.
 		if enemy.get("thrown",false): continue
+		if enemy.model=="sun_eater" and not coop.active and not underside.active() and not ClutchPlay.hidden(self) and SunEater.roll_ground(self,enemy,player.position,enemy_delta):
+			if enemy.node.position.distance_squared_to(player.position)<36:
+				resolve_contact(enemy,{"id":coop.local_id,"position":player.position},enemy_delta)
+			else: enemy.contact=maxf(0,enemy.contact-enemy_delta)
+			continue
 		var target_player=coop.target(enemy.node.position)
 		if target_player.get("lost",false): ClutchPlay.lost(self,enemy,enemy_delta);continue
 		enemy.wants_climb=target_player.position.y-enemy.node.position.y>1.5
@@ -2638,34 +2724,13 @@ func update_combat(delta: float):
 		if profile_crowd: section_times.visuals+=(Time.get_ticks_usec()-section_start)/1000.0
 		if enemy.get("slip_until",0)>realm_time: body.get_meta("rig").rotation.z=sin((enemy.slip_until-realm_time)*9)*.4
 		else: body.get_meta("rig").rotation.z=float(enemy.get("corruption_lean",0))
-		var touching=enemy_touching(enemy,target_player.position)
-		enemy.thorn_clock=maxf(0,enemy.get("thorn_clock",0)-enemy_delta)
-		if touching and target_player.id==coop.local_id and hp>0 and HeroPlay.hugs(self): HeroPlay.hug(self,enemy)
-		if touching and target_player.id==coop.local_id and stats.thorns>0 and enemy.thorn_clock<=0:
-			enemy.thorn_clock=.5;hurt_enemy(enemy,stats.thorns,"thorn")
-			if enemy.dead: continue
-		if preload("res://scripts/combat_tactics.gd").contact_tick(self,enemy,target_player,touching,enemy_delta):
-			enemy.node.get_meta("rig").attack=.25
-			# The Eclipse hits harder island by island: 1.5x, 2x, then 2.5x contact damage.
-			coop.damage_player(target_player.id,(18+tier*5 if enemy.boss else (11+tier*4)*ENEMY_DAMAGE_SCALE)*enemy.damage*(1+RealmWorld.BIOME_TIER[int(enemy.get("biome",0))]*.12)*((1.5+minf(tier,2.0)*.5) if events.get("eclipse",false) else 1.0),enemy.node.position,enemy.sound,"",enemy.get("name",enemy.model))
-			if target_player.id==coop.local_id:
-				sound.enemy_effect("enemy-bite",enemy.node.position)
-				if enemy.get("biome",0)==1 and not buffs.has("poison"): player_poison=3
-				if enemy.get("biome",0)==4 and not buffs.has("fire"): player_fire=3
-				# Only bosses slow the hero, so a slow always has a visible cause.
-				if enemy.get("biome",0)==3 and enemy.boss: player_chill=2
-				if enemy.get("biome",0)==5: player_blind=2
-		if enemy.boss:
-			enemy.phase = 2 if enemy.hp<enemy.maxHp*.5 else 1
-			enemy.attack -= enemy_delta
-			if enemy.attack<=0 and enemy.blind<=0 and enemy.freeze<=0:
-				BossBook.attack(self,enemy)
-		if hp>0 and stats.auraDamage>0 and player.position.distance_to(melee_contact(enemy,player.position))<4: hurt_enemy(enemy,stats.auraDamage*enemy_delta,"aura")
+		resolve_contact(enemy,target_player,enemy_delta)
 
 	if profile_crowd:
 		for key in section_times:
 			if not crowd_sections.has(key): crowd_sections[key]=[]
 			crowd_sections[key].append(section_times[key])
+	if profile_crowd: combat_mark=profile_mark("actors",combat_mark)
 	update_aura_visual()
 	for shot in projectiles:
 		shot.life -= delta
@@ -2802,6 +2867,7 @@ func update_combat(delta: float):
 		if hp>0 and stats.nova>0:
 			damage_area(player.position,7,stats.nova,"explosion");CombatInk.wave(self,player.position,7,Color("af71ff"));sound.effect("nova")
 		nova_clock=6
+	if profile_crowd: profile_mark("cleanup",combat_mark)
 	crowd_live=false
 	if (not coop.active or coop.hosting) and xp>=xp_target and mode=="playing": level_up()
 
@@ -2849,6 +2915,7 @@ func _physics_process(delta: float):
 		realm_time+=delta;elapsed+=delta;update_events();update_combat(delta);return
 	if mode != "playing": return
 	if coop.frozen(): return
+	var pre_mark=Time.get_ticks_usec() if profile_crowd else 0
 	journal.tick(self,delta)
 	condition_clock-=delta
 	if condition_clock<=0: ContentExpansion.refresh(self);condition_clock=.1
@@ -2859,6 +2926,7 @@ func _physics_process(delta: float):
 	ClimbMap.tick(self)
 	HeroGrowth.sync(self)
 	WrenchTune.tick(self,delta);Dropai.tick(self,delta)
+	if profile_crowd: pre_mark=profile_mark("pre_shadows",pre_mark)
 	update.contact_shadows()
 	Spectate.tick(self,delta)
 	CarryRescue.tick(self,delta)
@@ -2896,7 +2964,12 @@ func _physics_process(delta: float):
 	if not player.is_on_floor(): wish*=1+minf(.5,stats.airControl)
 	if wish.length()>.1: direction=wish.normalized()
 	var facing=direction
-	var target=nearest_enemy(player.position,24)
+	if profile_crowd: pre_mark=profile_mark("pre_face",pre_mark)
+	var view_start=Time.get_ticks_usec() if profile_crowd else 0
+	if enemies.size()<=300 or swarm_tick%6==1 or (not swarm_aim.is_empty() and (swarm_aim.dead or not is_instance_valid(swarm_aim.node))):
+		swarm_aim=nearest_enemy(player.position,24)
+	var target=swarm_aim
+	if profile_crowd: pre_mark=profile_mark("facing",view_start)
 	if not target.is_empty(): facing=(target.node.position-player.position).normalized()
 	if not HeroPlay.turns_himself(self): avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-facing.x,-facing.z),delta*9)
 	var previous = player.position
@@ -2963,6 +3036,7 @@ func _physics_process(delta: float):
 		if roundi(gold*stats.interest)>0: achievement_event("INTEREST")
 		gold+=roundi(gold*stats.interest)
 	update_events()
+	if profile_crowd: profile_mark("pre_combat",pre_mark)
 	var combat_start=Time.get_ticks_usec() if profile_crowd else 0
 	update_combat(delta)
 	preload("res://scripts/force_pulse.gd").tick(self,delta)
@@ -3362,7 +3436,9 @@ func update_boiling_edge():
 	if realm==RealmWorld.ARENA: return
 	if not coop.active or coop.hosting:
 		for enemy in enemies:
-			if not enemy.dead and world.dangerous(enemy.node.position): hold_inside(enemy.node,1.5)
+			if enemy.dead: continue
+			var p: Vector3=enemy.node.position
+			if p.x*p.x+p.z*p.z>=RealmWorld.INLAND_SQ and world.dangerous(p): hold_inside(enemy.node,1.5)
 	for collection in [pickups,consumables]:
 		for item in collection:
 			if is_instance_valid(item.node) and world.dangerous(item.node.position):
@@ -3655,10 +3731,10 @@ func export_hero_art():
 		print("HERO_ART "+item.id)
 	get_tree().quit()
 
-func spawn_is_clear(p: Vector3,boss: bool=false) -> bool:
+func spawn_is_clear(p: Vector3,boss: bool=false,mask: int=5) -> bool:
 	var query=PhysicsShapeQueryParameters3D.new();var shape=CapsuleShape3D.new()
 	shape.radius=1.05 if boss else .55;shape.height=3.4 if boss else 1.7
-	query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*(shape.height*.5+.45));query.collision_mask=5
+	query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*(shape.height*.5+.45));query.collision_mask=mask
 	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func fall_damage(drop: float) -> float:

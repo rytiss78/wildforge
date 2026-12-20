@@ -844,6 +844,7 @@ func contact_shadows():
 		shadow_batch.material_override=shadow_material;shadow_batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(shadow_batch)
 	var actors=[{"node":game.player,"radius":.7}]
 	for enemy in game.enemies:
+		if actors.size()>=128: break
 		if not enemy.dead and enemy.node.position.distance_to(game.player.position)<35: actors.append(enemy)
 	for pickup in game.pickups:
 		if pickup.settled and pickup.node.position.distance_to(game.player.position)<25: actors.append({"node":pickup.node,"radius":.25})
