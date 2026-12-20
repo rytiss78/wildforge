@@ -176,6 +176,8 @@ static func build(world):
 	for piece in pieces:
 		var e0: Vector2=piece.e0;var e1: Vector2=piece.e1;var nrm: Vector2=piece.normal
 		var f0=e0+nrm*STRIP;var f1=e1+nrm*STRIP
+		# The solid cliff extends a full strip beyond the high tile.
+		if world.gate_route!=null: world.gate_route.exclude(Vector3(piece.centre.x,0,piece.centre.y),5.5)
 		var base=func(p: Vector2) -> float: return world.height_at(p.x,p.y)-lift(lab,p.x,p.y)
 		var b0=float(base.call(f0))+minf(float(piece.l0),float(piece.l1))-2.0;var b1=b0
 		var top0=float(base.call(e0))+float(piece.t0);var top1=float(base.call(e1))+float(piece.t1)

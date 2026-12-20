@@ -57,6 +57,7 @@ var noise=FastNoiseLite.new()
 var height_vertices={}
 var rng=RandomNumberGenerator.new()
 var landmarks=[]
+var gate_route
 var building_sites=[]
 var harvest_sites: Array[Vector3]=[]
 # Big update MB: climbing mesas (ClimbMap.plan) and their launch pads.
@@ -261,9 +262,15 @@ func under_height(x: float,z: float) -> float:
 	var lip=2.0-(Underside.RIM+6.0)/3.0-Underside.THICK  # the rim's foot, see compute_height_at
 	return lip-depth
 
+static func gate_anchor(index: int,world_seed: int) -> Vector2:
+	var angle=((index+1)%BIOME_COUNT+.5)*BIOME_ARC-float(world_seed%23)*.03-index*.4
+	return Vector2(cos(angle),sin(angle))*175.+Vector2(18,16)
+
 func portal_site() -> Vector3:
+	if gate_route!=null and not gate_route.points.is_empty(): return gate_route.gate
 	if realm==RealmWorld.ARENA: return Vector3(0,1.5,48)
-	var p=landmarks[(realm+1)%landmarks.size()]+Vector3(18,0,16)
+	var anchor=gate_anchor(realm,seed_value)
+	var p=Vector3(anchor.x,0,anchor.y)
 	p.y=height_at(p.x,p.z)+.2
 	return p
 
@@ -289,6 +296,7 @@ func model(name: String,height: float) -> Node3D:
 var art
 func build(index: int,world_seed: int):
 	height_vertices.clear()
+	gate_route=preload("res://scripts/gate_route.gd").new() if index!=ARENA else null
 	realm=index;seed_value=world_seed;rng.seed=world_seed+index*763
 	noise.seed=world_seed%2147483647;noise.frequency=.014;noise.fractal_octaves=3;noise.fractal_gain=.4
 	labyrinth=Labyrinth.plan(seed_value,realm)
@@ -299,12 +307,15 @@ func build(index: int,world_seed: int):
 	clouds.clear();border_steam.clear();border_patches.clear();low_mist.clear()
 	make_environment();make_material()
 	art=preload("res://scripts/island_art.gd").new();art.setup(self)
-	make_boundaries();make_landmarks()
+	make_boundaries()
+	if labyrinth.is_empty(): make_landmarks()
 	if realm==3:
 		art.pyramids=preload("res://scripts/glacier_pyramids.gd").new()
 		art.pyramids.setup(self)
 	ClimbMap.build_props(self)
 	Labyrinth.build_walls(self)
+	if gate_route!=null: gate_route.plan(self,portal_site())
+	if not labyrinth.is_empty(): make_landmarks()
 	# Natural landmarks and organic scenery replace decorative architecture.
 	# Frame-budgeted chunk building: schedule 49 chunks, process ~6 per frame
 	build_in_progress=true
@@ -398,7 +409,6 @@ func make_chunk(cell: Vector2i):
 		p.y=height_at(p.x,p.z)
 		var biome=biome_at(p)
 		if biome==3 and (i%6!=0 or art.pyramids.occupied(p,6)): continue
-		var prop=Node3D.new();prop.position=p-root.position;root.add_child(prop)
 		# Cached organic meshes replace every old architectural prop variant.
 		var variant=local_rng.randi_range(0,2)
 		if biome==3 and variant==0 and landmarks.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<55):
@@ -407,7 +417,12 @@ func make_chunk(cell: Vector2i):
 		if not prop_meshes.has(key): prop_meshes[key]=NatureScenery.mesh(self,biome,variant)
 		if not scenery_groups.has(key): scenery_groups[key]=[]
 		var scale_value=local_rng.randf_range(.65,1.15) if biome!=3 else local_rng.randf_range(.55,.8)
-		prop.rotation.y=local_rng.randf()*TAU
+		var spin=local_rng.randf()*TAU
+		# Consume the original random draws before skipping a blocker so the
+		# rest of the scenery stays exactly where the artist saw it.
+		if gate_route!=null and biome!=5 and gate_route.near(p,5. if biome in [3,4] else 3.): continue
+		var prop=Node3D.new();prop.position=p-root.position;root.add_child(prop)
+		prop.rotation.y=spin
 		scenery_groups[key].append(prop.transform.scaled_local(Vector3.ONE*scale_value))
 		NatureScenery.collision(prop,biome,variant,scale_value)
 		# Emissive sap is batched on all plants; only sparse plants cast local light.

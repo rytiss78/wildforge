@@ -17,6 +17,49 @@ static func step(game: Node3D,frames: int,input: Vector3=Vector3.ZERO):
 		game.player.move_and_slide()
 		await game.get_tree().physics_frame
 
+static func drive_island(g,realm: int) -> bool:
+	g.enter_realm(realm,false)
+	g.mode="playing"
+	# Only remove combat interference. Keep the actual terrain, gate, pillars,
+	# pyramids, barrels, maze walls and streamed props in the physics space.
+	for enemy in g.enemies: enemy.node.collision_layer=0
+	var path: PackedVector3Array=g.world.gate_route.points.duplicate()
+	print("GATE_ROUTE ",realm," seed ",g.seed_value," steps ",path.size()," gate ",g.gate_position)
+	if path.is_empty() or g.gate_position.length()<100. or path[-1].distance_to(g.gate_position)>=4.: return false
+	for p in path:
+		for dx in [-3.,3.]:
+			for dz in [-3.,3.]: g.world.ensure_ground(p+Vector3(dx,0,dz))
+	await g.get_tree().physics_frame
+	await g.get_tree().physics_frame
+	var back=path.duplicate()
+	back.reverse()
+	path.append_array(back)
+	var ticks=0
+	for index in range(path.size()):
+		var p=path[index]
+		var arrived=false
+		for i in range(60):
+			var diff=p-g.player.position
+			# The upright box rests on the highest ground under its footprint.
+			if Vector2(diff.x,diff.z).length()<.4 and absf(diff.y)<1.9:
+				arrived=true
+				break
+			var desired=Vector3(diff.x,0,diff.z).normalized()*g.stat("speed")
+			var speed=HeroPlay.drive(g,BiomeMechanics.steer(g,desired,g.player.velocity,1./60.),1./60.)
+			speed.y=0. if g.player.is_on_floor() else g.player.velocity.y-24./60.
+			g.player.velocity=speed
+			g.player.move_and_slide()
+			ticks+=1
+			if ticks%60==0: await g.get_tree().physics_frame
+		if index==back.size()-1 and g.player.position.distance_to(g.gate_position)>=4.: return false
+		if not arrived:
+			print("GATE_STOP ",realm," at ",g.player.position," toward ",p)
+			for k in range(g.player.get_slide_collision_count()):
+				var body=g.player.get_slide_collision(k).get_collider()
+				print("GATE_BODY ",body.get_path()," at ",body.global_position)
+			return false
+	return g.player.position.distance_to(Vector3(0,g.world.height_at(0,0),0))<1.
+
 static func run(game: Node3D) -> Dictionary:
 	var checks={}
 	var saved_hero=game.hero
@@ -40,6 +83,8 @@ static func run(game: Node3D) -> Dictionary:
 	game.weather=weather
 	checks.supra_crash=HeroPlay.hurt_sound(game) and is_instance_valid(game.player.get_node_or_null("DriftSound"))
 	checks.supra_fast=float(game.stats.speed)>=float(game.rules.data.stats.speed)*1.95
+	for realm in range(RealmWorld.MAPS):
+		checks["supra_gate_"+str(realm)]=await drive_island(game,realm)
 	# Smoker hovers: off the ground and out of the lava.
 	use(game,"smoker")
 	for i in range(40): HeroPlay.tick(game,1.0/60.0)

@@ -483,7 +483,17 @@ func select_hero(item: Dictionary):
 		if child is CollisionShape3D:
 			var height=float(hero.get("height",1.65));var radius=float(hero.get("radius",.42))
 			if hero.id=="white-supra":
-				var box=BoxShape3D.new();box.size=Vector3(radius*2,height,2.3);child.shape=box
+				# Keep the bumper dimensions, bevel the underside so the
+				# leading edge glides over seams in the terrain triangles.
+				var hull=ConvexPolygonShape3D.new()
+				var corners=PackedVector3Array()
+				for x in [-1,1]:
+					for z in [-1,1]:
+						corners.append(Vector3(x*radius,height*.5,z*1.15))
+						corners.append(Vector3(x*radius,-height*.5+.18,z*1.15))
+						corners.append(Vector3(x*(radius-.25),-height*.5,z*.9))
+				hull.points=corners
+				child.shape=hull
 			elif hero.id=="cactus":
 				# Prickle Rick lies on his side: a low round body.
 				var lying=CapsuleShape3D.new();lying.radius=.5;lying.height=1.0;child.shape=lying;child.position.y=.5;continue

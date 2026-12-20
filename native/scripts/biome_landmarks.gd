@@ -101,9 +101,22 @@ static func build(world: Node3D,biome: int,p: Vector3):
 	for i in range(3):
 		var growth=Node3D.new();root.add_child(growth)
 		var offset=Vector3((i-1)*11,0,-18-abs(i-1)*5)
+		# Maze doors and ramp landings have less room than open terrain.
+		# Keep the grove, shifting only a trunk that would block the route.
+		if not world.labyrinth.is_empty() and world.gate_route.near(p+offset,4.):
+			for i_side in range(12):
+				var side=offset+Vector3.RIGHT.rotated(Vector3.UP,i_side*TAU/12)*7.
+				if not world.gate_route.near(p+side,4.):
+					offset=side
+					break
+			if world.gate_route.near(p+offset,4.):
+				growth.queue_free()
+				continue
 		offset.y=world.height_at(p.x+offset.x,p.z+offset.z)-p.y;growth.position=offset
 		# Cloudwilds' willow canopy framed the whole view from normal play distance.
 		var scale_value=(.55 if biome==3 else 2.25) if i==1 else 1.1
+		if world.gate_route!=null and biome!=5 and world.labyrinth.is_empty():
+			world.gate_route.exclude(p+offset,4.+scale_value*(3. if biome in [3,4] else 1.1))
 		var growth_variant=(1 if biome==3 and i==0 else 0 if i==1 else i)
 		if biome==0 and world.landmarks.size()==2 and i==1:
 			observatory(growth)

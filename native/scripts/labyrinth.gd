@@ -57,7 +57,10 @@ static func plan(seed_value: int,realm: int) -> Dictionary:
 	if cache.has(key): return cache[key]
 	# Megabonk-style terraced stages are their own generator (Terraces).
 	if STYLES[realm]=="terraces":
-		cache[key]=Terraces.plan(seed_value,realm);return cache[key]
+		var terraces_plan=Terraces.plan(seed_value,realm)
+		preload("res://scripts/gate_route.gd").connect_tiles(terraces_plan,RealmWorld.gate_anchor(realm,seed_value))
+		cache[key]=terraces_plan
+		return terraces_plan
 	var rng=RandomNumberGenerator.new();rng.seed=seed_value*7+realm*101+3
 	# Terraces fill the whole island like a Megabonk stage (tiles to the coast);
 	# the flat corridor maze keeps to the middle ring.
@@ -122,6 +125,7 @@ static func plan(seed_value: int,realm: int) -> Dictionary:
 					if level[inside]==0 and rng.randf()<.4: open_edge(east,south,n,c,nb)
 	var corridors=STYLES[realm]=="corridors"
 	var result={"n":n,"origin":origin,"maze":maze,"level":level,"east":east,"south":south,"corridors":corridors,"wall":CORRIDOR_WALL if corridors else WALL}
+	preload("res://scripts/gate_route.gd").connect_tiles(result,RealmWorld.gate_anchor(realm,seed_value))
 	cache[key]=result
 	return result
 
@@ -238,6 +242,12 @@ static func build_walls(world):
 		var height=float(s.top)-float(s.low)+1.5
 		var shape=CollisionShape3D.new();var box=BoxShape3D.new()
 		box.size=Vector3(float(s.length),height,9.0) if s.along_x else Vector3(9.0,height,float(s.length));shape.shape=box
+		if world.gate_route!=null:
+			# Include the box end caps, which extend beyond the height band.
+			var axis=Vector2.RIGHT if s.along_x else Vector2.DOWN
+			for i in range(-4,5):
+				var at: Vector2=s.mid+axis*i*4.
+				world.gate_route.exclude(Vector3(at.x,0,at.y),6.8)
 		shape.position=Vector3(s.mid.x,ground+float(s.low)-1.5+height*.5,s.mid.y);root.add_child(shape)
 
 # The ground under the maze is flat (user, November 3: "flat ground so the

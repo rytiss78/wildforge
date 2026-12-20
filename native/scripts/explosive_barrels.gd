@@ -27,10 +27,18 @@ static func setup(g):
 		var angle=(spot+rng.randf())*TAU/SPOTS+g.realm*.7
 		var radius=rng.randf_range(42,250)
 		var center=Vector3(cos(angle)*radius,0,sin(angle)*radius)
+		if g.world.gate_route.near(center,5.):
+			# Move the cluster together and keep its random stream intact.
+			for i in range(12):
+				var side=center+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*10.
+				if not g.world.gate_route.near(side,5.):
+					center=side
+					break
 		var count=[1,1,2,2,3][rng.randi_range(0,4)]
 		for k in range(count):
 			var p=center+Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)).normalized()*(1.4*k)
 			p.y=g.world.height_at(p.x,p.z)
+			if g.world.gate_route.near(p,2.): continue
 			if g.world.lava_at(p) or p.y<g.world.height_at(0,0)-30: continue
 			if g.realm==3 and g.world.art.pyramids.occupied(p,2): continue
 			g.barrels.append({"id":id,"node":model(g,p),"fuse":-1.0,"asked":false});id+=1
