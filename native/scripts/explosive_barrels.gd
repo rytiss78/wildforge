@@ -27,12 +27,6 @@ static func setup(g):
 		var angle=(spot+rng.randf())*TAU/SPOTS+g.realm*.7
 		var radius=rng.randf_range(42,250)
 		var center=Vector3(cos(angle)*radius,0,sin(angle)*radius)
-		# Keep the entire cluster (2.8 m spread plus barrel radius) outside
-		# the crossing, without dropping barrels or rerolling the seed.
-		if g.world.labyrinth.has("routes") and maxf(absf(center.x),absf(center.z))<174.:
-			var middle=center.snapped(Vector3(Terraces.TILE,1,Terraces.TILE))
-			var offset=center-middle
-			center=middle+Vector3(-9.5 if offset.x<0 else 9.5,0,-9.5 if offset.z<0 else 9.5)
 		var count=[1,1,2,2,3][rng.randi_range(0,4)]
 		for k in range(count):
 			var p=center+Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)).normalized()*(1.4*k)

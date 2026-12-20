@@ -25,13 +25,12 @@ class_name Labyrinth
 # band either side of a closed cell edge; a ramp spans 8 m either side of an
 # open edge between floors.
 
-# Three kinds (user, November 3: "I like part of your labyrinth logic, leave one
+# Two kinds (user, November 3: "I like part of your labyrinth logic, leave one
 # map with it, just make it flat"):
 #   corridors  Junkyard Planet: one flat floor, a maze of tall scrap walls
-#   terraces   Mirror Vale: a hill of floors
-#   spires     Cobalt Spires: linked landings with two climbs to a summit
-const MAPS=[1,2,4]
-const STYLES={1:"spires",2:"terraces",4:"corridors"}
+#   terraces   Moon Craters, Starfall Space: the Megabonk-style hill of floors
+const MAPS=[2,4]
+const STYLES={2:"terraces",4:"corridors"}
 const CORRIDOR_WALL=5.0
 const CELL=28.0
 const FLOOR=5.0
@@ -57,7 +56,6 @@ static func plan(seed_value: int,realm: int) -> Dictionary:
 	var key=str(seed_value)+":"+str(realm)
 	if cache.has(key): return cache[key]
 	# Megabonk-style terraced stages are their own generator (Terraces).
-	if STYLES[realm]=="spires": return Terraces.spires(seed_value)
 	if STYLES[realm]=="terraces":
 		cache[key]=Terraces.plan(seed_value,realm);return cache[key]
 	var rng=RandomNumberGenerator.new();rng.seed=seed_value*7+realm*101+3

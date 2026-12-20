@@ -239,7 +239,6 @@ func compute_height_at(x: float,z: float) -> float:
 	var terrace=floorf(original/5.0)*5.0+smoothstep(.62,1.0,fposmod(original,5.0)/5.0)*5.0
 	var route=1.0-smoothstep(4.0,12.0,crossing_distance(p))
 	var inland=lerpf(terrace,original*.85,route)*smoothstep(0.0,28.0,Vector2(x,z).length())
-	if labyrinth.has("routes"): inland=1.+original*.28
 	if realm==5: inland=0.
 	if realm==6: inland=original*.21
 	if realm==3: inland=original*.31
@@ -264,7 +263,7 @@ func under_height(x: float,z: float) -> float:
 
 func portal_site() -> Vector3:
 	if realm==RealmWorld.ARENA: return Vector3(0,1.5,48)
-	var p=Terraces.junction(labyrinth.gate) if labyrinth.has("routes") else landmarks[(realm+1)%landmarks.size()]+Vector3(18,0,16)
+	var p=landmarks[(realm+1)%landmarks.size()]+Vector3(18,0,16)
 	p.y=height_at(p.x,p.z)+.2
 	return p
 
@@ -390,7 +389,6 @@ func make_chunk(cell: Vector2i):
 		if Vector2(p.x-portal.x,p.z-portal.z).length()<(32 if realm==0 else 14): continue
 		if Vector2(p.x-60,p.z+35).length()<7: continue
 		if Vector2(p.x,p.z).length()<13 or absf(p.x+sin(p.z*.035)*9)<6: continue
-		if labyrinth.has("routes") and Terraces.driving_lane(p): continue
 		if lava_at(p): continue  # Keep the molten channels legible and traversable.
 		if crossing_distance(p)<12 and i%3!=0: continue
 		if MassiveArchitecture.occupied(self,p): continue
@@ -642,8 +640,7 @@ func make_landmarks():
 		landmarks.append(Vector3.ZERO);return
 	for slot in range(BIOME_COUNT):
 		var angle=(slot+.5)*BIOME_ARC-float(seed_value%23)*.03-realm*.4
-		var radius=236. if labyrinth.has("routes") else 175.
-		var p=Vector3(cos(angle)*radius,0,sin(angle)*radius)
+		var p=Vector3(cos(angle)*175,0,sin(angle)*175)
 		p.y=height_at(p.x,p.z)
 		landmarks.append(p)
 		preload("res://scripts/biome_landmarks.gd").build(self,biome_of(realm),p)

@@ -8,9 +8,7 @@ static func setup(g):
 	if old: g.remove_child(old);old.queue_free()
 	if g.realm==RealmWorld.ARENA: return
 	var node=Node3D.new();node.name="HuntShrine";g.add_child(node)
-	var site=Vector3(57,0,-71) if g.world.labyrinth.has("routes") else Vector3(60,0,-35)
-	site.y=g.world.height_at(site.x,site.z)
-	node.position=site
+	node.position=Vector3(60,g.world.height_at(60,-35),-35)
 	build_totem(node)
 	var title=Label3D.new();title.name="Title";title.text="◆";title.font_size=64;title.pixel_size=.013;title.position.y=5.6;title.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	title.modulate=Color("f3d9ff");title.outline_modulate=Color("1d0f22");title.outline_size=8;node.add_child(title)
