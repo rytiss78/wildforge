@@ -531,6 +531,8 @@ static func results_review(game) -> bool:
 	for i in range(12): SpellSynergy.fired(game,"tornado","ember")
 	var original_id=game.run_id
 	var count=game.career.data.scores.size()
+	game.realm=RealmWorld.ARENA;game.events.final_defeated=true
+	game.realm_time=200.;game.events.eclipse_started=117.
 	game.end_run(true)
 	game.hud.update(.1)
 	var bar=game.hud.modal.find_child("DamageFill",true,false)
@@ -538,6 +540,9 @@ static func results_review(game) -> bool:
 	await game.get_tree().create_timer(1.05).timeout
 	okay=expect(is_equal_approx(bar.anchor_right,8400./17940.) and await capture(game,"victory"),"animated results") and okay
 	var labels=game.hud.modal.find_children("*","Label",true,false).map(func(l):return l.text)
+	var summary=preload("res://scripts/run_results.gd").build_text(game)
+	okay=expect(summary.contains("Seed 8431") and summary.contains(game.hero.name) and summary.contains(game.equipped[0].name),"shareable build") and okay
+	okay=expect(game.career.data.lastRun.eclipseSeconds==83 and labels.any(func(t):return t.contains("Endless Eclipse   01:23")),"endless record") and okay
 	okay=expect(labels.has("Fire Whirl") and labels.has("5250 damage") and labels.any(func(t):return t.contains("EVOLVED")),"top weapon excludes fire and most activated synergy wins") and okay
 	okay=expect(game.hud.menu_controls().all(func(b):return game.get_viewport().get_visible_rect().encloses(b.get_global_rect())),"result actions fit") and okay
 	activate(game,"ISLANDS")
@@ -554,6 +559,7 @@ static func results_review(game) -> bool:
 	game.hud.update(.1)
 	await game.get_tree().create_timer(.8).timeout
 	var result=game.career.data.lastRun
+	okay=expect(result.eclipseSeconds==0 and result.previousRecords.eclipseSeconds==83,"ordinary runs preserve the endless record") and okay
 	okay=expect(result.previousRecords.kills==1342 and result.previousRecords.localDamage==17940 and not game.hud.modal.find_children("*","Label",true,false).any(func(l):return l.text.strip_edges()=="NEW"),"ties and lower scores do not earn records") and okay
 	okay=expect(await capture(game,"defeat"),"zero damage defeat") and okay
 	game.coop.active=true

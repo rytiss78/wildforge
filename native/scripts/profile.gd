@@ -104,10 +104,10 @@ func score(run: Dictionary):
 	var records: Dictionary=data.runRecords
 	if records.is_empty():
 		for previous in data.scores+[data.lastRun]:
-			for field in ["score","kills","localDamage"]:
+			for field in ["score","kills","localDamage","eclipseSeconds"]:
 				records[field]=maxi(records.get(field,0),int(previous.get(field,0)))
 	var before=records.duplicate()
-	for field in ["score","kills","localDamage"]:
+	for field in ["score","kills","localDamage","eclipseSeconds"]:
 		records[field]=maxi(records.get(field,0),int(run.get(field,0)))
 	data.lastRun=run.duplicate(true)
 	data.lastRun.previousRecords=before

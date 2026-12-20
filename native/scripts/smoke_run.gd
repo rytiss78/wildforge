@@ -263,6 +263,36 @@ static func run(g):
 	var slam_expected=g.stat("damage")*g.SLAM_MULTIPLIER*g.stats.slamPower
 	await g.get_tree().create_timer(.65).timeout
 	checks.real_ground_slam=is_equal_approx(1000-slam_target.hp,slam_expected) and not g.slamming and g.player.is_on_floor()
+	# Follow a dash jump all the way through impact and rebound.
+	var ramp=StaticBody3D.new()
+	var surface=CollisionShape3D.new()
+	var box=BoxShape3D.new();box.size=Vector3(40,1,12)
+	surface.shape=box;ramp.add_child(surface);g.add_child(ramp)
+	ramp.position=Vector3(0,40,0);ramp.rotation.z=-.2
+	g.player.position=Vector3(0,40.6,0);g.player.velocity=Vector3.ZERO
+	var old_yaw=g.yaw;g.yaw=0.
+	for i in range(12): await g.get_tree().physics_frame
+	var old_bounce=g.stats.bounceJump
+	g.stats.bounceJump=1;g.slam_cooldown=0;g.dash_cooldown=0
+	Input.action_press("move_right")
+	for i in range(20): await g.get_tree().physics_frame
+	checks.downhill_speed=g.player.velocity.x>g.stat("speed")*1.05
+	g.try_jump();g.dash()
+	for i in range(16): await g.get_tree().physics_frame
+	var started=g.try_slam()
+	var prior_slam=g.damage_sources.get("effect:slam",0.)
+	for i in range(18):
+		slam_target.node.position=g.player.position+g.dash_direction.rotated(Vector3.UP,PI/2.)*2.
+		await g.get_tree().physics_frame
+		if not g.slamming: break
+	checks.dash_slam=started and is_equal_approx(g.damage_sources.get("effect:slam",0.)-prior_slam,slam_expected*1.5)
+	for i in range(6): await g.get_tree().physics_frame
+	checks.slam_rebound=g.player.velocity.y>0. and g.player.velocity.dot(g.dash_direction)>1.9*g.stat("speed")
+	Input.action_release("move_right")
+	await g.get_tree().physics_frame
+	checks.slam_brake=g.slam_carry.is_zero_approx()
+	g.stats.bounceJump=old_bounce;g.yaw=old_yaw;ramp.queue_free()
+	g.last_safe=Vector3.ZERO;g.recover_player()
 	var before_level=g.level;g.mode="playing";g.xp=g.xp_target;g.level_up()
 	checks.level_celebration=g.mode=="level_reveal" and g.level==before_level+1 and g.offers.size()==5
 	g.level_reveal=.01;g._process(.02)

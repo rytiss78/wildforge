@@ -4,6 +4,18 @@ const GOLD=Color("ffda8b")
 const AQUA=Color("6fe8d3")
 const SOFT=Color("b1cada")
 
+static func build_text(g) -> String:
+	var lines=PackedStringArray(["Wildforge  ·  Seed %d" % g.seed_value,str(g.hero.name)])
+	if is_instance_valid(g.pet): lines.append("%s Lv.%d" % [Pet.NAMES[g.pet.kind],g.pet.stage+1])
+	for weapon in g.equipped:
+		lines.append("%s Lv.%d%s" % [weapon.name,weapon.rank," (evolved)" if weapon.get("evolved",false) else ""])
+	var counts={}
+	for item in g.owned:
+		var label="%s %s" % [RunRules.RARITIES[int(item.get("tier",0))],item.get("name",item.get("id","Item"))]
+		counts[label]=int(counts.get(label,0))+1
+	for label in counts: lines.append(label+(" ×%d" % counts[label] if counts[label]>1 else ""))
+	return "\n".join(lines)
+
 static func show(hud,win: bool):
 	var g=hud.game
 	var run=g.career.data.lastRun
@@ -44,6 +56,12 @@ static func show(hud,win: bool):
 		hud.islands_link(paging,pages,func():hud.pause_menu(true,win))
 	highlights(hud,right,ranked)
 	records(hud,right,run)
+	var copy=hud.button("Copy build   ·   Seed %d" % g.seed_value,func():
+		DisplayServer.clipboard_set(build_text(g))
+		hud.tell("Build and seed copied")
+	)
+	copy.add_theme_font_size_override("font_size",19)
+	right.add_child(copy)
 	var actions=HBoxContainer.new()
 	actions.add_theme_constant_override("separation",17)
 	box.add_child(actions)
@@ -167,6 +185,13 @@ static func records(hud,stack,run):
 		row.add_child(caption)
 		if current>old: row.add_child(hud.label("NEW    ",18,GOLD))
 		row.add_child(hud.label(str(maxi(old,current)),22,GOLD if current>old else Color.WHITE))
+
+	var duration=int(run.get("eclipseSeconds",0))
+	if duration>0:
+		var best=int(previous.get("eclipseSeconds",0))
+		var text="Endless Eclipse   %02d:%02d" % [duration/60,duration%60]
+		text+="    NEW" if duration>best else "    Best %02d:%02d" % [best/60,best%60]
+		stack.add_child(hud.label(text,20,GOLD if duration>best else SOFT))
 
 static func reveal(fill,delay: float):
 	var target=fill.anchor_right

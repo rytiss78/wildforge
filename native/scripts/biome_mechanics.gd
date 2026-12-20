@@ -353,7 +353,7 @@ static func steer(g,desired: Vector3,previous: Vector3,delta: float) -> Vector3:
 		if not live(zone) or not inside(zone,g.player.position): continue
 		match zone.kind:
 			"ice":
-				if g.player.is_on_floor(): result=Vector3(previous.x,0,previous.z).lerp(desired,1.0-exp(-delta*1.5))
+				if g.hero.id!="white-supra" and g.player.is_on_floor(): result=Vector3(previous.x,0,previous.z).lerp(desired,1.0-exp(-delta*1.5))
 			"gust": result+=zone.dir*6.0
 			"rift":
 				var pull: Vector3=(zone.pos-g.player.position)*Vector3(1,0,1)

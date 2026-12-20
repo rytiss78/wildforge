@@ -663,7 +663,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	player.position = Vector3(0,1.2,0)
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
-	air_jumps=0;slamming=false;slam_cooldown=0;landing_ready=false;peak_height=player.position.y;last_safe=player.position
+	slam_carry=Vector3.ZERO;air_jumps=0;slamming=false;slam_cooldown=0;landing_ready=false;peak_height=player.position.y;last_safe=player.position
 	underside.clear(self)
 	avatar.sync_equipment(equipped)
 	avatar.visible = true
@@ -1086,7 +1086,10 @@ func record_run(win: bool, abandoned: bool = false):
 		if not recent.has(id) and recent.size()<8: recent.append(id)
 	career.data.recentWeapons=recent
 	journal.finish(self,win or events.get("guardian_defeated",false))
-	career.score({"combo":hud.combo.best,"islands":journal.pages,"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
+	var overtime=0
+	if realm==RealmWorld.ARENA and events.get("final_defeated",false) and events.has("eclipse_started"):
+		overtime=maxi(0,floori(realm_time-float(events.eclipse_started)))
+	career.score({"eclipseSeconds":overtime,"combo":hud.combo.best,"islands":journal.pages,"id":run_id,"hero":hero.id,"seconds":elapsed,"kills":kills,"level":level,"bosses":run_bosses,"bossPhases":boss_phases_reached,"revives":update.run_revives,"rescues":update.run_rescues,"chests":run_chests,"win":win,"abandoned":abandoned,"healthDamage":health_damage,"realm":realm,"gold":gold,"seed":seed_value,"recap":update.recap(),"localDamage":update.run_damage,"partyDamage":update.party_damage,"damageSources":damage_sources.duplicate(),"killTypes":kill_types.duplicate(),"deaths":death_count})
 	# Career totals: sum kills and deaths across all runs
 	career.bump("deaths",death_count)
 	# Best run time and max level
@@ -3022,6 +3025,7 @@ func _physics_process(delta: float):
 	ghost_time=maxf(0,ghost_time-delta)
 	burrow_time=maxf(0,burrow_time-delta)
 	if dash_time>0:
+		slam_carry=dash_direction if HeroRules.can_slam(hero) and not underside.active() and (not player.is_on_floor() or player.velocity.y>0.) else Vector3.ZERO
 		eclipse_run_velocity=dash_direction*stat("speed")
 		player.velocity.x=dash_direction.x*stat("speed")*3;player.velocity.z=dash_direction.z*stat("speed")*3
 		# Dash trail particles
@@ -3032,9 +3036,11 @@ func _physics_process(delta: float):
 	else:
 		var running=HeroPlay.drive(self,BiomeMechanics.steer(self,eclipse_running(wish,delta,player.is_on_floor()),player.velocity,delta),delta)*Vector3(CarryRescue.speed_scale(self),1,CarryRescue.speed_scale(self))
 		# Wet-weather traction (December 8): low traction keeps momentum in turns.
+		running=carry_run(running,wish,delta)
 		running=WeatherBook.grip(self,running,player.velocity,delta)
 		player.velocity.x=running.x;player.velocity.z=running.z
 	if player_chill>0: player.velocity.x*=.7;player.velocity.z*=.7
+	var approach=Vector3(player.velocity.x,0,player.velocity.z)
 	player.velocity.x+=knock_velocity.x;player.velocity.z+=knock_velocity.z
 	knock_velocity=knock_velocity.move_toward(Vector3.ZERO,delta*28)
 	if not underside.tick(self,delta):
@@ -3043,8 +3049,10 @@ func _physics_process(delta: float):
 		peak_height=maxf(peak_height,player.position.y)
 		var falling_speed=player.velocity.y
 		player.move_and_slide()
+		if not slam_carry.is_zero_approx() and player.is_on_wall() and player.get_wall_normal().dot(slam_carry)<-.05:
+			slam_carry=Vector3.ZERO
 		check_stomp(previous,falling_speed)
-		check_landing(was_grounded)
+		check_landing(was_grounded,approach.length())
 		if realm!=RealmWorld.ARENA:
 			player.position.x=clampf(player.position.x,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
 			player.position.z=clampf(player.position.z,-RealmWorld.EXTENT+3,RealmWorld.EXTENT-3)
@@ -3431,6 +3439,31 @@ func update_garden(delta: float):
 		if flower.life<=0: flower.node.queue_free()
 	flowers=flowers.filter(func(f):return f.life>0)
 
+# Extra forward speed as a fraction of normal running speed. Only downhill
+# running and a deliberate dash can charge it. Never inherit a physics push.
+var slam_carry:=Vector3.ZERO
+
+func carry_run(running: Vector3,wish: Vector3,delta: float) -> Vector3:
+	if wish.length_squared()<.01 or underside.active() or not HeroRules.can_slam(hero):
+		slam_carry=Vector3.ZERO
+		return running
+	var heading=wish.normalized()
+	var extra=maxf(0.,slam_carry.dot(heading))
+	if player.is_on_floor() and player.velocity.y<=0.:
+		var grade=player.get_floor_normal().dot(heading)
+		if grade>.05:
+			extra=minf(1.,extra+(grade-.05)*delta*2.8)
+		else:
+			extra=move_toward(extra,0.,delta*(1.8+maxf(0.,-grade)*4.))
+	slam_carry=heading*extra
+	if extra<=0.: return running
+	var speed=stat("speed")
+	return (running+slam_carry*minf(speed,running.length())).limit_length(maxf(running.length(),speed*(1.+extra)))
+
+func slam_multiplier(forward_speed: float) -> float:
+	var ratio=forward_speed/maxf(.1,stat("speed"))
+	return 1.+.5*clampf(ratio-1.,0.,minf(1.,slam_carry.length()))
+
 func slam_recovery() -> float:
 	return 4.5/(1.0+clampf(stat("slamRecovery"),0,5))
 
@@ -3470,6 +3503,7 @@ func check_stomp(previous: Vector3,falling_speed: float):
 			if coop.active and not coop.hosting: coop.stomp(enemy)
 			else: hurt_enemy(enemy,stat("damage")*SLAM_MULTIPLIER*stat("slamPower"),"stomp")
 			slam_cooldown=slam_recovery();condition_times.slam=elapsed
+			slam_carry=Vector3.ZERO
 			player.position.y=top+.15;player.velocity.y=6.5;air_jumps=0;slamming=false;peak_height=player.position.y;landing_ready=true
 			sound.effect("squish",enemy.node.position);burst(enemy.node.position+Vector3.UP,Color("f1d39c"),9);vibrate(.22,.45,.1)
 			return
@@ -3505,7 +3539,7 @@ func hold_inside(node: Node3D,margin: float):
 	node.position=Vector3(flat.x,maxf(node.position.y,world.height_at(flat.x,flat.y)+.3),flat.y)
 	if node is CharacterBody3D: node.velocity=Vector3.ZERO
 
-func check_landing(was_grounded: bool):
+func check_landing(was_grounded: bool,forward_speed: float=0.):
 	if not player.is_on_floor():
 		if was_grounded: peak_height=player.position.y;landing_ready=true
 		return
@@ -3515,8 +3549,9 @@ func check_landing(was_grounded: bool):
 		sound.effect("land")
 		if slamming:
 			condition_times.slam=elapsed
-			slam_wave()
-			damage_area(player.position,4*stats.slamRadius,stat("damage")*SLAM_MULTIPLIER*stats.slamPower,"slam")
+			var power=slam_multiplier(forward_speed)
+			slam_wave(power)
+			damage_area(player.position,4*stats.slamRadius,stat("damage")*SLAM_MULTIPLIER*stats.slamPower*power,"slam")
 			burst(player.position+Vector3.UP*.1,Color("dfbb8d"),20)
 			vibrate(.5,.75,.2)
 			heal(stats.slamHeal)
@@ -3527,10 +3562,12 @@ func check_landing(was_grounded: bool):
 		heal(stats.landingHeal)
 		if drop>7: take_damage(fall_damage(drop),Vector3.ZERO,"hit","Fall")
 		if slamming and stats.bounceJump>0: player.velocity.y=8.5*sqrt(1+stats.bounceJump);air_jumps=0
+		elif slamming: slam_carry=Vector3.ZERO
 	air_jumps=0;slamming=false;landing_ready=false;peak_height=player.position.y
 	last_safe=player.position
 
 func recover_player():
+	slam_carry=Vector3.ZERO
 	world.ensure_ground(last_safe)
 	player.position=last_safe+Vector3.UP*.3
 	player.reset_physics_interpolation()
@@ -3710,8 +3747,8 @@ func stat(key: String) -> float:
 	if key=="rate": value*=Relics.attack_speed(self)
 	return Bargains.adjust(deals,key,value)
 
-func slam_wave():
-	CombatInk.wave(self,player.position,4*stats.slamRadius,Color("ffbd35"))
+func slam_wave(power: float=1.):
+	CombatInk.wave(self,player.position,4*stats.slamRadius,Color("ffbd35").lerp(Color("ff572e"),(power-1.)*2.))
 	sound.effect("slam")
 
 

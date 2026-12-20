@@ -75,6 +75,7 @@ static func value(game,key: String,base: float) -> float:
 # Wet-weather handling: low traction keeps momentum through turns, like the
 # ice floors and the Eclipse drift. Only on the ground; the air never slips.
 static func grip(game,running: Vector3,previous: Vector3,delta: float) -> Vector3:
+	if game.hero.id=="white-supra": return running
 	var slide=float(game.weather.get("slide",0))
 	if game.realm==3: slide=maxf(slide,.56)
 	if slide<=0.0 or not game.player.is_on_floor(): return running
