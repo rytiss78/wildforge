@@ -124,6 +124,8 @@ var actor_seq={}
 var orb_seq={}
 var player_seq={}
 var ids_seq={}
+var actor_pages={}
+const IDS_PER_PAGE=256
 var actor_info={}
 var actor_requested={}
 var test_reconnect_hold=0.0
@@ -371,7 +373,7 @@ func close_transport():
 	active=false;welcomed=false;joined=false;parts_in.clear();state_parts_in.clear()
 
 func reset_actor_sync():
-	last_snapshot_seq=-1;actor_info.clear();actor_requested.clear();actor_seq.clear();orb_seq.clear();player_seq.clear();ids_seq.clear()
+	last_snapshot_seq=-1;actor_info.clear();actor_requested.clear();actor_seq.clear();orb_seq.clear();player_seq.clear();ids_seq.clear();actor_pages.clear()
 
 func connection_lost():
 	if game.run_active and not hosting and not reconnecting:
@@ -1138,9 +1140,8 @@ func receive(sender: int,message):
 			var seq=int(message.get("seq",0))
 			if kind=="world_ids":
 				var list=str(message.get("kind",""))
-				if list in ["actors","orbs"] and fresh_item(ids_seq,list.hash(),seq):
-					if list=="actors": remove_missing_actors(message.get("ids",PackedInt32Array()))
-					else: remove_missing_orbs(message.get("ids",PackedInt32Array()))
+				if list=="actors": receive_actor_ids(message,seq)
+				elif list=="orbs" and fresh_item(ids_seq,list.hash(),seq): remove_missing_orbs(message.get("ids",PackedInt32Array()))
 			elif kind=="world_actors": apply_actors(message.get("actors"),seq)
 			elif kind=="world_orbs": apply_orbs(message.get("xp_orbs"),seq)
 			else: apply_players(message.get("players"),seq)
@@ -1364,7 +1365,10 @@ func snapshot_packets() -> Array:
 	core.player_ids=full.players.keys()
 	var packets=[core]
 	# Removals come from these lists: an enemy missing from a lost actor packet stays.
-	packets.append({"type":"world_ids","seq":seq,"realm":realm,"kind":"actors","ids":ids_in(full.actors,ACTOR_STRIDE)})
+	var ids=ids_in(full.actors,ACTOR_STRIDE)
+	var pages=maxi(1,ceili(float(ids.size())/IDS_PER_PAGE))
+	for page in range(pages):
+		packets.append({"type":"world_ids","seq":seq,"realm":realm,"kind":"actors","page":page,"pages":pages,"ids":ids.slice(page*IDS_PER_PAGE,(page+1)*IDS_PER_PAGE)})
 	packets.append({"type":"world_ids","seq":seq,"realm":realm,"kind":"orbs","ids":ids_in(full.xp_orbs,6)})
 	var actors: PackedFloat32Array=full.actors
 	for begin in range(0,actors.size(),ACTOR_STRIDE*ACTORS_PER_PACKET): packets.append({"type":"world_actors","seq":seq,"realm":realm,"actors":actors.slice(begin,begin+ACTOR_STRIDE*ACTORS_PER_PACKET)})
@@ -1435,10 +1439,32 @@ func apply_actors(packed,seq: int):
 		EliteMods.replicate(found)
 	request_actors(missing)
 
-func remove_missing_actors(ids):
+# Only prune after every page of the same snapshot arrives. Lost pages
+# must never look like kills. A new snapshot supersedes an incomplete one.
+func receive_actor_ids(message: Dictionary,seq: int):
+	var page=int(message.get("page",0))
+	var pages=int(message.get("pages",1))
+	var ids=message.get("ids")
+	if not ids is PackedInt32Array or page<0 or page>=pages: return
+	var key="actors".hash()
+	if seq<int(ids_seq.get(key,-1)): return
+	if seq!=int(ids_seq.get(key,-1)):
+		actor_pages.clear()
+		ids_seq[key]=seq
+	actor_pages[page]=ids
+	if actor_pages.size()!=pages: return
+	var alive=PackedInt32Array()
+	for i in range(pages):
+		if not actor_pages.has(i): return
+		alive.append_array(actor_pages[i])
+	actor_pages.clear()
+	remove_missing_actors(alive,seq)
+
+func remove_missing_actors(ids,seq: int=-1):
 	var alive={}
 	for id in ids: alive[int(id)]=true
 	for enemy in game.enemies:
+		if seq>=0 and int(actor_seq.get(int(enemy.net_id),-1))>seq: continue
 		if not alive.has(int(enemy.net_id)) and not enemy.dead: enemy.dead=true;enemy.node.queue_free();actor_seq.erase(int(enemy.net_id))
 
 func hit(enemy: Dictionary,damage: float,mechanic: String="",origin: Vector3=Vector3.ZERO,cause: String="hit"):

@@ -8,13 +8,20 @@ extends RefCounted
 static func run(game: Node3D) -> Dictionary:
 	var checks={}
 	game.clear_entities();game.spawn_clock=1e9;game.mode="playing"
-	for i in range(200):
+	for i in range(125):
 		game.spawn_enemy(10.0+float(i%40));var enemy=game.enemies[-1];enemy.speed=0.0;enemy.fire=3.0;enemy.poison=2.0
 	for i in range(300): game.spawn_pickup(game.player.position+Vector3(float(i%20)-10.0,.4,float(i/20)-7.0),"xp",3.0)
 	var owned=game.owned.duplicate()
 	for card in game.rules.data.loot.slice(0,40): game.owned.append(card.duplicate(true))
 	for id in ["ember_hit","storm_crit","frost_kill","venom_dash","bloom_jump","comet_slam","wild_echo","ember_mastery"]: MutationBook.take(game,MutationBook.card(id,1));game.owned.append(MutationBook.card(id,1))
 	game.coop.members[2]=game.coop.pose().merged({"hp":100.0,"token":"host-only"},true)
+	# The previous population cap meant only 125 of the requested 200
+	# enemies entered the 20 KB baseline. Keep that same measurement and
+	# check the full uncapped population against the actual packet budget.
+	var baseline=game.coop.snapshot()
+	checks.net_world_size=game.enemies.size()==125 and var_to_bytes(baseline).size()<20000
+	for i in range(125,200):
+		game.spawn_enemy(10.0+float(i%40));var enemy=game.enemies[-1];enemy.speed=0.0;enemy.fire=3.0;enemy.poison=2.0
 	var snapshot=game.coop.snapshot()
 	checks.net_token_stays_on_host=not snapshot.players[2].has("token") and game.coop.members[2].token=="host-only"
 	var world=var_to_bytes(snapshot).size();var pose=var_to_bytes(game.coop.pose()).size()
@@ -29,7 +36,7 @@ static func run(game: Node3D) -> Dictionary:
 	game.coop.members.erase(2)
 	print("NET_SIZES "+JSON.stringify({"world":world,"pose":pose,"enemies":game.enemies.size(),"xp":game.pickups.size(),"packets":packets.size(),"largest_packet":largest,"largest_by_type":sizes,"core_parts":parts}))
 	checks.net_packets_fit_mtu=largest<=1392
-	checks.net_world_size=world<20000
+	checks.net_full_population=game.enemies.size()==200 and world<26000 and packets.filter(func(p):return p.type=="world_actors").reduce(func(n,p):return n+p.actors.size(),0)==200*CoopSession.ACTOR_STRIDE
 	checks.net_pose_unreliable=pose<=1000
 	# A message over the 60,000-byte limit travels in pieces and arrives whole
 	# (it used to be dropped without a word, and the games drifted apart).

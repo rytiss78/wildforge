@@ -1249,7 +1249,6 @@ func creature_rig(model_id: String,height: float):
 func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector3.INF,guardian: bool=false,structure: bool=false,formation_id: int=-1,pack_species: int=-1,variant: String=""):
 	if coop.active and not coop.hosting: return
 	var wheel=pack_species==CreatureBook.SUN_EATER
-	if not boss and not make_spawn_room(wheel): return
 	var p=random_spawn(radius,anchor)
 	for attempt in range(0 if wheel else 12):
 		if p.distance_to(player.position)>3 and not enemies.any(func(e):return not e.dead and e.node.position.distance_to(p)<2.2) and spawn_is_clear(p,boss): break
@@ -1380,24 +1379,8 @@ func enemy_xp_reward(enemy: Dictionary) -> float:
 	if enemy.get("elite",false): return clampf(3*strength,6,12)*XP_SCALE
 	return clampf(2*strength,1.5,5)*XP_SCALE
 
-func make_spawn_room(wheel: bool=false) -> bool:
-	var limit=SunEater.LIMIT if wheel and not coop.active else 125
-	if enemies.size()<limit: return true
-	enemies=enemies.filter(func(e):return not e.dead)
-	if enemies.size()<limit: return true
-	var farthest={};var far_distance=55.0
-	for enemy in enemies:
-		if enemy.boss or enemy.get("magnet_guard",false) or enemy.net_id in events.get("hunt_ids",[]): continue
-		# Nearest living party member protects enemies near co-op players too.
-		var distance=enemy.node.position.distance_to(coop.target(enemy.node.position).position)
-		if distance>far_distance: farthest=enemy;far_distance=distance
-	if farthest.is_empty(): return false
-	# Despawn, never kill: no XP, gold, achievements or boss progress for recycling.
-	farthest.dead=true;farthest.node.queue_free();enemies.erase(farthest)
-	return true
-
 func spawn_formation():
-	if realm>=RealmWorld.ARENA or not coop.hosting and coop.active or enemies.size()>110: return
+	if realm>=RealmWorld.ARENA or not coop.hosting and coop.active: return
 	formation_serial+=1
 	var id=formation_serial
 	var center=random_spawn(randf_range(23,31))
@@ -2472,7 +2455,7 @@ func update_combat(delta: float):
 	EffectDetail.tick(self,delta)
 	var section_times={"movement":0.0,"visuals":0.0,"steering":0.0} if profile_crowd else {}
 	var combat_mark=Time.get_ticks_usec() if profile_crowd else 0
-	var dense=not coop.active and events.get("eclipse",false) and enemies.size()>300
+	var dense=not coop.active and enemies.size()>300
 	swarm_time+=delta
 	if has_meta("wheel_batch"): get_meta("wheel_batch").paint.set_shader_parameter("swarm_time",swarm_time)
 	swarm_tick+=1
@@ -2619,6 +2602,15 @@ func update_combat(delta: float):
 		toward.y = 0
 		var distance = toward.length()
 		var aim=toward.normalized() if enemy.blind<=0 else Vector3(sin(elapsed*1.2+distance),0,cos(elapsed*1.2+distance))
+		# An unfinished wave follows the party. Beyond the streamed physics
+		# terrain, use the same height field until the actor is back in range.
+		if distance>140. and not enemy.boss and not enemy.magnet_guard and not enemy.get("surface_attached",false):
+			if enemy.freeze<=0:
+				var pos=enemy.node.position+aim*enemy.speed*(1.-minf(.7,enemy.slow))*enemy_delta
+				pos.y=world.height_at(pos.x,pos.z)+(enemy.altitude if enemy.flying else 0.)
+				enemy.node.position=pos
+				enemy.node.get_meta("rig").animate(enemy_delta,aim*enemy.speed)
+			continue
 		if distance<enemy.radius+.65 and absf(target_player.position.y-enemy.node.position.y)<2.0: aim=Vector3.ZERO
 		if not enemy.boss:
 			if distance>5 and distance<28 and enemy.behavior in ["skitter","swoop","stalker"]:
@@ -2638,9 +2630,7 @@ func update_combat(delta: float):
 			enemy.node.rotation.y=atan2(-toward.x,-toward.z)
 			enemy.node.get_meta("rig").animate(enemy_delta,Vector3.ZERO,true)
 			continue
-		if distance>90 and not enemy.boss and enemy.net_id not in events.get("hunt_ids",[]) and enemy.node.position.distance_to(update.beacon_position)>30:
-			enemy.dead=true;enemy.node.queue_free();continue
-		if distance>55 and not enemy.boss: continue
+
 		var section_start=Time.get_ticks_usec() if profile_crowd else 0
 		if enemy.freeze<=0 and not enemy.get("surface_attached",false): aim=steer_enemy(enemy,aim,enemy_delta)
 		var cell=Vector2i(floori(enemy.node.position.x/3),floori(enemy.node.position.z/3))
@@ -2891,7 +2881,7 @@ func update_events():
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return
 	if not Rushes.allowed(self) or realm_time>=events.get("swarm_until",INF) and events.has("rush"): Rushes.expire(self)
-	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("REGROUP" if events.get("eclipse",false) else "WAVE CLEARED",3)
+	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("REGROUP" if events.get("eclipse",false) else "WAVE ENDED",3)
 	# Six-minute maps (big update MB): two wardens and two waves per map.
 	for item in EVENT_SCHEDULE:
 		if realm_time>=item[0] and not events.has(item[1]):

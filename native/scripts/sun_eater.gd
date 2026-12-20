@@ -2,7 +2,7 @@ extends ActorRig
 
 # Contact-only Eclipse enemy. The body keeps ordinary weapon, status and
 # collision handling. All wheels in the world share one instanced draw.
-const LIMIT=2048
+const INITIAL_CAPACITY=128
 var travel:=Color(0,0,0,0)
 var last_update:=0.
 var radius:=.8
@@ -28,7 +28,7 @@ func setup_wheel(g,height: float):
 		batch.multimesh.use_custom_data=true
 		batch.multimesh.mesh=wheel_mesh()
 		batch.paint=batch.multimesh.mesh.surface_get_material(0)
-		batch.multimesh.instance_count=LIMIT
+		batch.multimesh.instance_count=INITIAL_CAPACITY
 		batch.multimesh.visible_instance_count=0
 		g.add_child(batch)
 		g.set_meta("wheel_batch",batch)
@@ -77,7 +77,7 @@ static func roll_ground(g,enemy: Dictionary,target: Vector3,dt: float) -> bool:
 	var toward=target-p
 	if absf(toward.y)>2. and toward.length_squared()<36.: return false
 	toward.y=0.
-	if toward.length_squared()>3025.: return false
+	if toward.length_squared()>19600.: return false
 	var aim=toward.normalized()
 	var speed: float=enemy.speed*(1.-minf(.7,enemy.slow))
 	var step=Vector3.ZERO
