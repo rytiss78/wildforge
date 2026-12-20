@@ -5,9 +5,9 @@ extends RefCounted
 # co-op waiting overlay, a line clear, and the music hand-over. Writes two
 # rendered captures: block-drop-menu.png and block-drop-wait.png.
 
-static func key(g,code: Key):
+static func key(g,code: Key,logical_only: bool=false):
 	for pressed in [true,false]:
-		var event=InputEventKey.new();event.physical_keycode=code;event.keycode=code;event.pressed=pressed
+		var event=InputEventKey.new();event.physical_keycode=0 if logical_only else code;event.keycode=code;event.pressed=pressed
 		Input.parse_input_event(event)
 	await g.get_tree().process_frame;await g.get_tree().process_frame
 
@@ -32,7 +32,7 @@ static func run(g):
 	await key(g,KEY_ESCAPE)
 	checks.paused=g.mode=="paused"
 	checks.menu_button=await press(g,"▦  BLOCK DROP")
-	checks.open=g.hud.block_drop_active() and drop.music.playing
+	checks.open=g.hud.block_drop_active() and drop.get_children().filter(func(child):return child is AudioStreamPlayer)==[drop.voice]
 	if not checks.open or drop.state.is_empty():
 		print("BLOCK_DROP_REVIEW "+JSON.stringify({"checks":checks,"mode":g.mode}));g.get_tree().quit(1);return
 	checks.game_music_paused=g.sound.drums.stream_paused
@@ -47,7 +47,7 @@ static func run(g):
 	checks.capture_menu=await shot(g,"block-drop-menu.png")
 	var board=drop.state.board.duplicate();var score=int(drop.state.score);var piece=int(drop.state.piece)
 	checks.back=await press(g,"←  BACK")
-	checks.back_to_pause=g.mode=="paused" and not g.hud.block_drop_active() and not drop.music.playing
+	checks.back_to_pause=g.mode=="paused" and not g.hud.block_drop_active()
 	checks.saved=g.career.data.get("blockDrop",{}).get("board",[])==board
 	checks.continue_button=await press(g,"▶  CONTINUE")
 	await key(g,KEY_ESCAPE)
@@ -65,6 +65,13 @@ static func run(g):
 	var lines=int(drop.state.lines)
 	drop.act("drop")
 	checks.line_clear=int(drop.state.lines)==lines+1
+	drop.state.board.fill(1);drop.spawn()
+	checks.game_over=drop.state.over
+	var best=drop.state.best
+	await key(g,KEY_SPACE,true)
+	checks.space_restart=not drop.state.over and drop.state.score==0 and drop.state.best==best and drop.state.board.count(0)==200
+	await key(g,KEY_SPACE)
+	checks.drop_after_restart=drop.state.board.count(0)==196
 	await key(g,KEY_ESCAPE)
 	checks.esc_closes=g.mode=="playing" and not g.hud.block_drop_active()
 	# Co-op waiting: a frozen party in "playing" shows the wait room over the game,
@@ -78,6 +85,9 @@ static func run(g):
 	checks.wait_party_panel=g.hud.party_overlay.visible
 	await key(g,KEY_LEFT)
 	checks.wait_keys=g.mode=="playing"
+	drop.state.board.fill(1);drop.spawn()
+	await key(g,KEY_SPACE)
+	checks.wait_restart=not drop.state.over and drop.state.board.count(0)==200
 	checks.capture_wait=await shot(g,"block-drop-wait.png")
 	# The Shorts browser is a native window: only a desktop capture shows it.
 	await g.get_tree().create_timer(6.0).timeout
@@ -86,7 +96,7 @@ static func run(g):
 	if desktop!=null: desktop.get_region(Rect2i(DisplayServer.window_get_position()-DisplayServer.screen_get_position(screen),DisplayServer.window_get_size())).save_png("user://block-drop-wait-desktop.png")
 	g.coop.paused=false;g.coop.active=false
 	for i in range(4): await g.get_tree().process_frame
-	checks.wait_ends=not g.hud.block_drop_active() and not drop.music.playing
+	checks.wait_ends=not g.hud.block_drop_active()
 	checks.start_piece=start_piece in range(1,8)
 	# Space never picks a card; Enter waits out the guard; number keys pick.
 	g.party_seen={};g.mode="playing";g.xp=g.xp_target;g.level_choice_cooldown=0;g.level_up()

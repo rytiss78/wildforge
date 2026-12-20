@@ -53,6 +53,12 @@ static func run(g):
 	g.player.velocity=Vector3.ZERO
 	g.sound.update_motion_audio(.1,false)
 	checks.supra_stop=not motor.playing
+	g.player.velocity=Vector3.FORWARD*12;g.sound.update_motion_audio(.5,true)
+	var cruise_db=motor.volume_db;var cruise_pitch=motor.pitch_scale
+	g.dash_cooldown=0;g.dash();g.sound.update_motion_audio(.1,true)
+	checks.supra_boost=motor.volume_db>=cruise_db+5. and motor.pitch_scale>cruise_pitch
+	g.dash_time=0.;g.player.velocity=Vector3.ZERO;g.sound.update_motion_audio(1.,true)
+	checks.supra_settles=motor.volume_db<cruise_db and motor.pitch_scale<cruise_pitch
 	checks.supra_chase=await capture(g,"supra-chase")
 	g.hud.visible=false
 	g.camera_locked=true
@@ -222,5 +228,5 @@ static func run(g):
 	g.Journey.activate(g);checks.no_exit=g.realm==RealmWorld.ARENA and g.mode=="playing"
 	for i in range(90):g._process(.016)
 	g.hud.update(0);checks.eclipse=await capture(g,"eclipse")
-	print("RED_MOON_REVIEW "+JSON.stringify({"checks":checks,"attack_counts":counts,"authored_size":CoopSession.array(maximum-minimum),"reference_seconds":(preload("res://scripts/final_arena.gd").TARGET_SECONDS*preload("res://scripts/final_arena.gd").REFERENCE_DPS*preload("res://scripts/final_arena.gd").HEALTH_MULTIPLIER)/1200.0,"timing_note":"Solo Colossus HP = 300 s x 300 dps x HEALTH_MULTIPLIER (22.5 since November 18, 37.5 since October 24, 7.5 before that, 6 since Phase D; 4 was the requested fourfold). Representative builds still need playtesting."}))
+	print("RED_MOON_REVIEW "+JSON.stringify({"checks":checks,"attack_counts":counts,"authored_size":CoopSession.array(maximum-minimum),"reference_seconds":(preload("res://scripts/final_arena.gd").TARGET_SECONDS*preload("res://scripts/final_arena.gd").REFERENCE_DPS*preload("res://scripts/final_arena.gd").HEALTH_MULTIPLIER)/1200.0,"timing_note":"Solo Colossus HP = 300 s x 300 dps x HEALTH_MULTIPLIER (16.875 since December 20, 22.5 since November 18, 37.5 since October 24, 7.5 before that, 6 since Phase D; 4 was the requested fourfold). Representative builds still need playtesting."}))
 	g.get_tree().quit(0 if not checks.values().has(false) else 1)

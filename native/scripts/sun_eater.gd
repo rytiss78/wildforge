@@ -65,7 +65,7 @@ func draw_pose():
 
 func draw_color():
 	var color=tint
-	color.a=smoothstep(.02,.08,flash_time)*EffectDetail.flashes
+	color.a=smoothstep(.02,.08,flash_time)*EffectDetail.flashes*.5
 	batch.multimesh.set_instance_color(slot,color)
 
 # A rolling swarm uses the height field on open terrain. Return to the regular

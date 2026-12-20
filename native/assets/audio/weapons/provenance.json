@@ -6,20 +6,20 @@
     "gun": {
       "seconds": 0.38,
       "peak": 0.87,
-      "rms": 0.24310834234288348,
-      "sha256": "429642144bd4f187c023f9a8fe09fa58e8194eec37b7e6a6236995ac32076747"
+      "rms": 0.13627230409433252,
+      "sha256": "ffb6b8d5ea5669db4c299d83a4c9d0c8e42d3c91e05de20f20ffd09e91599ab0"
     },
     "shotgun": {
       "seconds": 0.65,
       "peak": 0.87,
-      "rms": 0.2719202333923296,
-      "sha256": "29efffbc5cb912c442faf87f9c2f42b88bdbd9d1f205663ff842d59880a8a362"
+      "rms": 0.14821326380088165,
+      "sha256": "4da75b8c28f92703ce3b2ab62c49d5a396b908fdaa6c1e36de4cf7a9844b556b"
     },
     "turret": {
       "seconds": 0.3,
       "peak": 0.87,
-      "rms": 0.2613753962997423,
-      "sha256": "dfbedae98abb6d6198541673cab40446f99de44809ef09fb1f3de553afdef312"
+      "rms": 0.11019582691780237,
+      "sha256": "e7407351bc6ca282533a199c808a16f07cf300471878f2fdcafa41aee454fb6c"
     },
     "rocket": {
       "seconds": 0.85,
@@ -48,8 +48,8 @@
     "rail": {
       "seconds": 0.6,
       "peak": 0.87,
-      "rms": 0.18836725782310762,
-      "sha256": "c041fd7ba2e3d618e3af601d2ddaf46f1a9f947a7ee7c54dc50ada3c6a9ef502"
+      "rms": 0.1411021655206142,
+      "sha256": "6703511785522d334c025ba9d715d19851caa283194b89b44bf1b8c34e05c5c6"
     },
     "lightning": {
       "seconds": 0.5,
@@ -84,8 +84,8 @@
     "harpoon": {
       "seconds": 0.45,
       "peak": 0.87,
-      "rms": 0.22709127288639114,
-      "sha256": "5a3f885f151e72f5f4c4729e6f8a9d314222c0f98115985eb2dce6c5bdab40cd"
+      "rms": 0.13071665544027933,
+      "sha256": "a9ad849a11261466706b4297b15dede1a1a77dad2e96c609ccb079c336c329d7"
     },
     "boomerang": {
       "seconds": 0.38,

@@ -224,6 +224,10 @@ static func run(game):
 	game.reveal_clock=.8+(game.reveal_duration-.8)*.72
 	okay=expect(await capture(game,"chest-reels"),"ui assertion 69") and okay
 	game.finish_reveal();game.hud.close()
+	var one_rare=[{"tier":1},{"tier":0}]
+	var two_rare=[{"tier":1},{"tier":1}]
+	var rare_epic=[{"tier":1},{"tier":2}]
+	okay=expect(OfferSpin.total_time(one_rare)<OfferSpin.total_time(two_rare) and OfferSpin.total_time(two_rare)<OfferSpin.total_time(rare_epic),"each prize adds reel time by quality") and okay
 	var offers=[]
 	for pair in [["jump-boots-item",0],["augment-air-damage",1],["augment-dash-rate",2],["jump-boots-skill",3],["augment-kill-speed",1]]:
 		var item=game.rules.loot_by_id[pair[0]].duplicate(true)
@@ -264,6 +268,7 @@ static func run(game):
 			spin._process(spin.stop_at)
 		okay=expect(game.hud.offer_detail.visible,"landed prize details") and okay
 		var wins=game.sound.get_children().slice(count).filter(func(p):return p is AudioStreamPlayer and p.playing and ("slot-win-" in p.stream.resource_path or "slot-jackpot" in p.stream.resource_path))
+		if best>0 and wins.size()==1: okay=expect(wins[0].pitch_scale<1.,"extended win sound") and okay
 		var expected="slot-jackpot.wav" if best==3 else "slot-win-%d.wav" % best
 		okay=expect(not game.sound.slot_spinner.playing and (wins.is_empty() if best==0 else wins.size()==1 and wins[0].stream.resource_path.ends_with(expected)),"highest reel payout %d" % best) and okay
 		await game.get_tree().process_frame

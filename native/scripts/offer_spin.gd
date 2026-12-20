@@ -21,12 +21,20 @@ var clock=0.0
 var stopped=false
 var tensed=false
 var best=0
+var bonus=0.
 var last=false        # the last card to stop turns the spin sound off
 var window: Control   # the dark spinning window (fades out as a whole)
 
 const SPEED=12.0
 const SYMBOL=120.0
 const FADE=.28
+
+const EXTRA=[0.,.20,.46,.78]
+
+static func bonus_time(items: Array) -> float:
+	var extra=0.
+	for entry in items: extra+=EXTRA[int(entry.tier)]
+	return extra
 
 static func total_time(items: Array) -> float:
 	var at=0.0
@@ -37,7 +45,7 @@ static func stop_time(items: Array,i: int) -> float:
 	var at=.3
 	for k in range(i+1):
 		if k>0: at+=.16
-		if int(items[k].tier)>=2: at+=.35+.15*(int(items[k].tier)-2)
+		at+=EXTRA[int(items[k].tier)]
 	return at
 
 func setup(offer: Dictionary,pool: Array,i: int,all: Array,run_sound: RunSound):
@@ -45,6 +53,7 @@ func setup(offer: Dictionary,pool: Array,i: int,all: Array,run_sound: RunSound):
 	stop_at=stop_time(all,i);crawl=.25 if int(offer.tier)<2 else .6+.15*(int(offer.tier)-2)
 	last=i==all.size()-1
 	if last and sound:
+		bonus=bonus_time(all)
 		best=all.map(func(entry):return entry.tier).max()
 		sound.begin_reels(self,1.15)
 	var rng=RandomNumberGenerator.new();rng.seed=hash(str(offer.id))+i
@@ -66,7 +75,7 @@ func _process(delta: float):
 		landed.emit()
 		if sound:
 			sound.slot("slot-stop-%d" % t,1.05+index*.03,-6.0)
-			if last: sound.end_reels(self,best)
+			if last: sound.end_reels(self,best,bonus)
 	queue_redraw();window.queue_redraw()
 	window.modulate.a=1.0-(clampf((clock-stop_at)/FADE,0,1) if stopped else 0.0)
 	if clock>=stop_at+FADE: queue_free()

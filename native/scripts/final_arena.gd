@@ -8,7 +8,7 @@ const REFERENCE_DPS=300.0
 # still won; the target is about 40%.
 # 37.5 (October 24, user request): five times the Colossus's health.
 # 22.5 (November 18, user request "cut hp"): 40% less, like the other bosses.
-const HEALTH_MULTIPLIER=22.5
+const HEALTH_MULTIPLIER=22.5*BossBook.FINAL_HEALTH_SCALE
 const INTRO_SECONDS=3.6
 # The final boss is The Grand Noggin, a giant floating head (ColossusFight,
 # ColossusRig): three phases.
@@ -93,8 +93,8 @@ static func attack(g,enemy):
 		# Keep every impact on playable ground, including when the titan approaches the rim.
 		var flat=Vector2(mark[0].x,mark[0].z)
 		if flat.length()>64:flat=flat.normalized()*64;mark[0].x=flat.x;mark[0].z=flat.y
-		g.warn_at(mark[0],mark[1],mark[2],damage,style)
-		if g.coop.active:g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(mark[0]),"radius":mark[1],"delay":mark[2],"damage":damage,"style":style})
+		g.warn_at(mark[0],mark[1],mark[2],damage*BossBook.DAMAGE_SCALE,style)
+		if g.coop.active:g.coop.broadcast({"type":"hazard","realm":g.realm,"position":CoopSession.array(mark[0]),"radius":mark[1],"delay":mark[2],"damage":damage*BossBook.DAMAGE_SCALE,"style":style})
 	enemy.node.get_meta("rig").attack=2;enemy.recovery=g.realm_time+2.6;enemy.attack=7.5 if enemy.phase==1 else 6.0
 
 static func defeated(g):

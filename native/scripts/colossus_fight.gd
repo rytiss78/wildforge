@@ -20,7 +20,7 @@ const SPEED=[1.0,.88,.75]
 const REST=[1.1,.8,.5]
 # Every blow, vent and meteor hits this much harder (October 24, user request):
 # the fight is paid for with health potions, POTIONS of them every POTION_SECONDS.
-const DEADLY=2.5
+const DEADLY=2.5*BossBook.DAMAGE_SCALE
 const POTIONS=3
 const POTION_SECONDS=60.0
 const POTION_HEAL=.4

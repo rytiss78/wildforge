@@ -155,7 +155,7 @@ static func guardian_tick(g,enemy: Dictionary):
 	var target=g.coop.target(enemy.node.position)
 	if target.id<0: return
 	var center: Vector3=target.position
-	var damage=roundi((22+g.tier*8)*g.realm_difficulty)
+	var damage=roundi((22+g.tier*8)*g.realm_difficulty*BossBook.DAMAGE_SCALE)
 	g.events.guardian_attack=g.realm_time+9-stage
 	match int(g.events.guardian_stage):
 		1:

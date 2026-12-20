@@ -12,7 +12,6 @@ class_name HeroPlay
 #   Prickle Rick   no limbs or weapon: lies on his side, rolls slowly, gets shoved
 #                  about by enemies, and draws them to him (CoopSession.target)
 
-const SUPRA_GRIP=9.0
 const DRIFT_GRIP=1.4
 const HOVER={"smoker":.45,"bee":1.0}
 const TRAIL_STEP=.9
@@ -92,19 +91,21 @@ static func tick(g,delta: float):
 
 # --- White Supra -----------------------------------------------------------
 
-# Car handling: the velocity turns towards the wanted one with tyre grip; holding
-# Space (the jump key) cuts the grip, so the car slides through turns at speed.
+# Normal driving follows input directly. Space retains momentum through turns.
 static func drive(g,running: Vector3,delta: float) -> Vector3:
 	if id(g)=="clutch": var sneak=ClutchPlay.speed_scale(g);return Vector3(running.x*sneak,running.y,running.z*sneak)
 	# Prickle Rick: his own slow wobble plus the momentum enemies and hits gave him.
 	if id(g)=="cactus": return Vector3(running.x+roll.x,running.y,running.z+roll.z)
 	if id(g)!="white-supra": return running
 	var held=Input.is_action_pressed("jump") or g.get_meta("test_drift",false)
+	if not held:
+		drifting=false
+		return running
 	var now=Vector3(g.player.velocity.x,0,g.player.velocity.z)
 	var want=Vector3(running.x,0,running.z)
-	var v=now.lerp(want,1.0-exp(-(DRIFT_GRIP if held else SUPRA_GRIP)*delta))
-	if held and now.length()>4.0: v=v.normalized()*maxf(v.length(),now.length()*pow(.99,delta*60.0))
-	drifting=held and v.length()>5.0 and (want.length()<.5 or absf(now.signed_angle_to(want,Vector3.UP))>.2)
+	var v=now.lerp(want,1.0-exp(-DRIFT_GRIP*delta))
+	if now.length()>4.0: v=v.normalized()*maxf(v.length(),now.length()*pow(.99,delta*60.0))
+	drifting=v.length()>5.0 and (want.length()<.5 or absf(now.signed_angle_to(want,Vector3.UP))>.2)
 	return Vector3(v.x,running.y,v.z)
 
 static func drift_fx(g,delta: float):

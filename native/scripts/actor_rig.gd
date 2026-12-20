@@ -209,7 +209,7 @@ func flash_hit(hero: bool=false):
 	set_process(true)
 
 func paint_hit():
-	var alpha=smoothstep(.025,.083,flash_time)*EffectDetail.flashes
+	var alpha=smoothstep(.025,.083,flash_time)*EffectDetail.flashes*.5
 	if batched!=null:
 		batched.set_shader_parameter("hit_flash",alpha)
 	elif alpha>0.:

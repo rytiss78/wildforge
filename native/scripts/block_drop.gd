@@ -3,9 +3,7 @@ class_name BlockDrop
 
 # Block Drop: a small falling-blocks game for waiting, in the pause menu or while
 # a co-op friend chooses a reward (user request, October 24). The board carries
-# on between pauses and is kept in the profile. The music and effects are made by
-# scripts/make-block-drop-audio.py; the tune is "Korobeiniki", a public-domain
-# folk song (1861).
+# on between pauses and is kept in the profile. Only piece and line effects play.
 
 const COLUMNS=10
 const ROWS=20
@@ -33,8 +31,6 @@ var held=""
 var held_device=-1
 var held_clock=0.0
 var was_active=false
-var music_position=0.0
-var music=AudioStreamPlayer.new()
 var voice=AudioStreamPlayer.new()
 var sounds={}
 var rng=RandomNumberGenerator.new()
@@ -45,12 +41,8 @@ func _init():
 	custom_minimum_size=Vector2(COLUMNS*CELL+PANEL+24,ROWS*CELL+24)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	rng.randomize()
-	add_child(music);add_child(voice);voice.max_polyphony=3
+	add_child(voice);voice.max_polyphony=3
 	for id in ["move","rotate","lock","line","four","level","over"]: sounds[id]=load("res://assets/audio/block_drop/"+id+".wav")
-	var theme=load("res://assets/audio/block_drop/music.wav") as AudioStreamWAV
-	if theme!=null:
-		theme=theme.duplicate();theme.loop_mode=AudioStreamWAV.LOOP_FORWARD;theme.loop_begin=0;theme.loop_end=roundi(theme.get_length()*theme.mix_rate)
-		music.stream=theme
 
 func set_zoom(value: float):
 	zoom=value;custom_minimum_size=Vector2(COLUMNS*CELL+PANEL+24,ROWS*CELL+24)*zoom;queue_redraw()
@@ -68,8 +60,6 @@ func _process(delta: float):
 		if now: resume()
 		else: suspend()
 	if not now: return
-	# 30% quieter than the music setting (user request, October 24).
-	music.volume_db=linear_to_db(maxf(.0001,float(settings().get("music",.45))*.7))-4
 	if state.over: queue_redraw();return
 	# Held d-pad directions repeat; held keys repeat through key echo.
 	if held!="" and held_device>=0:
@@ -99,11 +89,9 @@ func resume():
 		var saved=game.career.data.get("blockDrop",{})
 		state=normalize(saved) if valid(saved) else {}
 	if state.is_empty(): restart()
-	if music.stream!=null and float(settings().get("music",.45))>0: music.play(music_position)
 
 func suspend():
-	if music.playing: music_position=music.get_playback_position()
-	music.stop();held=""
+	held=""
 	if game!=null and not state.is_empty():
 		game.career.data.blockDrop=state.duplicate(true);game.career.save()
 
@@ -188,7 +176,8 @@ func lock_piece():
 
 func act(action: String):
 	if state.over:
-		if action in ["rotate","drop","restart"]: restart()
+		if action in ["rotate","drop","restart"]:
+			held="";restart();queue_redraw()
 		return
 	match action:
 		"left","right":
@@ -207,9 +196,10 @@ func act(action: String):
 
 func _input(event):
 	if not active(): return
+	if state.is_empty(): resume()
 	var action=""
 	if event is InputEventKey and event.pressed:
-		match event.physical_keycode:
+		match event.physical_keycode if event.physical_keycode!=0 else event.keycode:
 			KEY_LEFT,KEY_A: action="left"
 			KEY_RIGHT,KEY_D: action="right"
 			KEY_DOWN,KEY_S: action="down"

@@ -9,7 +9,7 @@ static func run(game):
 	game.spawn_enemy(8)
 	var enemy=game.enemies[0];enemy.node.position=Vector3(4,game.world.height_at(4,-1),-1)
 	game.stats.pools=2;game.kill_enemy(enemy,"hit")
-	game.hud.toast_time=0;game.screen_flash=0
+	game.hud.toast_time=0;game.hud.flash_overlay.color.a=0.
 	var audio_ok=true
 	game.sound.settings.sfx=1.0
 	for id in game.sound.WEAPON_SFX:

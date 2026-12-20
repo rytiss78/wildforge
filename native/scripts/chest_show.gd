@@ -45,11 +45,11 @@ func setup(offers: Array,reel_seconds: float=2.0):
 	# slow crawl first, which pushes the later reels back.
 	var at=span*.30;var plan=[]
 	for i in range(items.size()):
-		var t=int(items[i].tier);var slow=.35 if t<2 else (.95 if t==2 else 1.35)
+		var t=int(items[i].tier);var slow=.35+OfferSpin.EXTRA[t]
 		at+=(span*.09 if i>0 else 0.0)+(slow-.35)
 		plan.append([at,slow])
 	var last=float(plan[plan.size()-1][0]) if not plan.is_empty() else span
-	var squeeze=minf(1.0,span*.9/maxf(.01,last))
+	var squeeze=(span-.18)/maxf(.01,last)
 	var rng=RandomNumberGenerator.new();rng.seed=hash(str(items.map(func(x):return x.id)))
 	for i in range(items.size()):
 		stops.append(float(plan[i][0])*squeeze);decels.append(float(plan[i][1])*squeeze)
@@ -86,7 +86,7 @@ func animate(value: float):
 	if not finished and stopped.all(func(s):return s):
 		finished=true
 		if sound:
-			sound.end_reels(self,tier)
+			sound.end_reels(self,tier,OfferSpin.bonus_time(items))
 	elif sound and started and not finished:
 		# The spin slows as fewer reels are left turning.
 		sound.slot_spin(true,.8+.4*float(stopped.count(false))/maxf(1,stopped.size()))
@@ -144,7 +144,7 @@ func _draw():
 		var rect=Rect2(start+i*GAP,84,WINDOW.x,WINDOW.y)
 		var item_tier=int(items[i].tier);var color=RunRules.COLORS[item_tier]
 		var done=stopped[i];var age=since_stop(i)
-		var sb=box(Color("0c1723").lerp(color,.17 if done else .02),Color.TRANSPARENT,0)
+		var sb=box(Color("0c1723").lerp(color,[.12,.36,.45,.58][item_tier] if done else .02),Color.TRANSPARENT,0)
 		draw_style_box(sb,rect)
 		var name_text=str(items[i].name) if done else ""
 		var px=18

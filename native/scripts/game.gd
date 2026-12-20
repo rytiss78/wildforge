@@ -869,7 +869,7 @@ func buy_chest(chest: Dictionary,payer: int=-1):
 	if coop.active:
 		coop.broadcast({"type":"chest_open","offers":offers,"kind":"item","elite":bool(chest.elite),"event":offer_event,"realm":realm,"reward_id":party_reward_id})
 		coop.broadcast({"type":"chest_hide","realm":realm,"pos":CoopSession.array(chest.node.position)})
-	reveal_duration = [2.6,2.9,3.3,3.8][reveal_tier]
+	reveal_duration=2.6+OfferSpin.bonus_time(offers)
 	sound.chest_open(reveal_tier,reveal_duration)
 	ChestShow.beam(self,chest.node.position,reveal_tier)
 	reveal_clock = 0
@@ -1194,8 +1194,8 @@ func _input(event):
 func finish_reveal():
 	if mode != "reveal": return
 	# Skipping the latch or spin still awards the best chime, without stacking five stops.
-	if not is_instance_valid(hud.chest_display): sound.slot_win(reveal_tier)
-	elif not hud.chest_display.finished: sound.end_reels(hud.chest_display,reveal_tier)
+	if not is_instance_valid(hud.chest_display): sound.slot_win(reveal_tier,OfferSpin.bonus_time(offers))
+	elif not hud.chest_display.finished: sound.end_reels(hud.chest_display,reveal_tier,OfferSpin.bonus_time(offers))
 	mode = "offer"
 	hud.blast.color.a = 0
 	if coop.active: open_shared_offer(offers,offer_kind,offer_elite,offer_source)
@@ -1311,7 +1311,7 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	if not boss: max_health*=species.health*pow(body_scale,1.5)*(.60 if species.behavior=="spit" else 1.0)*ENEMY_HEALTH_SCALE
 	# x20 (October 24, user request): five times the earlier x4 for every boss.
 	# x12 (November 18, user request "cut hp"): 40% less.
-	if boss: max_health*=12
+	if boss: max_health*=12*BossBook.MAP_HEALTH_SCALE
 	if elite: max_health*=2.5
 	var enemy = {"biome":biome,"elite":elite,"node":node,"hp":max_health,"maxHp":max_health,"speed":(2.9+tier*.35+randf()*0.6)*ENEMY_SPEED_SCALE,"boss":boss,"fire":0.0,"poison":0.0,"status_time":0.0,"freeze":0.0,"blind":0.0,"slow":0.0,"attack":2.5*realm_difficulty*randf_range(.6,1.6),"telegraph":0.0,"dead":false,"contact":0.0,"phase":1,"startDamage":health_damage,"formation_id":formation_id}
 	enemy.guardian=guardian
@@ -1321,7 +1321,11 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	rig.set_health(1,boss or species.health>=1.8)
 	if enemy.flying: node.floor_snap_length=0;node.position.y+=species.altitude
 	enemy.net_id=coop.next_entity;coop.next_entity+=1
-	if not boss and events.get("eclipse",false):
+	if not boss and not wheel and not structure:
+		enemy.damage*=1.+.05*mini(realm,RealmWorld.MAPS-1)
+	if wheel:
+		enemy.damage*=realm_difficulty
+	elif not boss and events.get("eclipse",false):
 		var threat=maxi(1,int(events.get("eclipse_stage",1)));enemy.speed*=1+minf(.75,threat*.08);enemy.damage*=realm_difficulty*(1+minf(3,threat*.15))
 	if events.get("eclipse",false): EclipseCorruption.apply(enemy,maxi(1,int(events.get("eclipse_stage",1))))
 	enemy.xp_reward=enemy_xp_reward(enemy)
@@ -1329,7 +1333,7 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 	if structure: enemy.hp=80+tier*40;enemy.maxHp=enemy.hp;enemy.speed=0;enemy.flying=false;enemy.height=height;enemy.radius=radius_value;enemy.damage=1.2;enemy.attack=1.5;enemy.behavior="turret";enemy.name="Magnet sentry"
 	if boss:
 		enemy.boss_id=boss_id;enemy.model="boss_"+str(boss_id);enemy.name=boss_entry.name
-		enemy.damage=1.0;enemy.sound="roar_bump";enemy.speed=boss_entry.speed*BOSS_SPEED_SCALE
+		enemy.damage=BossBook.DAMAGE_SCALE;enemy.sound="roar_bump";enemy.speed=boss_entry.speed*BOSS_SPEED_SCALE
 		boss_history.append(boss_id);boss_name=boss_entry.name
 		sound.say("boss",0);update.quip("boss")
 		vibrate(.5,.8,.35)
@@ -2272,6 +2276,7 @@ func dash():
 	dash_direction=preload("res://scripts/combat_tactics.gd").dash_vector(Input.get_vector("move_left","move_right","move_forward","move_back",.18),yaw,direction)
 	condition_times.dash=elapsed
 	dash_time = .2
+	if hero.id=="white-supra": sound.rev_supra()
 	dash_cooldown = stats.dashCooldown
 	# Never shorter than protection already running (a new life's 3 s, a map's first moments).
 	invulnerable = maxf(invulnerable,.3+stats.ghost)
@@ -3809,6 +3814,7 @@ func target_visible(origin: Vector3,target: Vector3) -> bool:
 
 func eclipse_running(wish: Vector3,delta: float,grounded: bool) -> Vector3:
 	var target=wish*stat("speed")
+	if hero.id=="white-supra": return target
 	if events.get("eclipse",false) and grounded:
 		# Slippery turn drift during Eclipse; momentum lingers, turning is sluggish.
 		var response=6.0 if wish.length_squared()<.01 else 4.0

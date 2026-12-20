@@ -19,6 +19,12 @@ static func marks_follow_terrain(g,hazards: Array=[]) -> bool:
 			if clearance<.085 or clearance>.095: return false
 	return not hazards.is_empty()
 
+# Compare runtime spawns with the pre-cut map formula, including guardian scaling.
+static func half_health(g,enemy: Dictionary) -> bool:
+	var old=(500.+g.tier*500.+g.realm_time*3.)*g.realm_difficulty*(1.+RealmWorld.BIOME_TIER[enemy.biome]*.18)*12.
+	if enemy.guardian: old*=1.6
+	return is_equal_approx(enemy.maxHp,old*.5) and is_equal_approx(enemy.hp,enemy.maxHp)
+
 static func run(g):
 	AudioServer.set_bus_volume_db(0,-80)
 	g.hud.menu_start.pressed.emit();g.start_run(809);g.invulnerable=1000;g.spawn_clock=99999;g.xp_target=100000
@@ -40,6 +46,7 @@ static func run(g):
 		g.spawn_enemy(24,true)
 		if g.enemies.is_empty(): checks["spawn_"+str(i)]=false;break
 		var enemy=g.enemies[-1];var id=int(enemy.boss_id);seen.append(id);ids.append(enemy.net_id)
+		checks["half_health_"+str(id)]=half_health(g,enemy)
 		enemy.node.position=Vector3(0,g.world.height_at(0,-29),-29);enemy.node.rotation.y=PI
 		enemy.freeze=0;enemy.contact=999;enemy.attack=999
 		var rig=enemy.node.get_meta("rig")
@@ -96,6 +103,7 @@ static func run(g):
 	var guardians=g.enemies.filter(func(e):return e.boss and e.guardian)
 	checks.portal_summon=guardians.size()==1 and g.events.get("guardian_summoned",false)
 	if not guardians.is_empty():
+		checks.guardian_half_health=half_health(g,guardians[0])
 		var warden_count=g.realm_bosses;g.kill_enemy(guardians[0],"crit")
 		checks.portal_defeat=g.Journey.state(g)=="cleared" and g.realm_bosses==warden_count
 	# The final Baron is outside the eight-boss shuffle roster; exercise him explicitly.

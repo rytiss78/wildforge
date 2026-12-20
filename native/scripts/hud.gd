@@ -691,6 +691,8 @@ func update(delta: float):
 	dodge_text.text="%d%%" % roundi(game.stat("dodge")*100)
 	clock.seconds = game.realm_time if game.realm==RealmWorld.ARENA else maxf(0,RealmWorld.MAP_SECONDS-game.realm_time)
 	clock.realm = game.realm
+	clock.stage=maxi(1,int(game.events.get("eclipse_stage",1))) if game.events.get("eclipse",false) else 0
+	clock.overtime=maxf(0.,game.realm_time-(float(game.events.get("eclipse_started",game.realm_time)) if game.realm==RealmWorld.ARENA else RealmWorld.MAP_SECONDS))
 	clock.bosses = game.realm_bosses
 	clock.trial=game.Journey.trial_text(game)
 	clock.portal_state=game.Journey.state(game)
@@ -1445,16 +1447,16 @@ func icon_key(item: Dictionary) -> String:
 func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	var card=button("",select,false,"large")
 	var compact=game.coop.active and game.run_active
-	var accent=RunRules.COLORS[item.tier]
+	var accent=[RunRules.COLORS[0],Color("229fff"),Color("b24bff"),Color("ffb620")][int(item.tier)]
 	card.custom_minimum_size=Vector2(0,390 if compact and get_viewport().get_visible_rect().size.y<850 else 440 if compact else 480)
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	# One quiet surface per choice. Only the focused choice needs an outline.
 	var normal=StyleBoxFlat.new()
-	normal.bg_color=Color("14232c").lerp(accent,.045)
+	normal.bg_color=Color("14232c").lerp(accent,[.045,.30,.38,.43][int(item.tier)])
 	normal.set_corner_radius_all(14)
 	card.add_theme_stylebox_override("normal",normal)
 	var hover=normal.duplicate()
-	hover.bg_color=Color("203540").lerp(accent,.10)
+	hover.bg_color=Color("203540").lerp(accent,[.10,.36,.44,.47][int(item.tier)])
 	card.add_theme_stylebox_override("hover",hover)
 	card.add_theme_stylebox_override("pressed",hover)
 	var focus=hover.duplicate()
@@ -1466,7 +1468,7 @@ func offer_card(item: Dictionary, index: int, select: Callable) -> Button:
 	column.offset_left=10 if compact else 21;column.offset_right=-10 if compact else -21;column.offset_top=12 if compact else 18;column.offset_bottom=-12 if compact else -18
 	column.mouse_filter=Control.MOUSE_FILTER_IGNORE;column.add_theme_constant_override("separation",5 if compact else 8)
 	var tag="EVOLUTION" if item.kind=="evolution" else item.kind.to_upper()
-	var rarity=label("%02d    %s   ·   %s" % [index+1,RunRules.RARITIES[item.tier].to_upper(),tag],12 if compact else 15,accent.lightened(.32))
+	var rarity=label("%02d    %s   ·   %s" % [index+1,RunRules.RARITIES[item.tier].to_upper(),tag],13 if compact else 17,accent.lightened(.55))
 	rarity.add_theme_font_override("font",DISPLAY_FONT)
 	column.add_child(rarity)
 	var icon_bg=Control.new()

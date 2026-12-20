@@ -324,10 +324,14 @@ func perform(job: String):
 					pickup.attracted=true;fetched+=1
 		"rime":
 			var reach=RIME_REACH[stage]
+			var chilling=false
 			for enemy in game.enemies:
 				if enemy.dead or enemy.node.position.distance_to(leader.position)>reach: continue
+				chilling=true
 				enemy.slow=maxf(float(enemy.slow),RIME_SLOW[stage]*(.5 if enemy.boss else 1.0));enemy.status_time=maxf(float(enemy.status_time),.6)
-			if work<=0: work=1.2;CombatInk.wave(game,leader.position+Vector3.UP*.1,reach,Color("bfeaff"))
+			if work<=0 and chilling:
+				work=1.2
+				CombatInk.wave(game,leader.position+Vector3.UP*.1,reach,Color("56c9f0"))
 
 func bite():
 	var damage=BITE[stage]*(1.0+float(game.tier)*.6)

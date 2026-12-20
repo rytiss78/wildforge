@@ -19,6 +19,7 @@ var hunt_active=false
 var eclipse_active=false
 # Procedural hero movement cues; no external sounds or licensing required.
 var step_player=AudioStreamPlayer3D.new()
+var rev_left=0.
 var engine_player=AudioStreamPlayer3D.new()
 var step_clock=0.0
 var step_samples={}
@@ -94,6 +95,7 @@ func setup(options: Dictionary):
 	boss_melody.stream=stream(MUSIC+"boss")
 	for channel in [step_player,engine_player]:
 		channel.unit_size=5;channel.max_distance=32;add_child(channel)
+	engine_player.unit_size=13
 	engine_player.stream=make_supra_engine()
 	voice.pitch_scale = 1.0
 	for i in range(12):
@@ -236,11 +238,14 @@ func tick(delta: float, playing: bool, has_boss: bool):
 		phrase += 1
 		play_phrase()
 
+func rev_supra():
+	rev_left=.72
+
 func update_motion_audio(delta: float,playing: bool):
 	var game=get_parent()
 	var live=playing and active and game.mode=="playing" and game.run_active and not game.update.downed and game.hp>0 and not game.coop.frozen() and not game.hud.modal.visible and float(settings.sfx)>0
 	if not live:
-		step_clock=0
+		step_clock=0;rev_left=0.
 		engine_player.stop()
 		return
 	var speed=Vector2(game.player.velocity.x,game.player.velocity.z).length()
@@ -251,11 +256,15 @@ func update_motion_audio(delta: float,playing: bool):
 		# The car has its own continuous engine, revving with actual movement.
 		step_player.stop();step_clock=0
 		engine_player.global_position=at
-		engine_player.pitch_scale=lerpf(engine_player.pitch_scale,clampf(.59+speed*.046,.59,1.94),1.-exp(-delta*8.))
-		engine_player.volume_db=linear_to_db(maxf(.0001,float(settings.sfx)))-(22 if speed<.7 else 13)
+		# Pitch rises quickly on an accepted dash and settles as the rev fades.
+		rev_left=maxf(0.,rev_left-delta)
+		var boost=smoothstep(0.,.55,rev_left)
+		var pitch=lerpf(clampf(.65+speed*.045,.65,1.65),2.05,boost)
+		engine_player.pitch_scale=lerpf(engine_player.pitch_scale,pitch,1.-exp(-delta*(22. if boost>0 else 8.)))
+		engine_player.volume_db=linear_to_db(float(settings.sfx))+lerpf(-15. if speed<.7 else -7.,-1.,boost)
 		if not engine_player.playing: engine_player.play()
 		return
-	engine_player.stop()
+	engine_player.stop();rev_left=0.
 	if not grounded or speed<.7:
 		step_clock=0
 		return
@@ -494,14 +503,14 @@ func begin_reels(owner: Control,pitch: float):
 	reel_owner=owner.get_instance_id()
 	slot_spin(true,pitch)
 
-func end_reels(owner: Control,best: int=-1):
+func end_reels(owner: Control,best: int=-1,bonus: float=0.):
 	if owner.get_instance_id()!=reel_owner: return
 	reel_owner=0
 	slot_spin(false)
-	slot_win(best)
+	slot_win(best,bonus)
 
-func slot_win(best: int):
-	if best>=1: slot("slot-jackpot" if best==3 else "slot-win-%d" % best,1.,-3.)
+func slot_win(best: int,bonus: float=0.):
+	if best>=1: slot("slot-jackpot" if best==3 else "slot-win-%d" % best,1./(1.+minf(.25,bonus*.10)),-3.)
 
 func slot_spin(on: bool,pitch: float=1.0):
 	if not on:

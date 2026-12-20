@@ -1,6 +1,10 @@
 extends RefCounted
 class_name BossBook
 
+const MAP_HEALTH_SCALE=.50
+const FINAL_HEALTH_SCALE=.75
+const DAMAGE_SCALE=1.15
+
 # Original silhouettes and attack roles. Models are authored at 3 m reference height.
 const ROSTER=[
  {"name":"The Last Receiver","height":12.0,"radius":1.8,"speed":1.9,"cooldown":5.0,"biomes":[2,5,6],"style":"storm","role":"Line pulses · leave the marked corridor"},
@@ -75,7 +79,7 @@ static func attack(g,enemy: Dictionary):
 		ColossusFight.attack(g,enemy);return
 	enemy.node.get_meta("rig").attack=1.4
 	for mark in pattern(id,enemy.node.position,g.coop.target(enemy.node.position).position,enemy.phase):
-		var damage=roundi((22+g.tier*8)*g.realm_difficulty*mark.damage_scale)
+		var damage=roundi((22+g.tier*8)*g.realm_difficulty*DAMAGE_SCALE*mark.damage_scale)
 		warn_party(g,mark.position,mark.radius,mark.delay,damage,mark.style)
 	enemy.recovery=g.realm_time+1.5;enemy.attack=boss.cooldown*(.82 if enemy.phase==2 else 1.0)
 	g.sound.say("attack_warn",25)

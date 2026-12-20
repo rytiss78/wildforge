@@ -19,10 +19,20 @@ static func thorns() -> ArrayMesh:
 	thorn_paint=StandardMaterial3D.new();thorn_paint.vertex_color_use_as_albedo=true;thorn_paint.roughness=1.;thorn_paint.cull_mode=BaseMaterial3D.CULL_DISABLED
 	return thorn_mesh
 
+static func pressure(stage: int) -> float:
+	if stage<=0: return 1.
+	var steps=stage-1
+	return 1.15+.45*steps+.12*steps*steps
+
 static func apply(enemy: Dictionary,stage: int):
 	if enemy.dead or stage<=0 or int(enemy.get("corruption",0))==stage: return
+	var previous=int(enemy.get("corruption",0))
 	enemy["corruption"]=stage
-	if enemy.get("species",-1)==CreatureBook.SUN_EATER: return
+	if enemy.get("species",-1)==CreatureBook.SUN_EATER:
+		# Apply only the difference so survivors and new arrivals match.
+		enemy.damage*=pressure(stage)/pressure(previous)
+		enemy.speed*=(1.+minf(.85,stage*.11))/(1.+minf(.85,previous*.11))
+		return
 	var rig=enemy.node.get_meta("rig")
 	if rig==null: return
 	var intensity=clampf(.22+stage*.065+(.18 if enemy.elite else .10 if enemy.boss else 0.),0,.85)

@@ -33,6 +33,7 @@ static func run(game: Node3D) -> Dictionary:
 	await step(game,20,Vector3(16,0,0))
 	checks.supra_drifts=HeroPlay.drifting and Vector2(game.player.velocity.x,game.player.velocity.z).length()>12.0 and game.player.velocity.z< -4.0
 	game.remove_meta("test_drift")
+	checks.supra_grip=HeroPlay.drive(game,Vector3.RIGHT*16.,1./60.)==Vector3.RIGHT*16. and not HeroPlay.drifting
 	checks.supra_crash=HeroPlay.hurt_sound(game) and is_instance_valid(game.player.get_node_or_null("DriftSound"))
 	checks.supra_fast=float(game.stats.speed)>=float(game.rules.data.stats.speed)*1.95
 	# Smoker hovers: off the ground and out of the lava.

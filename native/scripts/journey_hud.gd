@@ -3,6 +3,16 @@ var game
 func _draw():
 	if game==null or game.mode not in ["playing","level_reveal"]: return
 	var font=ThemeDB.fallback_font
+	if game.realm<RealmWorld.ARENA:
+		var age=game.realm_time-RealmWorld.MAP_SECONDS
+		if age>=-5. and age<2.6:
+			var title="ECLIPSE" if age>=0. else str(ceili(-age))
+			var alpha=1.-smoothstep(1.7,2.6,age)
+			var kick=1.-smoothstep(0.,.4,age if age>=0 else fposmod(age,1.))
+			var px=42+roundi(14.*kick*EffectDetail.flashes)
+			var at=Vector2(660,258)
+			draw_string_outline(font,at,title,HORIZONTAL_ALIGNMENT_CENTER,600,px,10,Color(0,0,0,alpha))
+			draw_string(font,at,title,HORIZONTAL_ALIGNMENT_CENTER,600,px,Color(Color("ffba50") if age>=0 else Color("fff2cc"),alpha))
 	if game.elapsed<float(game.events.get("announcement_until",-1)):
 		draw_style_box(game.hud.style(Color("17293d"),Color("d6b474"),12),Rect2(32,380,680,70))
 		draw_string(font,Vector2(48,408),str(game.events.get("announcement","")),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdf9a"))

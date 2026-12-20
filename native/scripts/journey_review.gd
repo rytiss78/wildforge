@@ -29,7 +29,10 @@ static func run(game):
 	game.camera.position=specimen.node.position+Vector3(4,3,7);game.camera.look_at(specimen.node.position+Vector3.UP*specimen.height*.55)
 	checks.corruption_before=await capture(game,"corruption-before")
 	var collider=specimen.node.get_child(0).shape;var original_height=collider.height
+	game.realm_time=RealmWorld.MAP_SECONDS-3.
+	checks.countdown=await capture(game,"countdown")
 	game.realm_time=RealmWorld.MAP_SECONDS;game.update_events()
+	checks.rollover=await capture(game,"rollover")
 	checks.corruption_existing=specimen.get("corruption",0)==1 and rig.scale.y>base_scale.y
 	checks.corruption_new=game.enemies[-1].get("corruption",0)==1
 	# Island stages are 40 s apart. Red Moon alone uses 30 s.
@@ -73,7 +76,11 @@ static func run(game):
 	var remaining=game.events.wave_budget
 	game.spawn_clock=0;game.update_combat(.01)
 	checks.regroup=game.events.eclipse_stage==1 and game.events.wave_budget==remaining
+	var survivor=game.enemies.filter(func(e):return e.model=="sun_eater" and not e.dead)[0]
+	var old_damage=survivor.damage
 	game.realm_time=RealmWorld.MAP_SECONDS+40;game.Journey.tick(game);checks.escalation=game.events.eclipse_stage==2
+	checks.pressure=survivor.damage>old_damage*1.4
+	checks.overtime=await capture(game,"overtime") and game.hud.clock.stage==2 and game.hud.clock.overtime==40.
 	game.Journey.activate(game)
 	var guardians=game.enemies.filter(func(e):return e.get("guardian",false) and not e.dead)
 	checks.guardian=guardians.size()==1 and game.Journey.state(game)=="fighting"
