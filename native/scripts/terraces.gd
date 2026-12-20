@@ -28,6 +28,78 @@ const BIAS=.6
 const LIP=.6
 const START_CLEAR=50.0
 
+# Junctions are two tiles apart. Every link owns a full tile for its ramp,
+# so a turn always happens on a flat landing. Keep the outside at sea level.
+static func spires(seed_value: int) -> Dictionary:
+	var rng=RandomNumberGenerator.new()
+	rng.seed=seed_value*7+104
+	var a=Vector2i.RIGHT*(1 if rng.randi_range(0,1) else -1)
+	var b=Vector2i.DOWN*(1 if rng.randi_range(0,1) else -1)
+	if rng.randi_range(0,1):
+		var swap=a;a=b;b=swap
+	var gate=2*a+2*b
+	var routes=[
+		[Vector2i.ZERO,a,2*a,2*a+b,gate],
+		[Vector2i.ZERO,b,a+b if rng.randi_range(0,1) else 2*b,a+2*b,gate]
+	]
+	var heights={Vector2i.ZERO:0,-a:0,-2*a:0,-b:0,-2*b:0}
+	for route in routes:
+		for i in range(route.size()): heights[route[i]]=i
+	# Grow side branches from the connected network. Differences of one
+	# floor make ramps, equal floors make loops, larger gaps make cliffs.
+	var frontier=heights.keys()
+	while not frontier.is_empty():
+		var pick=rng.randi_range(0,frontier.size()-1)
+		var parent: Vector2i=frontier[pick]
+		var options=[]
+		for d in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+			var q: Vector2i=parent+d
+			if absi(q.x)<=2 and absi(q.y)<=2 and not heights.has(q): options.append(q)
+		if options.is_empty():
+			frontier.remove_at(pick)
+			continue
+		var next=options[rng.randi_range(0,options.size()-1)]
+		heights[next]=clampi(heights[parent]+rng.randi_range(-1,1),0,4)
+		frontier.append(next)
+
+	const N=9
+	const MIDDLE=N*N/2
+	var level=PackedInt32Array();level.resize(N*N)
+	var slope=PackedInt32Array();slope.resize(N*N);slope.fill(-1)
+	var wide={}
+	for p in heights:
+		var k=MIDDLE+2*(p.x+N*p.y)
+		level[k]=heights[p]
+		for d in [Vector2i.RIGHT,Vector2i.DOWN]:
+			if not heights.has(p+d): continue
+			var link=k+d.x+N*d.y
+			var diff=heights[p+d]-heights[p]
+			if absi(diff)==1:
+				slope[link]=k
+				level[link]=heights[p+d]
+			else: level[link]=mini(heights[p],heights[p+d])
+	# Fill corners by extending a neighbouring surface sideways. An isolated
+	# horizontal square between four ramps would strand a non-jumping hero.
+	for j in range(1,N,2):
+		for i in range(1,N,2):
+			var k=i+j*N
+			var sides=[k-1,k+1,k-N,k+N]
+			var flat=sides.filter(func(idx):return slope[idx]<0)
+			var pool=sides if flat.is_empty() else flat
+			var near=pool[rng.randi_range(0,pool.size()-1)]
+			level[k]=level[near]
+			if slope[near]>=0: wide[k]=near
+	return {"terraces":true,"n":N,"origin":-N*TILE*.5,"level":level,"slope":slope,
+		"wide":wide,"routes":routes,"gate":gate}
+
+static func junction(p: Vector2i) -> Vector3:
+	return Vector3(p.x,0,p.y)*TILE*2.
+
+# Reserve a 12 m cross on each tile for driving, including the outer return loop.
+static func driving_lane(p: Vector3) -> bool:
+	if maxf(absf(p.x),absf(p.z))>170.: return false
+	return minf(absf(p.x-snappedf(p.x,TILE)),absf(p.z-snappedf(p.z,TILE)))<6.
+
 # n×n tiles from origin; level per tile (-1 outside); slope: index of the tile
 # this one ramps up from (-1 flat).
 static func plan(seed_value: int,realm: int) -> Dictionary:
@@ -93,6 +165,10 @@ static func index(lab: Dictionary,t: Vector2i) -> int:
 static func surface(lab: Dictionary,t: Vector2i,x: float,z: float) -> float:
 	var k=index(lab,t)
 	if k<0: return 0.0
+	if lab.has("wide") and lab.wide.has(k):
+		var match_idx: int=lab.wide[k]
+		t=Vector2i(match_idx%lab.n,match_idx/lab.n)
+		k=match_idx
 	var own=float(lab.level[k])*FLOOR
 	var from: int=lab.slope[k]
 	if from<0: return own
@@ -203,6 +279,7 @@ static func cell_kind(lab: Dictionary,x: float,z: float) -> int:
 
 # Flat ground on the tiles, easing back into the island's hills over 18 m.
 static func flatness(lab: Dictionary,x: float,z: float) -> float:
+	if lab.has("routes"): return 1.-smoothstep(172.,230.,maxf(absf(x),absf(z)))
 	var t=tile_at(lab,x,z)
 	if index(lab,t)>=0: return 1.0
 	var nearest=INF

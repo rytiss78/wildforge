@@ -35,6 +35,20 @@ static func run(g: Node3D):
 		g.current_biome=biome;g.hud.update(0)
 		await RenderingServer.frame_post_draw
 		checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-"+str(biome)+".png")==OK and checks.captures
+		if biome==1:
+			g.make_gate()
+			var view=g.camera.global_transform
+			# Frame both summit ramps inside the normal fog distance.
+			var inward=-Vector3(g.gate_position.x,0,g.gate_position.z).normalized()
+			var target=g.gate_position+inward*24.-Vector3.UP*3.
+			for i in range(50): g.world.stream(target)
+			g.camera.position=target+inward*43.+Vector3.UP*34.
+			g.camera.look_at(target)
+			g.hud.visible=false
+			await RenderingServer.frame_post_draw
+			checks.spires_view=g.get_viewport().get_texture().get_image().save_png("user://cobalt-route.png")==OK
+			g.camera.global_transform=view;g.hud.visible=true
+			g.world.stream(p)
 		var horizon=g.camera.global_transform
 		g.camera.rotate_object_local(Vector3.RIGHT,.63)
 		await RenderingServer.frame_post_draw

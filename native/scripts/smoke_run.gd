@@ -236,7 +236,11 @@ static func run(g):
 	checks.six_biomes=detected.size()==1 and detected.has(RealmWorld.biome_of(g.realm)) and every.size()==RealmWorld.BIOME_COUNT and RealmWorld.MAPS==RealmWorld.BIOME_COUNT
 	checks.large_world=RealmWorld.EXTENT==400
 	checks.enemy_size=g.enemies.all(func(e):return e.node is CharacterBody3D and e.node.get_child(0).shape.height+.0001>=e.height and is_equal_approx(e.node.get_child(0).shape.radius,e.radius))
-	g.player.position=Vector3(0,8,0);g.player.velocity=Vector3.ZERO;g.air_jumps=0;g.try_jump()
+	# Refresh floor contact after teleporting off the previous landing.
+	g.player.position=Vector3(0,8,0);g.player.velocity=Vector3.ZERO
+	g.player.move_and_slide()
+	checks.jump_fixture_airborne=not g.player.is_on_floor()
+	g.air_jumps=0;g.try_jump()
 	checks.no_free_air_jump=g.air_jumps==0 and g.player.velocity.y==0
 	g.rules.apply_effects(g.stats,[{"key":"airJumps","amount":1}]);g.try_jump()
 	checks.double_jump=g.air_jumps==1 and g.player.velocity.y>0

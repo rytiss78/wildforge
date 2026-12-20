@@ -17,6 +17,79 @@ static func step(game: Node3D,frames: int,input: Vector3=Vector3.ZERO):
 		game.player.move_and_slide()
 		await game.get_tree().physics_frame
 
+# Flood across matching surfaces, independent of the generator's chosen routes.
+# Sample both wheel tracks at each shared edge to reject sideways ramp joins.
+static func reachable_spires(lab: Dictionary) -> bool:
+	var start=Terraces.tile_at(lab,0,0)
+	var todo=[start];var visited={start:true}
+	var exits=0
+	while not todo.is_empty():
+		var tile: Vector2i=todo.pop_back()
+		var centre=Vector2(tile-start)*Terraces.TILE
+		for d in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.DOWN,Vector2i.UP]:
+			var other: Vector2i=tile+d
+			if visited.has(other): continue
+			var edge=centre+Vector2(d)*Terraces.TILE*.5
+			var outside=Terraces.index(lab,other)<0
+			var joined=true
+			for offset in [-4.,4.]:
+				var p=edge+Vector2(-d.y,d.x)*offset
+				var h=Terraces.surface(lab,tile,p.x,p.y)
+				var next=0. if outside else Terraces.surface(lab,other,p.x,p.y)
+				if absf(next-h)>.01: joined=false
+			if not joined: continue
+			if outside: exits+=1
+			else:
+				visited[other]=true
+				todo.append(other)
+	return exits>=2 and visited.size()==lab.level.size()
+
+static func drive_spires(game,checks):
+	for seed_value in range(256):
+		if not reachable_spires(Labyrinth.plan(seed_value,1)):
+			print("Unreachable Cobalt tile on seed ",seed_value)
+			checks.spires_connected=false
+			return
+	checks.spires_connected=true
+	game.enter_realm(1,false)
+	checks.spires_barrels=game.barrels.size()>=ExplosiveBarrels.SPOTS and game.barrels.all(func(v):return not Terraces.driving_lane(v.node.position))
+	checks.spires_chests=game.chests.size()==game.CHEST_COUNT+ClimbMap.MESAS
+	for enemy in game.enemies: enemy.node.collision_layer=0
+	game.mode="playing"
+	var lab=game.world.labyrinth
+	checks.spires_summit=game.gate_position.y>32. and game.gate_position.distance_to(Terraces.junction(lab.gate)+Vector3.UP*33.)<1.
+	for i in range(26): game.world.stream(Vector3.ZERO)
+	await game.get_tree().physics_frame
+	await game.get_tree().physics_frame
+	# Drive up one side and down the other with the actual Supra collision
+	# body. Batch steps to avoid waiting for a full minute of travel.
+	var loop=lab.routes[0].duplicate()
+	var back=lab.routes[1].duplicate()
+	back.reverse();back.pop_front();loop.append_array(back)
+	for waypoint in loop:
+		var target=Terraces.junction(waypoint)
+		target.y=game.world.height_at(target.x,target.z)
+		var arrived=false
+		for i in range(420):
+			var diff=target-game.player.position
+			if diff.length()<.55:
+				arrived=true
+				break
+			var desired=Vector3(diff.x,0,diff.z).normalized()*game.stat("speed")
+			var speed=HeroPlay.drive(game,BiomeMechanics.steer(game,desired,game.player.velocity,1./60.),1./60.)
+			speed.y=minf(0.,game.player.velocity.y)-24./60.
+			game.player.velocity=speed
+			game.player.move_and_slide()
+			if i%20==19: await game.get_tree().physics_frame
+		if not arrived:
+			print("Supra stopped at ",game.player.position," en route to ",target)
+			for c in range(game.player.get_slide_collision_count()):
+				var body=game.player.get_slide_collision(c).get_collider()
+				print("Route collider ",body.get_path()," at ",body.global_position," barrel=",game.barrels.any(func(v):return v.node==body))
+			checks.supra_gate_loop=false
+			return
+	checks.supra_gate_loop=is_instance_valid(game.gate) and game.gate.position.distance_to(game.gate_position)<.01
+
 static func run(game: Node3D) -> Dictionary:
 	var checks={}
 	var saved_hero=game.hero
@@ -40,6 +113,7 @@ static func run(game: Node3D) -> Dictionary:
 	game.weather=weather
 	checks.supra_crash=HeroPlay.hurt_sound(game) and is_instance_valid(game.player.get_node_or_null("DriftSound"))
 	checks.supra_fast=float(game.stats.speed)>=float(game.rules.data.stats.speed)*1.95
+	await drive_spires(game,checks)
 	# Smoker hovers: off the ground and out of the lava.
 	use(game,"smoker")
 	for i in range(40): HeroPlay.tick(game,1.0/60.0)

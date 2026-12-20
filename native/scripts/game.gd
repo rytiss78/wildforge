@@ -704,6 +704,22 @@ func make_chests():
 	# run's, so every co-op player gets the same chests.
 	var rng=RandomNumberGenerator.new();rng.seed=seed_value*31+realm*1777
 	var placed=[];var tries=0
+	# Keep the former mesa rewards on ten distinct, flat landings.
+	var bonus=[]
+	if world.labyrinth.has("routes"):
+		var outward=-world.labyrinth.routes[0][1]
+		var first=Terraces.junction(outward)*.5+Vector3(outward.y,0,outward.x)*8.
+		placed.append(first)
+		first.y=world.height_at(first.x,first.z)
+		make_chest(first,false)
+		var sites=[]
+		for x in range(-2,3):
+			for z in range(-2,3):
+				var tile=Vector2i(x,z)
+				if tile!=outward and tile!=Vector2i.ZERO and tile!=world.labyrinth.gate: sites.append(tile)
+		for i in range(ClimbMap.MESAS):
+			var tile=sites.pop_at(rng.randi_range(0,sites.size()-1))
+			bonus.append(Terraces.junction(tile)+Vector3(7,0,7))
 	while placed.size()<CHEST_COUNT and tries<6000:
 		tries+=1
 		var angle=rng.randf()*TAU;var coast=RealmWorld.coast_radius(angle,seed_value,realm)
@@ -714,9 +730,20 @@ func make_chests():
 		if placed.any(func(q):return q.distance_to(p)<spacing): continue
 		if world.climb_mesas.any(func(mesa):return Vector2(p.x,p.z).distance_to(mesa.center)<mesa.radius+8.0): continue
 		if world.landmarks.any(func(site):return Vector2(site.x-p.x,site.z-p.z).length()<14): continue
+		if world.labyrinth.has("routes"):
+			var centre=p.snapped(Vector3(Terraces.TILE,1,Terraces.TILE))
+			if p.distance_to(centre)>11.: continue
+			if bonus.any(func(q):return p.distance_to(q)<spacing): continue
+			var tile=Terraces.tile_at(world.labyrinth,p.x,p.z)
+			var k=Terraces.index(world.labyrinth,tile)
+			if k>=0 and (world.labyrinth.slope[k]>=0 or world.labyrinth.wide.has(k)): continue
+			if p.distance_to(Terraces.junction(world.labyrinth.gate))<14.: continue
 		if realm==3 and world.art.pyramids.occupied(p,5): continue
 		if not world.labyrinth.is_empty() and Labyrinth.cell_kind(world.labyrinth,p.x,p.z)==9: continue
 		placed.append(p)
+		p.y=world.height_at(p.x,p.z)
+		make_chest(p,false)
+	for p in bonus:
 		p.y=world.height_at(p.x,p.z)
 		make_chest(p,false)
 	# One chest on top of every mesa (big update MB): climb, jump or launch to it.
