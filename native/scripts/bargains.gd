@@ -105,5 +105,8 @@ static func inject(g,options,excluded):
 	rng.seed=g.seed_value+g.realm*209+g.run_chests*13+g.offer_rerolls
 	if rng.randf()>.35: return options
 	var pool=LIST.keys().filter(func(id):return not (g.coop.active and id in SHARED) and not g.rules.banished.has(LIST[id][1]) and not excluded.has("deal-"+id) and valid(id,g.hero,g.equipped,g.stats,g.deals))
-	if not pool.is_empty(): options[-1]=make(pool[rng.randi_range(0,pool.size()-1)])
+	if not pool.is_empty():
+		# Event chests reserve the last slot for their guaranteed mutation.
+		var slot=-2 if g.offer_event and options[-1].kind=="mutation" else -1
+		options[slot]=make(pool[rng.randi_range(0,pool.size()-1)])
 	return options

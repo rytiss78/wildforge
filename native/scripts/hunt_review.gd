@@ -40,5 +40,7 @@ static func run(g):
 	g.camera.position=shrine.position+Vector3(9,10,18);g.camera.look_at(shrine.position+Vector3.UP)
 	checks.captures=await capture(g,"complete") and checks.captures
 	# Event chests roll rare-or-better cards and always carry a mutation.
-	g.buy_chest(g.chests[-1]);checks.rare_offers=g.offers.size()==5 and g.offers.all(func(o):return o.tier>=1) and g.offers.filter(func(o):return o.kind!="mutation").all(func(o):return o.tier>=EventLoot.MIN_TIER) and g.offers.any(func(o):return o.kind=="mutation")
+	g.buy_chest(g.chests[-1])
+	print("HUNT_LOOT ",g.mode," ",g.offers.map(func(item):return [item.id,item.kind,item.tier]))
+	checks.rare_offers=g.offers.size()==5 and g.offers.all(func(o):return o.tier>=1) and g.offers.filter(func(o):return o.kind!="mutation").all(func(o):return o.tier>=EventLoot.MIN_TIER) and g.offers.any(func(o):return o.kind=="mutation")
 	print("HUNT_REVIEW "+JSON.stringify(checks));g.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
