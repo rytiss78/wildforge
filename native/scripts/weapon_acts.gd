@@ -77,7 +77,7 @@ static func pace(weapon: Dictionary) -> float:
 static func mods(weapon: Dictionary) -> Dictionary: return weapon.get("modifiers",{})
 
 static func count(g,weapon: Dictionary,cap: int=4) -> int:
-	return 1+int(mods(weapon).get("extraShots",0))+mini(cap,int(g.stats.multishot))
+	return volley(g,weapon,1,cap)
 
 static func size(g) -> float: return clampf(float(g.stat("size")),.5,3.0)
 
@@ -221,7 +221,8 @@ static func shot(g,weapon: Dictionary,kind: String,node: Node3D,origin: Vector3,
 
 # Shots per trigger pull: the weapon's own extra shots plus Multishot cards.
 static func volley(g,weapon: Dictionary,base_count: int,cap: int) -> int:
-	return base_count+int(mods(weapon).get("extraShots",0))+mini(cap,int(g.stats.multishot))
+	var shots=base_count+int(mods(weapon).get("extraShots",0))+mini(cap,int(g.stats.multishot))
+	return shots*2 if g.deals.has("glass_engine") and Bargains.projectile(weapon) else shots
 
 static func bullet_stream(g,weapon: Dictionary,origin: Vector3,target: Dictionary,damage: float,reach: float):
 	# Gun: fast brass bullets straight at the target, piercing with Pierce cards
@@ -330,7 +331,7 @@ static func tick(g,delta: float):
 		ids[str(weapon.id)]=true
 	for id in state.keys():
 		if not ids.has(id): drop_state(id)
-	var resting=g.underside.active() or g.update.downed or g.hp<=0
+	var resting=g.underside.active() or g.update.downed or g.hp<=0 or g.realm_time<g.jam_until
 	for weapon in g.equipped:
 		var kind=ContentExpansion.kind(str(weapon.id))
 		if passive(weapon):

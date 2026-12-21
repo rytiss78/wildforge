@@ -46,6 +46,9 @@ var deals={}
 var card_shrines=preload("res://scripts/card_shrines.gd").new()
 var golden_hare=preload("res://scripts/golden_hare.gd").new()
 var secrets=preload("res://scripts/island_secrets.gd").new()
+var shadow_shots=[]
+var jam_until=0.
+var consume_at=12.
 var journal=preload("res://scripts/island_log.gd").new()
 var gold = 0:
 	set(value):
@@ -515,6 +518,9 @@ func wear_mustache():
 	MustacheBook.wear(avatar,id if MustacheBook.owned(career.data.unlocked,id) else "")
 
 func clear_entities():
+	shadow_shots.clear()
+	jam_until=0.
+	consume_at=12.
 	coop.clear_flower_visuals();flower_serial=0
 	BiomeMechanics.clear(self);DeathFx.clear(self);fight_zoom=1.0;fight_zoom_target=1.0
 	damage_feedback_time=0;last_damage_taken=0
@@ -1639,7 +1645,8 @@ func spawn_network_enemy(actor: Dictionary) -> Dictionary:
 		EclipseCorruption.apply(enemy,stage)
 	return enemy
 
-func fire(weapon: Dictionary, origin: Vector3):
+func fire(weapon: Dictionary, origin: Vector3,echo=false):
+	if realm_time<jam_until: return
 	var kind=ContentExpansion.kind(weapon.id)
 	var mods=weapon.get("modifiers",{})
 	var fused=SpellSynergy.paired(self,weapon.id)
@@ -1659,6 +1666,9 @@ func fire(weapon: Dictionary, origin: Vector3):
 	var target = nearest_enemy(origin,effective_range)
 	if target.is_empty(): return
 	var well_target=SpellSynergy.meteor_well(self,origin,effective_range) if kind=="meteor" and fused else {}
+	if not echo and deals.has("second_shadow") and Bargains.echoes(weapon):
+		shadow_shots.append({"weapon":weapon,"at":realm_time+1.})
+	if echo: burst(origin,Color("9476ee"),3)
 	var destination=enemy_center(target) if well_target.is_empty() else well_target.node.position
 	avatar.shot(weapon.id)
 	if kind not in ["saw","flame","fire-turret"]: sound.effect(SkillBook.sound(kind),origin)
@@ -1671,6 +1681,7 @@ func fire(weapon: Dictionary, origin: Vector3):
 	if is_instance_valid(weapon.node) and weapon.node.has_meta("model"): weapon.node.get_meta("model").recoil = float(weapon.get("recoil", 0.05))
 	if not kind in SkillBook.KINDS: coop.shot(weapon.id,origin,destination,.44,not well_target.is_empty() if kind=="meteor" else fused)
 	var shot_count = (3 if kind == "shotgun" else 1)+int(mods.get("extraShots",0))+mini(7,int(stats.multishot))
+	if deals.has("glass_engine") and Bargains.projectile(weapon): shot_count*=2
 	var aim = ((melee_contact(target,origin) if kind=="horn" else enemy_center(target))-origin).normalized()
 	var base_damage=stat("damage")*weapon.damage*float(weapon.get("power",1.0))*stats.get(kind+"Power",1.0)*(1+stats.get("airDamage",0.0) if not player.is_on_floor() else 1.0)
 	# Every turret kind (shots, flames, wells, casts) gets the turret bonuses.
@@ -2203,6 +2214,9 @@ func take_damage(amount: float, source: Vector3=Vector3.ZERO, voice_type: String
 	# A landed blow breaks the streak before shields or a relic absorb it.
 	if amount>0:
 		avatar.flash_hit(true)
+		if deals.has("glass_engine"):
+			jam_until=realm_time+.8
+			hud.tell("Glass Engine · Jammed",.8)
 		if hud.combo: hud.combo.hit()
 	amount=Relics.hurt(self,amount,source)
 	if amount<=0: return
@@ -2523,6 +2537,28 @@ func resolve_contact(enemy: Dictionary,target_player: Dictionary,enemy_delta: fl
 			BossBook.attack(self,enemy)
 	if hp>0 and stats.auraDamage>0 and player.position.distance_to(melee_contact(enemy,player.position))<4: hurt_enemy(enemy,stats.auraDamage*enemy_delta,"aura")
 
+func tick_legendaries():
+	if hp<=0 or underside.active() or update.downed:
+		shadow_shots.clear()
+		return
+	while not shadow_shots.is_empty() and shadow_shots[0].at<=realm_time:
+		var shot=shadow_shots.pop_front()
+		if equipped.any(func(w):return is_same(w,shot.weapon)):
+			fire(shot.weapon,player.position+Vector3.UP*.9,true)
+	if not deals.has("pocket_eclipse") or realm_time<consume_at: return
+	consume_at=realm_time+12.
+	var consumed=0
+	for enemy in enemies_near(player.position,6.):
+		if enemy.dead or enemy.boss or enemy.get("elite",false) or enemy.get("magnet_guard",false) or enemy.has("modifier"): continue
+		if enemy.get("model","")=="sun_eater" or enemy.net_id in events.get("hunt_ids",[]): continue
+		var at=enemy.node.position
+		if at.distance_squared_to(player.position)>36.: continue
+		beam(at+Vector3.UP,player.position+Vector3.UP,Color("9972e6"))
+		hurt_enemy(enemy,enemy.hp,"gravity","Pocket Eclipse")
+		consumed+=1
+		if consumed==3: break
+	if consumed>0: burst(player.position+Vector3.UP,Color("9972e6"),8)
+
 func update_combat(delta: float,physics_delta: float=0.):
 	if physics_delta<=0.: physics_delta=delta
 	var interval=2 if delta>physics_delta*1.5 else 1
@@ -2580,11 +2616,12 @@ func update_combat(delta: float,physics_delta: float=0.):
 	# New spawns already register with the live grid.
 	if not dense: crowd_build()
 	update_garden(delta)
+	if not shadow_shots.is_empty() or deals.has("pocket_eclipse"): tick_legendaries()
 	for weapon in equipped:
 		if weapon.id=="flowers": continue
 		if hp<=0: continue
 		# Hand weapons rest while the hero is under the island; turrets keep working.
-		if underside.active() and not weapon.turret:
+		if realm_time<jam_until or (underside.active() and not weapon.turret):
 			if weapon.id in ["saw","flame","fire-turret"]: sound.weapon_loop(weapon.id,false,player.position)
 			continue
 		weapon.clock -= delta/(.7 if deals.has("clock") and ContentExpansion.kind(weapon.id) in SkillBook.KINDS else 1.0)
@@ -3792,6 +3829,7 @@ func stat(key: String) -> float:
 	# A hero trick's timed boost (HeroTricks frenzy).
 	if trick_boosts.has(key) and elapsed<float(trick_boosts[key][1]): value*=float(trick_boosts[key][0])
 	if key=="rate": value*=Relics.attack_speed(self)
+	if key=="damage" and deals.has("greed_reactor"): value*=1.+Bargains.greed(gold)*.01
 	return Bargains.adjust(deals,key,value)
 
 func slam_wave(power: float=1.):

@@ -14,6 +14,70 @@ static func clear(list):
 		if is_instance_valid(item.node): item.node.queue_free()
 	list.clear()
 
+static func legendary_review(g,checks):
+	g.start_run(407)
+	g.clear_entities()
+	g.mode="playing"
+	g.equipped.clear()
+	g.equip_weapon(g.rules.data.weapons.filter(func(w):return w.id=="gun")[0])
+	var gun=g.equipped[0]
+	g.player.position=Vector3(0,g.world.height_at(0,0)+.1,0)
+	var origin=g.player.position+Vector3.UP*.9
+	g.spawn_enemy(5)
+	g.enemies.back().node.position=g.player.position+Vector3.FORWARD*4.
+	g.crowd_build()
+	g.stats.multishot=1
+	g.fire(gun,origin)
+	var shots=g.projectiles.size()
+	g.offers=[]
+	for id in ["glass_engine","second_shadow","greed_reactor","pocket_eclipse"]:
+		g.offers.append(Bargains.make(id))
+	g.offer_source="chest";g.offer_kind="item";g.offer_elite=true;g.mode="offer"
+	g.hud.show_offers(g.offers,"chest",false)
+	await g.get_tree().create_timer(.9).timeout
+	checks.legendary_view=await capture(g,"legends")
+	g.hud.cards[0].pressed.emit()
+	g.fire(gun,origin)
+	checks.double_volley=shots==2 and g.projectiles.size()==shots*3 and g.mode=="playing"
+	g.stats.dodge=0;g.invulnerable=0;g.shield_hp=30;g.stats.shield=30
+	g.take_damage(5)
+	g.fire(gun,origin)
+	checks.jam=g.shield_hp==25 and g.projectiles.size()==shots*3
+	g.realm_time+=.81
+	g.update.grant(Bargains.make("second_shadow"))
+	g.fire(gun,origin)
+	g.realm_time+=.99
+	g.tick_legendaries()
+	checks.jam_released=g.projectiles.size()==shots*5
+	g.realm_time+=.02
+	g.tick_legendaries()
+	g.realm_time+=1.1
+	g.tick_legendaries()
+	checks.single_echo=g.projectiles.size()==shots*7 and g.shadow_shots.is_empty()
+	g.update.grant(Bargains.make("greed_reactor"))
+	g.gold=0
+	var damage=g.stat("damage")
+	g.gold=1000
+	checks.greed_cap=is_equal_approx(g.stat("damage"),damage*1.5)
+	g.gold=59
+	checks.greed_spent=is_equal_approx(g.stat("damage"),damage*1.05)
+	g.clear_entities()
+	g.update.grant(Bargains.make("pocket_eclipse"))
+	for i in range(6):
+		g.spawn_enemy(4,i==0)
+		var enemy=g.enemies.back()
+		enemy.node.position=g.player.position+Vector3.RIGHT*(1+i*.7)
+		enemy.elite=i==1
+		enemy.erase("modifier")
+	g.crowd_build()
+	g.realm_time+=11.9
+	g.tick_legendaries()
+	checks.eclipse_waits=g.enemies.all(func(e):return not e.dead)
+	g.realm_time+=.2
+	g.tick_legendaries()
+	g.tick_legendaries()
+	checks.eclipse_limit=g.enemies.filter(func(e):return e.dead).size()==3 and not g.enemies[0].dead and not g.enemies[1].dead
+
 static func run(g):
 	AudioServer.set_bus_volume_db(0,-80)
 	g.select_hero(g.rules.data.heroes[0]);g.start_run(407)
@@ -61,7 +125,8 @@ static func run(g):
 	# Exercise the host packet handler, including its recovery gate and build stat.
 	g.coop.active=true;g.coop.hosting=true
 	g.coop.members[77]={"position":CoopSession.array(enemy.node.position+Vector3.UP*enemy.height),"stats":{"damage":15,"slamPower":2,"slamRecovery":3.5},"mode":"playing","hp":100}
-	g.coop.receive(77,{"type":"stomp","id":enemy.net_id});checks.remote_stomp_damage=is_equal_approx(after-enemy.hp,60)
+	# Stomp balance 7e450e3 gives 15 base × 2 power × 5.5.
+	g.coop.receive(77,{"type":"stomp","id":enemy.net_id});checks.remote_stomp_damage=is_equal_approx(after-enemy.hp,165)
 	after=enemy.hp;g.coop.receive(77,{"type":"stomp","id":enemy.net_id});checks.remote_stomp_gate=enemy.hp==after
 	checks.remote_recovery_build=absf(g.coop.members[77].stomp_ready-Time.get_ticks_msec()/1000.0-1)<.1
 	g.coop.active=false;g.coop.hosting=false;g.coop.members.clear();clear(g.enemies);clear(g.effects)
@@ -83,10 +148,11 @@ static func run(g):
 	g.invulnerable=0;g.shield_hp=50;g.take_damage(10);checks.shield_sound=g.sound.cache.has("effect_shield-hit")
 	g.hp=g.stats.maxHp;g.damage_feedback_time=0;g.invulnerable=1000
 	g.sound.start(407);g.sound.tick(.01,true,false)
-	checks.phonk_playing=g.sound.drums.playing and g.sound.drums.stream.resource_path.ends_with(g.sound.MUSIC+"drums.wav")
+	# Glass Horizon replaced the phonk stems in 91f7624. The first riff is a verse.
+	checks.glass_playing=g.sound.drums.playing and g.sound.drums.stream.resource_path.ends_with("glass_beat0.wav")
 	g.sound.tick(.1,false,false);checks.music_paused=g.sound.drums.stream_paused
 	g.events.eclipse=true;g.sound.tick(.1,true,false)
-	checks.eclipse_mix=g.sound.eclipse_music.playing and g.sound.eclipse_music.stream.resource_path.ends_with("eclipse_game_mix.wav")
+	checks.eclipse_mix=g.sound.eclipse_music.playing and g.sound.eclipse_music.stream.resource_path.ends_with("glass_eclipse.wav")
 	checks.eclipse_ducked=g.sound.drums.volume_db==-80 and is_equal_approx(g.sound.eclipse_music.volume_db,linear_to_db(maxf(.0001,float(g.career.data.settings.music)))-8-RunSound.MUSIC_TRIM)
 	var song=g.sound.eclipse_music.stream;checks.eclipse_loop=absf(float(song.loop_end)/song.mix_rate-song.get_length())<.001
 	g.events.eclipse=false;g.sound.tick(.1,true,false)
@@ -119,5 +185,6 @@ static func run(g):
 			await g.get_tree().physics_frame;g._physics_process(1.0/60);g._process(1.0/60)
 		Input.action_release("move_forward")
 		checks["grove_walk_"+str(biome)]=root.to_local(g.player.position).z< -8
+	await legendary_review(g,checks)
 	print("PLAYFEEL_REVIEW "+JSON.stringify({"checks":checks,"metrics":metrics}))
 	g.get_tree().quit(1 if checks.values().has(false) else 0)

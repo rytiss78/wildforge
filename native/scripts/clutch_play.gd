@@ -220,6 +220,7 @@ static func shoot(g,weapon: Dictionary):
 	var locked=locked(g)
 	if locked and not lock_target.is_empty() and not lock_target.dead: aim=(head_point(g,lock_target)-origin).normalized()
 	var pellets=(3 if kind=="shotgun" else 1)+int(mods.get("extraShots",0))+mini(4,int(g.stats.multishot))
+	if g.deals.has("glass_engine"): pellets*=2
 	var base=g.stat("damage")*weapon.damage*float(weapon.get("power",1.0))*float(g.stats.get(kind+"Power",1.0))
 	if locked: base*=LOCK_DAMAGE
 	if is_ak(weapon): base*=float(weapon.rate)*g.stat("rate")*AK_SHARE

@@ -9,7 +9,11 @@ const LIST={
 	"engine":["Rusty Engine","rate","+45% attack speed   /   +20% spread (minimum 3°)"],
 	"battery":["Overcharged Battery","shield","2× shield recharge   /   −30% max HP"],
 	"disaster":["Lucky Disaster","luck","+35% luck   /   Party faces 35% more ordinary spawns"],
-	"clock":["Broken Clock","rate","−30% spell cooldown   /   Party faces 20% faster enemies"]
+	"clock":["Broken Clock","rate","−30% spell cooldown   /   Party faces 20% faster enemies"],
+	"glass_engine":["Glass Engine","multishot","Double projectile volleys. Hits jam weapons for 0.8s."],
+	"second_shadow":["Second Shadow","rate","Repeat aimed auto-attacks after 1s."],
+	"greed_reactor":["Greed Reactor","goldGain","+1% damage per 10 gold held, up to +50%."],
+	"pocket_eclipse":["Pocket Eclipse","damage","Consume up to 3 ordinary foes within 6m every 12s."]
 }
 const SHARED=["clock","disaster"]
 
@@ -30,11 +34,22 @@ static func valid(id,hero,weapons,stats,owned):
 	if owned.has(id): return false
 	if id in ["glass","battery","blood"] and HeroRules.no_health(hero): return false
 	match id:
+		"glass_engine": return HeroRules.hero_id(hero)=="clutch" or weapons.any(func(w):return projectile(w))
+		"second_shadow": return HeroRules.hero_id(hero)!="clutch" and weapons.any(func(w):return echoes(w))
 		"battery": return stats.get("shield",0)>0
 		"clock": return weapons.any(func(w):return ContentExpansion.kind(w.id) in SkillBook.KINDS)
 		"engine": return stats.get("rate",0)<18 and weapons.any(affected)
 		"blood": return stats.get("lifesteal",0)<.4 and weapons.any(func(w):return UpgradeFit.affects("lifesteal",w))
 	return true
+
+static func projectile(w):
+	return w.id in WeaponActs.KEEP or ContentExpansion.kind(w.id) in ["gun","shotgun","harpoon","rocket","poison","dice","disc","boomerang","bubble","turret"]
+
+static func echoes(w):
+	return not w.get("turret",false) and not WeaponActs.passive(w) and ContentExpansion.kind(w.id) not in ["saw","flowers"]
+
+static func greed(gold):
+	return clampi(floori(gold/10.),0,50)
 
 static func adjust(deals,key,value):
 	match key:
@@ -51,6 +66,9 @@ static func capacity(deals):
 	return (.6 if deals.has("glass") else 1.0)*(.7 if deals.has("battery") else 1.0)
 
 static func toggle(g,id,on):
+	if id=="second_shadow": g.shadow_shots.clear()
+	if id=="glass_engine": g.jam_until=0.
+	if id=="pocket_eclipse": g.consume_at=g.realm_time+12.
 	var base=g.stats.maxHp/capacity(g.deals)
 	if on: g.deals[id]=true
 	else: g.deals.erase(id)
@@ -78,6 +96,7 @@ static func apply(g,effects):
 			prior.erase("salvage_without")
 
 static func preview(g,id):
+	if id=="greed_reactor": return "%d gold  ·  +%d%% damage" % [g.gold,greed(g.gold)]
 	var changed=g.deals.duplicate()
 	if changed.has(id): changed.erase(id)
 	else: changed[id]=true
