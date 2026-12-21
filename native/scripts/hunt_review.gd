@@ -4,10 +4,46 @@ static func capture(g,name: String) -> bool:
 	for i in range(5): await g.get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	return g.get_viewport().get_texture().get_image().save_png("user://hunt-"+name+".png")==OK
+static func review_hare(g,checks):
+	var hare=g.golden_hare
+	g.mode="playing"
+	g.realm_time=10.
+	g.update_events()
+	checks.hare_waits=not g.events.has("hare_start")
+	var origin=hare.node.position
+	g.player.position=origin+Vector3.RIGHT*10.
+	g.update_events()
+	g.realm_time+=1.4
+	g.player.position=origin+Vector3.RIGHT*19.
+	g.update_events()
+	var at=hare.node.position
+	checks.hare_runs=at.distance_to(origin)>3. and hare.label.visible and is_equal_approx(at.y,g.world.height_at(at.x,at.z))
+	for i in range(24): g.world.stream(at)
+	g.camera.position=at+hare.node.basis*Vector3(3.2,2.4,-5.7)
+	g.camera.look_at(at+Vector3.UP*1.6)
+	checks.hare_view=await capture(g,"hare")
+	var before=g.chests.size()
+	g.player.position=at
+	g.update_events()
+	g.update_events()
+	checks.hare_reward=hare.paid and g.chests.size()==before+1 and g.chests.back().event and g.chests.back().free
+	g.enter_realm(0,false)
+	g.mode="playing"
+	before=g.chests.size()
+	g.player.position=hare.node.position+Vector3.RIGHT*8.
+	g.update_events()
+	g.realm_time+=13.
+	g.player.position=hare.node.position
+	g.update_events()
+	checks.hare_timeout=g.events.get("hare_done")=="escaped" and not hare.node.visible and g.chests.size()==before
+	g.enter_realm(0,false)
+
 static func run(g):
 	if DisplayServer.get_name()=="headless": g.get_tree().quit(1);return
 	seed(407);AudioServer.set_bus_volume_db(0,-80);g.start_run(407);g.set_physics_process(false);g.set_process(false)
-	var checks={};var shrine=g.Hunt.shrine(g);g.player.position=shrine.position+Vector3(0,0,2)
+	var checks={}
+	await review_hare(g,checks)
+	var shrine=g.Hunt.shrine(g);g.player.position=shrine.position+Vector3(0,0,2)
 	var sites=g.card_shrines.sites
 	checks.three_shrines=sites.size()==3
 	var first=sites[0].node

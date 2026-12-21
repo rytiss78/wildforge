@@ -48,17 +48,8 @@ func ring(g,root):
 	root.add_child(mesh)
 	return paint
 
-func inside(p: Vector3,at: Vector3) -> bool:
-	return absf(p.y-at.y)<2.8 and Vector2(p.x-at.x,p.z-at.z).length_squared()<=RADIUS*RADIUS
-
 func occupied(g,at: Vector3) -> bool:
-	if g.hp>0 and not g.update.downed and inside(g.player.position,at): return true
-	if g.coop.active:
-		# The pose packet carries its island in flower_realm.
-		for m in g.coop.members.values():
-			if m.get("disconnected",false) or int(m.get("flower_realm",-1))!=g.realm or m.get("mode","")!="playing" or float(m.get("hp",0))<=0: continue
-			if m.has("position") and inside(CoopSession.vector(m.position),at): return true
-	return false
+	return g.party_in_radius(at,RADIUS)
 
 func tick(g,delta: float):
 	if g.mode!="playing" or sites.is_empty(): return

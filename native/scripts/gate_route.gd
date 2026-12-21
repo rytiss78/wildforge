@@ -10,6 +10,7 @@ var gate=Vector3.ZERO
 var blocked={}
 var lane={}
 var shrine_sites=[]
+var shrine_paths=[]
 
 # Mirror Vale and Thunder Dump already have tile networks. Prefer a detour
 # to editing a tile. A level change occupies two cells (ramp then landing).
@@ -187,9 +188,14 @@ func plan_shrines(w,goal: Vector2):
 		if best==start: continue
 		var site=Vector2(best)*STEP
 		shrine_sites.append(Vector3(site.x,w.raw_height_at(site.x,site.y),site.y))
+		var branch=PackedVector3Array()
 		while best!=start:
+			branch.append(Vector3(best.x*STEP,0,best.y*STEP))
 			lane[best]=true
 			best=parent[best]
+		branch.append(Vector3.ZERO)
+		branch.reverse()
+		shrine_paths.append(branch)
 
 # Called only while populating a chunk or placing a barrel group. Test the
 # samples with a half-edge allowance so props cannot slip between them.

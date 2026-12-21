@@ -44,6 +44,7 @@ const Rushes=preload("res://scripts/rushes.gd")
 var last_rush=""
 var deals={}
 var card_shrines=preload("res://scripts/card_shrines.gd").new()
+var golden_hare=preload("res://scripts/golden_hare.gd").new()
 var journal=preload("res://scripts/island_log.gd").new()
 var gold = 0:
 	set(value):
@@ -689,6 +690,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	HeroPlay.realm_started(self);Dropai.clear_island()
 	Hunt.setup(self)
 	card_shrines.setup(self)
+	golden_hare.setup(self)
 	for weapon in equipped:
 		weapon.clock = 0
 		if weapon.turret: deploy_turret(weapon)
@@ -2950,8 +2952,21 @@ func storm_strike():
 
 const EVENT_SCHEDULE=[[80,"warn_one","boss"],[110,"boss_one","spawn"],[140,"warn_swarm","swarm"],[170,"swarm_one","rush"],[220,"warn_swarm_two","swarm"],[250,"swarm_two","rush"],[270,"warn_two","boss"],[300,"boss_two","spawn"]]
 
+func party_in_radius(at: Vector3,radius: float) -> bool:
+	if hp>0 and not update.downed and in_reach(player.position,at,radius): return true
+	if coop.active:
+		# The pose packet carries its island in flower_realm.
+		for m in coop.members.values():
+			if m.get("disconnected",false) or int(m.get("flower_realm",-1))!=realm or m.get("mode","")!="playing" or float(m.get("hp",0))<=0: continue
+			if m.has("position") and in_reach(CoopSession.vector(m.position),at,radius): return true
+	return false
+
+func in_reach(p: Vector3,at: Vector3,radius: float) -> bool:
+	return absf(p.y-at.y)<2.8 and Vector2(p.x-at.x,p.z-at.z).length_squared()<=radius*radius
+
 func update_events():
 	if realm<RealmWorld.ARENA: Hunt.tick(self)
+	golden_hare.tick(self)
 	Journey.tick(self)
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return

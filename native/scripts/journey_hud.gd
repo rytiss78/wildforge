@@ -51,6 +51,9 @@ func _draw():
 			if not enemy.dead and enemy.net_id in game.events.get("hunt_ids",[]): pointer(enemy.node.position,"HUNT",Color("e5a1ff"))
 	# PlayerLocator owns the single camera-projected boss marker.
 	if game.realm==RealmWorld.ARENA: return
+	var hare=game.golden_hare
+	if is_instance_valid(hare.node) and hare.node.visible and hare.label.visible:
+		pointer(hare.node.position,"HARE",Color("ffdf73"))
 	pointer(game.gate_position,"PORTAL",Color("ffd767"))
 
 func pointer(target: Vector3,title: String,color: Color):

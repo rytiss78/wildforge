@@ -199,7 +199,12 @@ static func run(g,host: bool):
 		checks.shrine_host=g.offer_source=="shrine" and g.mode=="offer" and g.offers.size()==3
 		await choose(g)
 		checks.shrine_guest=await wait_for(g,func():return g.coop.test_messages.has("shrine_done"))
+		checks.hare_guest=await wait_for(g,func():return g.party_in_radius(g.golden_hare.node.position,2.6))
+		g.golden_hare.tick(g)
+		checks.hare_paid=g.golden_hare.paid and g.chests.back().event
+		checks.hare_synced=await wait_for(g,func():return g.coop.test_messages.has("hare_seen"))
 		g.enter_realm(RealmWorld.ARENA)
+		checks.no_final_hare=g.golden_hare.node==null
 		checks.no_final_shrines=g.card_shrines.sites.is_empty()
 		checks.baron_intro_peer=await wait_for(g,func():return g.coop.test_messages.has("baron_intro_seen"))
 		var final_bosses=g.enemies.filter(func(e):return e.get("boss_id",-1)==8)
@@ -338,6 +343,9 @@ static func run(g,host: bool):
 		await choose(g)
 		checks.shrine_picked=g.owned.size()==before_cards+1 and g.owned.back().kind=="card"
 		send(g,"shrine_done")
+		g.player.position=g.golden_hare.node.position
+		checks.hare_seen=await wait_for(g,func():return g.golden_hare.paid and g.chests.back().event and g.chests.back().free)
+		send(g,"hare_seen")
 		checks.final_realm=await wait_for(g,func():return g.realm==RealmWorld.ARENA and g.enemies.any(func(e):return e.get("boss_id",-1)==8))
 		var bosses=g.enemies.filter(func(e):return e.get("boss_id",-1)==8)
 		# The final boss (ColossusRig; The Grand Noggin since October 26) replaced the Baron.

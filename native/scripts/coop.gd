@@ -1145,6 +1145,8 @@ func receive(sender: int,message):
 			elif kind=="world_actors": apply_actors(message.get("actors"),seq)
 			elif kind=="world_orbs": apply_orbs(message.get("xp_orbs"),seq)
 			else: apply_players(message.get("players"),seq)
+		elif kind=="hare_drop" and game.run_active and int(message.get("realm",-1))==game.realm:
+			game.golden_hare.drop(game,vector(message.pos))
 		elif kind=="card_shrine" and game.run_active and (int(message.get("realm",-1))==game.realm or message.get("replay",false)):
 			shared_offer([],"card",false,"shrine",str(message.reward_id))
 		elif kind=="trial_reward" and game.run_active and int(message.get("realm",-1))==game.realm: game.Journey.reward(game)
