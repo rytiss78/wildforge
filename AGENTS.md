@@ -10,6 +10,8 @@ These instructions apply to this repository. Start here when working as Hermes o
 4. Inspect `git status --short`, `git diff`, and `git diff --cached` before editing. Preserve existing work, including staged changes.
 5. For island artwork, characters, props and encounters, open the relevant [original island references](design/island-references/README.md) before designing. Compare actual gameplay renders with those images at player scale. Preserve terrain and sky unless the task calls for changing them.
 
+For future final-boss design, open the [five final-boss references](design/final-boss-references/README.md) separately from the island artwork.
+
 ## Working rules
 
 - Work directly in small, reviewable steps. Do not start multiple agents unless the user asks for them.
