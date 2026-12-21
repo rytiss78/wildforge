@@ -20,6 +20,7 @@ uniform float pd_mode=0.0;
 uniform float map_biome=-1.0;
 // Labyrinth walls share the ground, a shade darker so they read (Labyrinth).
 uniform float shade=1.0;
+#include "res://shaders/field_motion.gdshaderinc"
 // Per-island coastline terms (RealmWorld.GRADE): 4-lobe, 6-lobe, radius shift.
 uniform vec3 shape=vec3(0.0);
 // Later islands look harsher: corruption darkens and tints the ground and opens
@@ -113,4 +114,5 @@ void fragment(){
  // recipe as the other realms (task-6 sweep; pair index 7, crimson family).
  if(red_moon) paint=pd_mode>.5?pd_ground(vec3(.24,.055,.035)):vec3(.16,.045,.027)*(0.7+texture(t2,uv).r*.5);
  ALBEDO=mix(paint,paint*1.06+vec3(.012,.008,.002),path*.4)*shade;ROUGHNESS=1.0;SPECULAR=0.0;EMISSION=red_moon?vec3(0.0):glow;
+ if(!red_moon) ALBEDO*=cloud_light(p.xz,TIME);
 }

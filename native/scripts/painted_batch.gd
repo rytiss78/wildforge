@@ -55,6 +55,14 @@ static func merge(root: Node3D,nodes: Array) -> ArrayMesh:
 	var mesh=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,output)
 	return mesh
 
+const CANOPY="""
+if(canopy_wind && VERTEX.y>1.8){
+ vec3 wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ float gust=sin(TIME*1.23-wp.x*.31-wp.z*.17-sin(wp.z*.24));
+ VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(.16,0.,.08)*gust*smoothstep(1.8,8.,VERTEX.y);
+}
+"""
+
 static func material(animated: bool=false) -> ShaderMaterial:
 	if materials.has(animated):
 		var copy=materials[animated].duplicate()
@@ -96,7 +104,7 @@ uniform float hit_flash=0.0;
 uniform float rim_strength=1.8;")
 		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}","ROUGHNESS=1.0;SPECULAR=0.0;float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),1.8);EMISSION+=(rim_color*rim*rim_strength+ALBEDO*.22)*(1.0-dissolve);ALBEDO=mix(ALBEDO,vec3(1.,.92,.74),hit_flash*.88);EMISSION+=vec3(.82,.76,.63)*hit_flash;}")
 	if not animated:
-		shader.code=shader.code.replace("void vertex(){","varying vec3 world_position;void vertex(){world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;if(!glacier && COLOR.g>COLOR.r*1.04 && VERTEX.y>2.0){VERTEX.x+=sin(TIME*1.3+VERTEX.z*.2)*.05;}")
+		shader.code=shader.code.replace("void vertex(){","uniform bool canopy_wind=false;varying vec3 world_position;void vertex(){"+CANOPY+"world_position=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;if(!canopy_wind && !glacier && COLOR.g>COLOR.r*1.04 && VERTEX.y>2.0){VERTEX.x+=sin(TIME*1.3+VERTEX.z*.2)*.05;}")
 		shader.code=shader.code.replace("void fragment(){", "void fragment(){"+sightline_cutaway("world_position"))
 		shader.code=shader.code.replace("ROUGHNESS=1.0;SPECULAR=0.0;}", """ROUGHNESS=1.0;SPECULAR=0.0;
 	if(glacier){
@@ -121,7 +129,7 @@ uniform float rim_strength=1.8;")
 	material.next_pass=ToonArt.outline
 	if not animated:
 		var contour=ShaderMaterial.new();var contour_shader=Shader.new()
-		contour_shader.code="shader_type spatial;render_mode unshaded,cull_front;uniform bool fade_near=false;uniform vec3 hero_position=vec3(0.0);varying vec3 p;void vertex(){VERTEX+=NORMAL*.012;p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}void fragment(){"+sightline_cutaway("p")+"ALBEDO=vec3(.025,.038,.045);}"
+		contour_shader.code="shader_type spatial;render_mode unshaded,cull_front;uniform bool canopy_wind=false;uniform bool fade_near=false;uniform vec3 hero_position=vec3(0.0);varying vec3 p;void vertex(){"+CANOPY+"VERTEX+=NORMAL*.012;p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}void fragment(){"+sightline_cutaway("p")+"ALBEDO=vec3(.025,.038,.045);}"
 		contour.shader=contour_shader;material.next_pass=contour
 	materials[animated]=material.duplicate()
 	if material.next_pass: materials[animated].next_pass=material.next_pass.duplicate()

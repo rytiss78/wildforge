@@ -35,6 +35,19 @@ static func run(g: Node3D):
 		g.current_biome=biome;g.hud.update(0)
 		await RenderingServer.frame_post_draw
 		checks.captures=g.get_viewport().get_texture().get_image().save_png("user://biome-"+str(biome)+".png")==OK and checks.captures
+		if biome in [0,4,5]:
+			var art=g.world.art
+			var surface=GroundCover.paints[0] if biome==0 else art.floor_paint if biome==4 else art.grass
+			g.explosion_fx(p,5.)
+			art.update(g,g.world,p,.32)
+			checks["impact_"+str(biome)]=surface.get_shader_parameter("wave_count")==1
+			await RenderingServer.frame_post_draw
+			checks.captures=g.get_viewport().get_texture().get_image().save_png("user://impact-"+str(biome)+".png")==OK and checks.captures
+			g.slam_wave()
+			art.update_waves(g.world,.1)
+			checks["overlap_"+str(biome)]=surface.get_shader_parameter("wave_count")==2
+			art.update_waves(g.world,1.)
+			checks["settled_"+str(biome)]=surface.get_shader_parameter("wave_count")==0
 		var horizon=g.camera.global_transform
 		g.camera.rotate_object_local(Vector3.RIGHT,.63)
 		await RenderingServer.frame_post_draw

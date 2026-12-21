@@ -85,6 +85,7 @@ var weather: GPUParticles3D
 # map; only tweaks these particle looks. Empty keeps the plain biome weather.
 var weather_state={}
 var weather_applied={}
+var weather_age=0.
 var active_biome=-1
 var sun_light: DirectionalLight3D
 var region_blend=0.0
@@ -134,6 +135,7 @@ func weather_tick(delta: float,p: Vector3):
 	var biome=biome_at(p)
 	if active_biome!=biome or weather_applied!=weather_state:
 		weather_applied=weather_state
+		weather_age=0.
 		active_biome=biome
 		for cloud in clouds: cloud.visible=false
 		stars.visible=false;moon.visible=false
@@ -162,6 +164,10 @@ func weather_tick(delta: float,p: Vector3):
 			material.gravity=Vector3(3,-2.2,.6)
 			weather.amount=96
 	weather.emitting=not eclipse and biome in [0,1,3,4,5,6] and (realm==0 or str(weather_state.get("id",""))!="clear")
+	if weather.emitting:
+		weather_age+=delta
+		weather.amount_ratio=snappedf(smoothstep(0.,3.,weather_age)*(.76+.24*sin(weather_age*.23)),.025)
+	else: weather_age=0.
 	weather.position=p+Vector3.UP*8
 	for i in range(low_mist.size()):
 		var mist=low_mist[i];mist.visible=biome in [1,3] and not eclipse
@@ -340,6 +346,8 @@ func make_material():
 	for i in range(BIOME_COUNT): terrain_material.set_shader_parameter("t"+str(i),load("res://assets/illustrated/forge-basalt-moss.png" if i==0 else "res://assets/illustrated/terrain-moss-v2.png" if i==1 else "res://assets/illustrated/terrain-stone-v2.png"))
 	if realm==0: terrain_material.set_shader_parameter("t0",load("res://assets/illustrated/clover-earth.png"))
 	scenery_material=PaintedBatch.material()
+	scenery_material.set_shader_parameter("canopy_wind",realm==0)
+	scenery_material.next_pass.set_shader_parameter("canopy_wind",realm==0)
 	if GRADE[grade_of(realm)].has("scenery"): scenery_material.set_shader_parameter("tint",GRADE[grade_of(realm)].scenery)
 	if realm==5: scenery_material.set_shader_parameter("tint",Vector3(1.05,1.35,1.65))
 	scenery_material.set_shader_parameter("fade_near",true)

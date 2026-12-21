@@ -2472,6 +2472,7 @@ func burst(p: Vector3,color: Color,count: int):
 
 func explosion_fx(p: Vector3, radius_value: float, enemy_attack: bool=false):
 	if effects.size()>220: return
+	if p.distance_squared_to(player.position)<3025.: world.art.impact(world,p,radius_value)
 	if enemy_attack: sound.enemy_effect("enemy-impact",p)
 	else: sound.effect("blast",p)
 	CombatInk.blast(self,p,radius_value)
@@ -3833,6 +3834,7 @@ func stat(key: String) -> float:
 	return Bargains.adjust(deals,key,value)
 
 func slam_wave(power: float=1.):
+	world.art.impact(world,player.position,4*stats.slamRadius)
 	CombatInk.wave(self,player.position,4*stats.slamRadius,Color("ffbd35").lerp(Color("ff572e"),(power-1.)*2.))
 	sound.effect("slam")
 

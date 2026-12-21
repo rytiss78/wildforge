@@ -8,6 +8,7 @@ uniform sampler2D skies:source_color,repeat_disable,filter_linear_mipmap;
 uniform sampler2D tracks:repeat_disable,filter_linear;
 uniform vec2 track_center;
 varying vec3 pos;
+#include "res://shaders/field_motion.gdshaderinc"
 // Glints stay fixed to the surface as the camera moves. Stagger their peaks
 // and soften the small points at distance to avoid a field of flickering pixels.
 float glints(vec2 q){
@@ -80,15 +81,19 @@ void fragment(){
   float ripple=sin(q.y*3.1+wave*4.+TIME*1.7)+sin(q.x*2.8+q.y*2.-TIME);
   float v=.88-clamp((inverted_pool?ray.y:-ray.y)*.99,0.,.81);
   vec2 refl=vec2(u,v)+vec2(.002,.007)*ripple*(1.+wake*4.);
+  vec3 hit=impact_wave(q);
+  refl+=hit.xy*.012;
   vec3 reflected=texture(skies,vec2(refl.x,clamp(refl.y,.024,.97)/3.)).rgb;
   ground=vec3(.017,.041,.087)+.09*fleck;
   shine=reflected*vec3(.51,.65,.85)+vec3(.12,.27,.39)*wake*pow(.5+.25*ripple,2.);
+  shine+=reflected*hit.z*(.25+.09*ripple);
   float crest=abs(ripple+.36*sin(q.x*3.2+q.y*.77+TIME));
   float lace=1.-smoothstep(.045,.16+fwidth(crest),crest);
   shine+=vec3(.16,.59,.78)*wake*lace+vec3(.62,.85,1.)*glints(q*.68)*.78;
   rough=.18;
  }
  ALBEDO=ground;
+ if(island==6) ALBEDO*=cloud_light(q,TIME);
  EMISSION=shine;
  ROUGHNESS=rough;
  SPECULAR=.24;

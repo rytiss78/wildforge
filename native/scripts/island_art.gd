@@ -16,6 +16,29 @@ var previous={}
 var last_centre=Vector2.ZERO
 var blades: ArrayMesh
 var fauna
+var waves=PackedVector4Array()
+var reset_waves=true
+
+func impact(w,at: Vector3,radius: float):
+	if w.realm not in [0,5,6] or absf(at.y-w.height_at(at.x,at.z))>radius+1.: return
+	if waves.size()==3: waves.remove_at(0)
+	waves.append(Vector4(at.x,at.z,clampf(radius,1.5,9.),0.))
+
+func update_waves(w,delta: float):
+	if waves.is_empty() and not reset_waves: return
+	for i in range(waves.size()-1,-1,-1):
+		var wave=waves[i]
+		wave.w+=delta/.92
+		if wave.w>=1.: waves.remove_at(i)
+		else: waves[i]=wave
+	var paint: ShaderMaterial=GroundCover.paints.get(0) if w.realm==0 else floor_paint if w.realm==5 else grass
+	if paint==null: return
+	paint.set_shader_parameter("wave_count",waves.size())
+	if not waves.is_empty():
+		var slots=waves.duplicate()
+		slots.resize(3)
+		paint.set_shader_parameter("waves",slots)
+	reset_waves=false
 
 func setup(w):
 	if w.realm>0 and w.realm not in [6,RealmWorld.ARENA] and DisplayServer.get_name()!="headless":
@@ -46,6 +69,7 @@ func setup(w):
 		for paint in [grass,floor_paint]: paint.set_shader_parameter("tracks",texture)
 
 func update(g,w,p: Vector3,delta: float):
+	if w.realm in [0,5,6]: update_waves(w,delta)
 	if fauna!=null:
 		fauna.paint.set_shader_parameter("hero",p)
 		fauna.paint.set_shader_parameter("density",EffectDetail.particles*(.2 if w.eclipse else 1.))
