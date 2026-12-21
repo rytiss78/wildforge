@@ -4,6 +4,77 @@ static func capture(g,name: String) -> bool:
 	for i in range(5): await g.get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	return g.get_viewport().get_texture().get_image().save_png("user://hunt-"+name+".png")==OK
+static func review_secrets(g,checks):
+	var event=g.secrets
+	g.mode="playing"
+	for island in [1,2,4,5]:
+		g.enter_realm(island,false)
+		var at=event.root.position
+		g.player.position=at+Vector3.RIGHT*3.
+		for i in range(24): g.world.stream(at)
+		g.camera.position=at+Vector3(9,3.8,-3)
+		g.camera.look_at(at+Vector3.UP*1.6)
+		g.update_events()
+		if island==1:
+			var hp=g.stats.maxHp
+			var damage=g.stats.damage
+			checks.altar_view=await capture(g,"altar")
+			g.interact()
+			g.interact()
+			checks.curse=is_equal_approx(g.stats.maxHp,hp*.8) and is_equal_approx(g.stats.damage,damage*1.3) and g.hp<=g.stats.maxHp
+		elif island==2:
+			var capacity=g.stats.shield
+			g.realm_time=2.2
+			g.update_events()
+			g.camera.position=at+Vector3(14,9,-18)
+			g.camera.look_at(at+Vector3.UP*5.)
+			checks.shower_view=await capture(g,"shower")
+			checks.no_early_claim=g.stats.shield==capacity
+			g.realm_time=5.
+			for stone in event.stones:
+				g.player.position=at+stone.at
+				g.update_events()
+				g.update_events()
+			checks.three_crystals=g.stats.shield==capacity+6. and not event.root.visible
+		elif island==4:
+			var rate=g.stats.rate
+			var shield=g.shield_hp
+			g.hp=1.
+			g.interact()
+			checks.no_lethal_sale=g.hp==1. and g.stats.rate==rate
+			g.hp=g.stats.maxHp
+			checks.broker_view=await capture(g,"broker")
+			g.interact()
+			g.interact()
+			checks.sale=is_equal_approx(g.stats.rate,rate*1.15) and g.hp==g.stats.maxHp-ceili(g.stats.maxHp*.25) and g.shield_hp==shield
+		else:
+			g.underside.state="under"
+			g.underside.light(g,true)
+			g.player.position=at
+			g.update_events()
+			g.interact()
+			checks.enter_orchard=event.visiting
+			if not event.visiting: continue
+			g.camera.position=g.player.position+Vector3(0,-4,8)
+			g.camera.look_at(event.garden.position+Vector3.DOWN,Vector3.DOWN)
+			checks.orchard_view=await capture(g,"orchard")
+			var before=g.stats.maxHp
+			g.player.velocity=Vector3.FORWARD*10.
+			for i in range(72): g.underside.tick(g,1./60.)
+			g.interact()
+			g.interact()
+			checks.fruit=g.stats.maxHp==before+15.
+			g.player.velocity=Vector3(-5.,0,12.)
+			for i in range(60): g.underside.tick(g,1./60.)
+			g.interact()
+			checks.return_arch=not event.visiting and g.player.position.distance_to(at)<.1
+			g.interact()
+			g.player.velocity=Vector3.BACK*10.
+			for i in range(40): g.underside.tick(g,1./60.)
+			checks.safe_edge=not event.visiting and g.player.position.distance_to(at)<.1
+	g.start_run(407)
+	checks.fresh_secrets=event.claims.is_empty()
+
 static func review_hare(g,checks):
 	var hare=g.golden_hare
 	g.mode="playing"
@@ -42,6 +113,7 @@ static func run(g):
 	if DisplayServer.get_name()=="headless": g.get_tree().quit(1);return
 	seed(407);AudioServer.set_bus_volume_db(0,-80);g.start_run(407);g.set_physics_process(false);g.set_process(false)
 	var checks={}
+	await review_secrets(g,checks)
 	await review_hare(g,checks)
 	var shrine=g.Hunt.shrine(g);g.player.position=shrine.position+Vector3(0,0,2)
 	var sites=g.card_shrines.sites

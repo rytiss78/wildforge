@@ -15,10 +15,7 @@ func setup(g):
 		root.name="CardShrine"+str(sites.size())
 		g.world.add_child(root)
 		root.position=at
-		ToonArt.tube(root,Color("284451"),Vector3.UP*.17,.8,1.,.42)
-		ToonArt.tube(root,GOLD,Vector3.UP*.42,.75,.79,.09)
-		ToonArt.tube(root,Color("17665f"),Vector3.UP*.67,.47,.68,.44)
-		var gem=ToonArt.ball(root,TEAL,Vector3.UP*1.35,Vector3(.34,.61,.34))
+		var gem=preload("res://scripts/secret_art.gd").altar(root,false)
 		var label=Label3D.new()
 		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		label.position.y=2.65;label.pixel_size=.012;label.font_size=42

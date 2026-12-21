@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 uniform int island;
+uniform bool inverted_pool=false;
 uniform sampler2D brush:source_color,repeat_enable,filter_linear_mipmap;
 uniform float discharge=0.;
 uniform sampler2D skies:source_color,repeat_disable,filter_linear_mipmap;
@@ -77,7 +78,7 @@ void fragment(){
   vec2 uv=(q-track_center)/64.+.5;
   float wake=texture(tracks,uv).r;
   float ripple=sin(q.y*3.1+wave*4.+TIME*1.7)+sin(q.x*2.8+q.y*2.-TIME);
-  float v=.88-clamp(-ray.y*.99,0.,.81);
+  float v=.88-clamp((inverted_pool?ray.y:-ray.y)*.99,0.,.81);
   vec2 refl=vec2(u,v)+vec2(.002,.007)*ripple*(1.+wake*4.);
   vec3 reflected=texture(skies,vec2(refl.x,clamp(refl.y,.024,.97)/3.)).rgb;
   ground=vec3(.017,.041,.087)+.09*fleck;

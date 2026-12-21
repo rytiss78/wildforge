@@ -20,7 +20,10 @@ static func walk(g,direction: Vector3,frames: int,until: String=""):
 static func run(g):
 	AudioServer.set_bus_volume_db(0,-80)
 	var checks={}
+	seed(77)
 	g.start_run(77);g.invulnerable=1e9;g.spawn_clock=1e9
+	# Keep kills from the weapon poses from opening a level selection mid-walk.
+	g.xp_target=1000000
 	await g.get_tree().create_timer(.5).timeout
 	g.clear_entities()
 	var coast=g.world.shore_radius(Vector3.RIGHT)
@@ -184,6 +187,7 @@ static func run(g):
 	g.camera_locked=false;g.hud.visible=true
 	for i in range(20): await g.get_tree().process_frame
 	ClutchPlay.hit_flash=.18;ClutchPlay.head_flash=.3
+	print("Clutch review ",g.hero.id," ",g.mode," active=",g.run_active," downed=",g.update.downed)
 	checks.clutch_view=ClutchPlay.first_person(g) and await shot(g,"clutch")
 	g.clear_entities()
 	# The island from outside: rim and belly.
@@ -206,7 +210,9 @@ static func run(g):
 		g.world.ensure_ground(rim_start)
 		g.player.position=rim_start
 		g.player.reset_physics_interpolation()
+		await g.get_tree().physics_frame
 		await walk(g,Vector3.RIGHT,120,"down")
+		print("Rim ",island," ",g.mode," ",g.underside.state," distance=",edge-g.player.position.x)
 		checks["rim_"+str(island)]=g.underside.state=="down"
 		await walk(g,Vector3.RIGHT,120,"under")
 		for i in range(24): await g.get_tree().physics_frame

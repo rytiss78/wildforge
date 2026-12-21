@@ -121,6 +121,9 @@ func tick(game: Node3D,delta: float) -> bool:
 		"under":
 			var step=Vector3(game.player.velocity.x,0,game.player.velocity.z)*delta
 			var next=p+step;var next_flat=Vector2(next.x,next.z)
+			if game.secrets.visiting and next_flat.length()>11.6:
+				game.secrets.leave(game,true)
+				return true
 			var next_coast=game.world.shore_radius(next)
 			if hop<=.05 and next_flat.length()>next_coast-TRIGGER and step.length()>0.0 and Vector2(step.x,step.z).dot(next_flat.normalized())>0.0:
 				begin(game,"up",next_flat,next_coast);return true
@@ -128,10 +131,11 @@ func tick(game: Node3D,delta: float) -> bool:
 			hop_speed-=24.0*delta;hop=maxf(0.0,hop+hop_speed*delta)
 			if hop<=0.0 and hop_speed<0.0:
 				hop_speed=0.0;game.air_jumps=0
-				if slamming: slam_land(game,Vector3(next.x,game.world.under_height(next.x,next.z),next.z))
+				if slamming: slam_land(game,Vector3(next.x,game.secrets.FLOOR_Y if game.secrets.visiting else game.world.under_height(next.x,next.z),next.z))
 			# Mid-jump the hero cannot sail out past the rim.
 			if hop>.05 and next_flat.length()>next_coast-INSET*.5: next_flat=next_flat.normalized()*(next_coast-INSET*.5);next=Vector3(next_flat.x,next.y,next_flat.y)
-			game.player.position=Vector3(next.x,game.world.under_height(next.x,next.z)-hop,next.z)
+			var surface=game.secrets.FLOOR_Y if game.secrets.visiting else game.world.under_height(next.x,next.z)
+			game.player.position=Vector3(next.x,surface-hop,next.z)
 			# Upside down, turning toward the way the hero walks.
 			if step.length()>.001: face=lerp_angle(face,atan2(-step.x,-step.z),minf(1.0,delta*9))
 			game.avatar.rotation=Vector3(0,face,PI)

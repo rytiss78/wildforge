@@ -1,9 +1,9 @@
 extends RefCounted
 
 const CHASE=12.
-const GOLD=Color("ffb21a")
-const CREAM=Color("fff1bd")
-const INK=Color("32172c")
+const GOLD=Color("cc9035")
+const CREAM=Color("ded1af")
+const INK=Color("1b2431")
 var path=PackedVector3Array()
 var node: Node3D
 var body: MeshInstance3D
@@ -12,13 +12,16 @@ var start_distance=0.
 var speed=0.
 var paid=false
 
+func islands(seed_value: int) -> Array:
+	return [(seed_value+1)%3,3+floori(seed_value/3.)%4]
+
 func setup(g):
 	if is_instance_valid(node): node.queue_free()
 	node=null
 	path=PackedVector3Array()
 	paid=false
 	# One early island and one late island, without advancing gameplay RNG.
-	if g.realm not in [(g.seed_value+1)%3,3+floori(g.seed_value/3.)%4]: return
+	if g.realm not in islands(g.seed_value): return
 	for branch in g.world.gate_route.shrine_paths:
 		if branch.size()>path.size(): path=branch
 	if path.is_empty(): return
@@ -97,31 +100,32 @@ func drop(g,at: Vector3):
 	g.hud.tell("Golden hare caught!  Free rare chest",3)
 
 func model() -> MeshInstance3D:
+	var art=preload("res://scripts/secret_art.gd")
 	var m=CartoonMesh.new()
-	m.ball(Vector3(0,.63,.1),Vector3(1.09,1.04,1.35),GOLD)
-	m.ball(Vector3(0,.62,-.3),Vector3(.88,.9,.72),CREAM)
-	m.ball(Vector3(0,.73,.81),Vector3.ONE*.46,CREAM)
-	m.ball(Vector3(0,1.18,-.46),Vector3(1.28,1.05,1.05),GOLD)
-	m.ball(Vector3(0,.92,-.42),Vector3(1.15,.21,1.05),Color("d82f35"))
-	m.box(Vector3(0,1.16,.41),Vector3(.95,.63,.69),Color("913b22"))
-	m.box(Vector3(0,1.21,.41),Vector3(.99,.1,.73),INK)
-	m.box(Vector3(0,1.2,.8),Vector3(.24,.25,.08),GOLD)
-	for side in [-1,1]:
-		var x=float(side)
-		var tilt=Vector3(.22,0,-x*.23)
-		m.ball(Vector3(x*.34,1.99,-.29),Vector3(.37,1.26,.33),GOLD,0,0,Vector2.ZERO,false,tilt)
-		m.ball(Vector3(x*.34,2.,-.39),Vector3(.22,.96,.2),Color("ff7656"),0,0,Vector2.ZERO,false,tilt)
-		m.ball(Vector3(x*.45,.45,.28),Vector3(.55,.78,.88),GOLD)
-		m.ball(Vector3(x*.46,.16,.09),Vector3(.48,.31,.74),CREAM)
-		m.ball(Vector3(x*.29,.24,-.46),Vector3(.32,.43,.42),GOLD)
-		m.ball(Vector3(x*.14,1.06,-.88),Vector3(.43,.34,.33),CREAM)
-		m.ball(Vector3(x*.36,1.31,-.86),Vector3(.18,.24,.14),INK)
-		m.ball(Vector3(x*.34,1.36,-.92),Vector3.ONE*.066,Color.WHITE)
-		m.box(Vector3(x*.32,1.16,.41),Vector3(.1,.68,.74),GOLD)
-	m.ball(Vector3(0,1.16,-1.03),Vector3(.17,.13,.1),INK)
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=m.commit()
-	var paint=StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo=true
-	mesh.material_override=paint
-	return mesh
+	var amber=art.lit(Color("ffba3d"))
+	m.ball(Vector3(0,.71,.12),Vector3(.88,.9,1.58),INK)
+	m.ball(Vector3(0,.93,.12),Vector3(.94,.69,1.35),GOLD)
+	m.ball(Vector3(0,1.17,-.55),Vector3(.84,.72,.95),GOLD)
+	m.ball(Vector3(0,1.13,-.78),Vector3(.8,.46,.74),INK)
+	m.spike(Vector3(0,1.12,-.83),Vector3(0,.98,-1.34),.27,CREAM)
+	m.ball(Vector3(0,.85,.92),Vector3(.4,.43,.48),CREAM)
+	m.box(Vector3(0,1.23,.38),Vector3(.89,.43,.68),INK)
+	m.box(Vector3(0,1.38,.38),Vector3(.93,.16,.71),GOLD)
+	m.box(Vector3(0,1.24,.74),Vector3(.27,.12,.04),amber)
+	for x in [-1.,1.]:
+		var base=Vector3(x*.22,1.31,-.34)
+		var tip=Vector3(x*.49,2.52,.23)
+		m.rod(base,base.lerp(tip,.64),.134,INK)
+		m.spike(base.lerp(tip,.37),tip,.166,GOLD)
+		m.can(base+Vector3.FORWARD*.14,tip+Vector3.FORWARD*.02,.032,amber)
+		m.plank(Vector3(x*.312,1.2,-1.),Vector3(.19,.059,.096),amber,Vector3(0,x*.51,x*.34))
+		m.plank(Vector3(x*.34,1.33,-.74),Vector3(.21,.14,.56),GOLD,Vector3(-.26,x*.26,0))
+		m.box(Vector3(x*.32,1.26,.38),Vector3(.08,.47,.77),CREAM)
+		m.ball(Vector3(x*.41,.59,.42),Vector3(.51,.87,.94),GOLD)
+		m.can(Vector3(x*.62,.58,.41),Vector3(x*.71,.58,.41),.23,INK)
+		m.can(Vector3(x*.71,.58,.41),Vector3(x*.726,.58,.41),.143,amber)
+		m.rod(Vector3(x*.43,.44,.54),Vector3(x*.44,.15,.15),.13,INK)
+		m.rod(Vector3(x*.33,.78,-.34),Vector3(x*.28,.23,-.67),.116,CREAM)
+		for foot in [Vector3(x*.43,.12,.1),Vector3(x*.28,.12,-.74)]:
+			m.plank(foot,Vector3(.29,.2,.53),GOLD,Vector3(-.16,0,0))
+	return art.cast(m)

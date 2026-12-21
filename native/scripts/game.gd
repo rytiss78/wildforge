@@ -45,6 +45,7 @@ var last_rush=""
 var deals={}
 var card_shrines=preload("res://scripts/card_shrines.gd").new()
 var golden_hare=preload("res://scripts/golden_hare.gd").new()
+var secrets=preload("res://scripts/island_secrets.gd").new()
 var journal=preload("res://scripts/island_log.gd").new()
 var gold = 0:
 	set(value):
@@ -554,6 +555,7 @@ func start_run(shared_seed: int=-1):
 	journal=preload("res://scripts/island_log.gd").new()
 	last_rush=""
 	deals.clear()
+	secrets.claims.clear()
 	update.new_run()
 	force_clocks.clear();damage_sources.clear();kill_types.clear()
 	seed_value = randi() if shared_seed<0 else shared_seed
@@ -691,6 +693,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 	Hunt.setup(self)
 	card_shrines.setup(self)
 	golden_hare.setup(self)
+	secrets.setup(self)
 	for weapon in equipped:
 		weapon.clock = 0
 		if weapon.turret: deploy_turret(weapon)
@@ -777,6 +780,8 @@ func interaction_hint() -> String:
 	if not hunt_hint.is_empty(): return hunt_hint
 	var special=update.hint()
 	if not special.is_empty(): return special
+	var secret=secrets.hint(self)
+	if not secret.is_empty(): return secret
 	var drop=nearest_consumable()
 	if not drop.is_empty(): return "E / X  ·  "+drop.title
 	var harvest=nearest_harvestable()
@@ -794,6 +799,7 @@ func interact():
 	if WrenchTune.try_start(self): return
 	if Hunt.interact(self): return
 	if update.interact(): return
+	if secrets.interact(self): return
 	var drop=nearest_consumable()
 	if not drop.is_empty():
 		activate_consumable(drop.kind);drop.node.queue_free();consumables.erase(drop);return
@@ -2967,6 +2973,7 @@ func in_reach(p: Vector3,at: Vector3,radius: float) -> bool:
 func update_events():
 	if realm<RealmWorld.ARENA: Hunt.tick(self)
 	golden_hare.tick(self)
+	secrets.tick(self)
 	Journey.tick(self)
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return
