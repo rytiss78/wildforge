@@ -107,22 +107,25 @@ const ECLIPSE_TITLE="SUN EATERS"
 static func tide(g,stage: int,start: float,endless: bool):
 	g.events.eclipse_stage=stage
 	for enemy in g.enemies: EclipseCorruption.apply(enemy,stage)
-	g.events.swarm_until=start+(24 if endless else 26)
+	var duration=30 if endless else 40
+	g.events.swarm_until=start+duration
 	g.events.wave_active=true
-	g.events.wave_budget=mini(108,48+stage*4) if endless else mini(48,18+g.realm*3+stage*2)
+	g.events.tide_batch=mini(16,4+2*(stage-1)+g.realm)
+	g.events.tide_opening=stage==1
+	g.events.wave_budget=duration*2*g.events.tide_batch+(20-g.events.tide_batch if stage==1 else 0)
 	g.spawn_clock=0
 	if stage>1:
-		announce(g,"ECLIPSE %d  /  %s" % [stage,ECLIPSE_TITLE],"Hold out for a break in the wave.")
+		announce(g,"ECLIPSE %d  /  %s" % [stage,ECLIPSE_TITLE],"Sun Eaters are getting faster and stronger.")
 
 static func spawn_tide(g):
 	if g.coop.active and not g.coop.hosting: return
 	if g.realm_time>=float(g.events.get("swarm_until",0)) or int(g.events.get("wave_budget",0))<=0: return
-	var endless=g.realm==RealmWorld.ARENA
-	var count=mini(g.events.wave_budget,5 if endless else 3)
+	var count=mini(g.events.wave_budget,20 if g.events.tide_opening else g.events.tide_batch)
+	g.events.tide_opening=false
 	for i in range(count):
-		g.spawn_enemy(23 if endless else 30,false,Vector3.INF,false,false,-1,CreatureBook.SUN_EATER)
+		g.spawn_enemy(g.rules.rng.randf_range(15.,21.),false,Vector3.INF,false,false,-1,CreatureBook.SUN_EATER)
 		g.events.wave_budget-=1
-	g.spawn_clock=maxf(1.05,2.2-g.events.eclipse_stage*.09) if endless else 1.65
+	g.spawn_clock=.5+clampf(g.spawn_clock,-.1,0.)
 
 static func tick(g):
 	if g.realm==RealmWorld.ARENA:
@@ -130,7 +133,7 @@ static func tick(g):
 	if g.coop.active and not g.coop.hosting: return
 	if g.realm_time>=RealmWorld.MAP_SECONDS and not g.events.get("eclipse",false):
 		g.events.eclipse=true;g.events.eclipse_stage=0
-		announce(g,"THE ECLIPSE","Sun Eaters incoming. Reach the portal during the break.")
+		announce(g,"THE ECLIPSE","Sun Eaters incoming. Reach the portal now.")
 		g.sound.effect("blast",g.player.position)
 		if state(g)=="ready": g.gate.get_meta("marker").text="SUMMON GUARDIAN"
 	if g.events.get("eclipse",false):

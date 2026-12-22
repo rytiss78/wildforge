@@ -24,6 +24,9 @@ static func pressure(stage: int) -> float:
 	var steps=stage-1
 	return 1.15+.45*steps+.12*steps*steps
 
+static func chase_speed(stage: int) -> float:
+	return 1. if stage<=0 else 1.+minf(1.25,.25+stage*.15)
+
 static func apply(enemy: Dictionary,stage: int):
 	if enemy.dead or stage<=0 or int(enemy.get("corruption",0))==stage: return
 	var previous=int(enemy.get("corruption",0))
@@ -31,7 +34,7 @@ static func apply(enemy: Dictionary,stage: int):
 	if enemy.get("species",-1)==CreatureBook.SUN_EATER:
 		# Apply only the difference so survivors and new arrivals match.
 		enemy.damage*=pressure(stage)/pressure(previous)
-		enemy.speed*=(1.+minf(.85,stage*.11))/(1.+minf(.85,previous*.11))
+		enemy.speed*=chase_speed(stage)/chase_speed(previous)
 		return
 	var rig=enemy.node.get_meta("rig")
 	if rig==null: return

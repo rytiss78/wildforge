@@ -8,6 +8,19 @@ static func run(game):
 	AudioServer.set_bus_volume_db(0,-80);seed(407);game.start_run(407);game.set_physics_process(false);game.camera_locked=true
 	game.player.position=game.gate_position+Vector3(0,0,14);game.camera.position=game.gate_position+Vector3(12,11,24);game.camera.look_at(game.gate_position+Vector3.UP*4)
 	var checks={}
+	game.realm_time=0.
+	game.spawn_clock=0.
+	game.update_combat(.01)
+	# The island also places three stationary magnet turrets at startup.
+	checks.opening_population=game.enemies.size()==8 and game.enemies.filter(func(e):return e.magnet_guard).size()==3
+	game.spawn_clock=0.
+	game.update_combat(.01)
+	checks.population_steady=game.enemies.size()==8
+	game.realm_time=RealmWorld.MAP_SECONDS*.5
+	game.spawn_clock=0.
+	game.update_combat(.01)
+	checks.midpoint_refill=game.island_population_target()==105 and game.enemies.size()==11
+	game.realm_time=0.
 	# Teleporting the review camera outruns normal chunk streaming.
 	for frame in range(55):
 		game.world.stream(game.player.position)
@@ -53,7 +66,7 @@ static func run(game):
 	checks.eclipse=game.events.get("eclipse",false) and game.Journey.state(game)=="ready" and game.events.eclipse_stage==1
 	var before=game.enemies.size()
 	game.spawn_clock=0;game.update_combat(.01)
-	checks.scouts=game.enemies.size()>before and game.enemies.slice(before).all(func(e):return e.model=="sun_eater" and e.behavior=="chase" and not e.elite and e.xp_reward>0)
+	checks.scouts=game.enemies.size()==before+20 and game.enemies.slice(before).all(func(e):return e.model=="sun_eater" and e.behavior=="chase" and not e.elite and e.xp_reward>0)
 	var wheel=game.enemies[-1]
 	var batch=game.get_meta("wheel_batch")
 	var start_position=wheel.node.position
@@ -75,11 +88,17 @@ static func run(game):
 	game.realm_time=RealmWorld.MAP_SECONDS+30;game.Journey.tick(game)
 	var remaining=game.events.wave_budget
 	game.spawn_clock=0;game.update_combat(.01)
-	checks.regroup=game.events.eclipse_stage==1 and game.events.wave_budget==remaining
+	checks.continuous_tide=game.events.eclipse_stage==1 and game.events.wave_budget==remaining-4
 	var survivor=game.enemies.filter(func(e):return e.model=="sun_eater" and not e.dead)[0]
 	var old_damage=survivor.damage
+	var old_speed=survivor.speed
 	game.realm_time=RealmWorld.MAP_SECONDS+40;game.Journey.tick(game);checks.escalation=game.events.eclipse_stage==2
+	var next_budget=game.events.wave_budget
+	game.update_combat(.01)
+	checks.faster_tide=survivor.speed>old_speed and game.events.wave_budget==next_budget-6
 	checks.pressure=survivor.damage>old_damage*1.4
+	game.camera.position=game.player.position+Vector3(0,12,21)
+	game.camera.look_at(game.player.position)
 	checks.overtime=await capture(game,"overtime") and game.hud.clock.stage==2 and game.hud.clock.overtime==40.
 	game.Journey.activate(game)
 	var guardians=game.enemies.filter(func(e):return e.get("guardian",false) and not e.dead)

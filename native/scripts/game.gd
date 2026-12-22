@@ -705,7 +705,7 @@ func enter_realm(index: int,broadcast_transition: bool=true):
 		if weapon.turret: deploy_turret(weapon)
 	# A ring already converges on you at spawn. No free minute of idling.
 	if realm<RealmWorld.ARENA:
-		for i in range(9+int(tier)): spawn_enemy(11.0+randf()*5.0)
+		for i in range(island_population_target()): spawn_enemy(11.0+randf()*5.0)
 	else: preload("res://scripts/final_arena.gd").setup(self)
 	# No name plates for the maps (user, November 3): the narrator says the
 	# biome's name on arrival (update_exploration) and the clock shows MAP n / 7.
@@ -2560,6 +2560,10 @@ func tick_legendaries():
 		if consumed==3: break
 	if consumed>0: burst(player.position+Vector3.UP,Color("9972e6"),8)
 
+func island_population_target() -> int:
+	var progress=clampf(realm_time/float(RealmWorld.MAP_SECONDS),0.,1.)
+	return roundi((5.+200.*progress)*(1.+.7*dare()+.4*realm))
+
 func update_combat(delta: float,physics_delta: float=0.):
 	if physics_delta<=0.: physics_delta=delta
 	var interval=2 if delta>physics_delta*1.5 else 1
@@ -2589,18 +2593,20 @@ func update_combat(delta: float,physics_delta: float=0.):
 		Journey.spawn_tide(self)
 	elif spawn_clock<=0 and realm<RealmWorld.ARENA and (not overtime or update.beacon_state=="defending"):
 		var swarm = events.get("swarm_until",0.0)>realm_time or update.beacon_state=="defending"
-		# The opening 90 seconds of an island ramp up before the full spawn rate.
-		# Post-90s count 3 -> 2 (December 6, difficulty tuning): the spawn ramp
-		# was the second suspect after the damage cut. Three enemies per spawn
-		# tick at ~1.3 s interval flooded island one with 2.3 enemies/s, chaining
-		# contact damage every 0.7 s until the bot died at level 3-4. A two-enemy
-		# ramp keeps the crowd pressure "dangerous, not tanky" while letting a
-		# competent player survive the opening island.
-		var count = (1 if realm_time<90 else 2)+realm+(2 if swarm else 0)
+		# Only ordinary reinforcements follow the target. Formations, swarms
+		# and surviving enemies can take the population above it.
+		var count=0
 		var budget=int(update.beacon_budget) if update.beacon_state=="defending" else int(events.get("wave_budget",0))
 		if swarm:
+			count=(1 if realm_time<90 else 2)+realm+2
 			if events.get("rush","")=="Giant Invasion" and update.beacon_state!="defending": count=ceili(count*.5)
 			count=mini(count,budget)
+		else:
+			var population=0
+			for enemy in enemies:
+				if not enemy.dead and not enemy.boss and not enemy.magnet_guard: population+=1
+			var deficit=maxi(0,island_population_target()-population)
+			count=mini(deficit,1+floori(deficit/40.))
 		# Further out than the old 18-25 m, so the hero sees them coming.
 		for i in range(count):
 			var pick=-1
@@ -2609,7 +2615,9 @@ func update_combat(delta: float,physics_delta: float=0.):
 			spawn_enemy(randf_range(28,38),false,Vector3.INF,false,false,-1,pick,Rushes.variant(self,budget-i) if swarm and update.beacon_state!="defending" else "")
 		if update.beacon_state=="defending": update.beacon_budget=maxi(0,update.beacon_budget-count)
 		elif swarm: events.wave_budget=maxi(0,budget-count)
-		spawn_clock = maxf(.4,.95-realm_time*.0005)*(1.0/1.35 if swarm else 1.7)/(1.0+dare())/(1.35 if events.get("deal_disaster",false) and update.beacon_state!="defending" else 1.0)
+		var delay=maxf(.4,.95-realm_time*.0005)/1.35 if swarm else .75
+		if not swarm and boss_active(): delay*=4.
+		spawn_clock=delay/(1.0+dare())/(1.35 if events.get("deal_disaster",false) and update.beacon_state!="defending" else 1.0)
 	if realm<RealmWorld.ARENA and (not coop.active or coop.hosting):
 		if not overtime: formation_clock-=delta
 		if not overtime and formation_clock<=0:
@@ -3016,7 +3024,7 @@ func update_events():
 	if realm==RealmWorld.ARENA: return
 	if coop.active and not coop.hosting: return
 	if not Rushes.allowed(self) or realm_time>=events.get("swarm_until",INF) and events.has("rush"): Rushes.expire(self)
-	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("REGROUP" if events.get("eclipse",false) else "WAVE ENDED",3)
+	if events.get("wave_active",false) and realm_time>=events.get("swarm_until",0): events.wave_active=false;hud.tell("WAVE ENDED",3)
 	# Six-minute maps (big update MB): two wardens and two waves per map.
 	for item in EVENT_SCHEDULE:
 		if realm_time>=item[0] and not events.has(item[1]):
