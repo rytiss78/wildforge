@@ -15,6 +15,7 @@ var texture: ImageTexture
 var previous={}
 var last_centre=Vector2.ZERO
 var blades: ArrayMesh
+var landings=PackedVector3Array()
 var fauna
 var waves=PackedVector4Array()
 var reset_waves=true
@@ -117,6 +118,8 @@ func update(g,w,p: Vector3,delta: float):
 		if old.distance_squared_to(at)>.006: stamp(old,centre,Color(.99,0,0),3)
 	previous=live
 	if w.realm==6:
+		for landing in landings:
+			stamp(landing,centre,Color(0,1,0),9)
 		for chest in g.chests:
 			if not chest.get("destroyed",false) and is_instance_valid(chest.node):
 				stamp(chest.node.position,centre,Color(0,1,0),5)

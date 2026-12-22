@@ -58,7 +58,7 @@ static func trail(parent: Node3D) -> Node3D:
 	return plume
 
 # A travelling apothecary. The coat is cut in uneven panels around the pack.
-static func broker(root: Node3D):
+static func broker(root: Node3D,trader=false):
 	var m=CartoonMesh.new()
 	m.box(Vector3(0,1.63,.32),Vector3(.91,1.18,.54),INK)
 	m.ball(Vector3(0,1.53,0),Vector3(.84,1.12,.62),STEEL)
@@ -100,8 +100,24 @@ static func broker(root: Node3D):
 	for i in range(3):
 		m.ball(Vector3(0,1.85+i*.075,-.03),Vector3(1.12-i*.07,.23,.96),CLOTH.lightened(i*.05))
 	m.plank(Vector3(.34,1.54,-.42),Vector3(.23,.82,.09),CLOTH,Vector3(0,0,.26))
-	# Glass phial held in the open palms.
+	# The regular trader carries a bound ledger and a roll of canvas.
 	var jar=Vector3(0,1.54,-.69)
+	if trader:
+		m.can(Vector3(-.69,2.14,.55),Vector3(.69,2.14,.55),.22,Color("a0835b"))
+		for x in [-.46,.46]:
+			m.can(Vector3(x-.045,2.14,.55),Vector3(x+.045,2.14,.55),.235,INK)
+			m.box(Vector3(x,1.66,.68),Vector3(.09,.84,.08),BRASS)
+		m.can(Vector3.UP*2.46,Vector3.UP*2.55,.74,Color("583e33"))
+		m.can(Vector3.UP*2.55,Vector3.UP*2.8,.46,Color("43352e"))
+		m.can(Vector3.UP*2.56,Vector3.UP*2.62,.47,BRASS)
+		m.spike(Vector3(.33,2.57,0),Vector3(.73,3.04,.22),.095,RUBY)
+		for y in [-.09,.09]: m.box(jar+Vector3.UP*y,Vector3(.81,.045,.47),Color("723c29"))
+		m.box(jar,Vector3(.76,.15,.43),BONE)
+		m.box(jar,Vector3(.12,.25,.49),BRASS)
+		m.ball(jar+Vector3.FORWARD*.26,Vector3(.13,.13,.06),Color("ffc65c"),0,0.,Vector2.ZERO,true)
+		root.add_child(cast(m))
+		return
+	# Glass phial held in the open palms.
 	m.can(jar-Vector3.UP*.08,jar,.34,BRASS)
 	m.ball(jar+Vector3.UP*.21,Vector3(.39,.5,.39),lit(RUBY))
 	m.can(jar+Vector3.UP*.4,jar+Vector3.UP*.53,.115,BRASS)
@@ -111,6 +127,35 @@ static func broker(root: Node3D):
 	m.box(Vector3(-.74,2.71,.38),Vector3(.35,.23,.037),CLOTH)
 	root.add_child(cast(m))
 	lamp(root,jar+Vector3.UP*.25,RUBY,1.35)
+
+static func supply(root: Node3D):
+	var m=CartoonMesh.new()
+	# Three splayed feet carry a caged signal lantern and pennant.
+	for i in range(3):
+		var d=Vector3.BACK.rotated(Vector3.UP,i*TAU/3.)
+		var foot=d*.91
+		m.can(foot-Vector3.UP*.38,d*.28+Vector3.UP*1.95,.104,INK)
+		m.can(foot+Vector3.UP*.05,d*.75+Vector3.UP*.52,.14,STEEL)
+		m.can(d*.76+Vector3.UP*.49,d*.73+Vector3.UP*.57,.15,BRASS)
+		m.can(d*.4+Vector3.UP*1.63,d*.29+Vector3.UP*1.96,.14,BRASS)
+	for x in [-.48,.46]:
+		var crate=Vector3(x,.33,-.55)
+		m.box(crate,Vector3(.85,.76,.66),Color("654336"))
+		for y in [-.32,.32]: m.box(crate+Vector3.UP*y,Vector3(.9,.09,.7),INK)
+		for dx in [-.27,.27]: m.box(crate+Vector3.RIGHT*dx,Vector3(.08,.81,.71),BRASS)
+		m.box(crate+Vector3.FORWARD*.34,Vector3(.25,.12,.02),BONE)
+	m.can(Vector3.UP*1.74,Vector3.UP*2.12,.47,STEEL)
+	m.can(Vector3.UP*2.1,Vector3.UP*2.83,.285,lit(ICE))
+	for y in [2.11,2.83]:
+		m.can(Vector3.UP*(y-.055),Vector3.UP*(y+.055),.45,BRASS)
+	for i in range(6):
+		var d=Vector3.FORWARD.rotated(Vector3.UP,i*TAU/6.)*.365
+		m.can(d+Vector3.UP*2.11,d+Vector3.UP*2.83,.034,INK)
+	m.spike(Vector3.UP*2.88,Vector3.UP*3.2,.51,INK)
+	m.can(Vector3.UP*3.,Vector3.UP*4.05,.035,BRASS)
+	m.panel(Vector3(0,3.98,0),Vector3(-.7,3.86,.1),Vector3(-.7,3.45,.1),Vector3(0,3.46,0),RUBY)
+	m.panel(Vector3(-.7,3.86,.1),Vector3(-1.48,3.98,-.14),Vector3(-1.15,3.66,-.05),Vector3(-.7,3.45,.1),CLOTH)
+	root.add_child(cast(m))
 
 static func altar(root: Node3D,corrupt=true) -> Node3D:
 	var m=CartoonMesh.new()

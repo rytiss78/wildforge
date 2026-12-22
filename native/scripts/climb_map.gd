@@ -68,11 +68,86 @@ static func tops(world) -> Array:
 		result.append(p)
 	return result
 
-# Pillars for "steps" mesas and launch pads for "pad" mesas.
+const Art=preload("res://scripts/secret_art.gd")
+
+# Split the rock into uneven strata. Only the landing face needs to be level.
+static func outcrop(tall: float,index: int,tint: Color) -> MeshInstance3D:
+	var m=CartoonMesh.new()
+	var top=Vector3.UP*tall*.5
+	var rng=RandomNumberGenerator.new()
+	rng.seed=index*271+roundi(tall*100.)
+	var layers=ceili(tall/1.35)+1
+	var previous=[]
+	var rock=Color("483735").lerp(tint,.12)
+	var profile=[]
+	for i in range(12):
+		profile.append(rng.randf_range(.85,1.08))
+	for j in range(layers+1):
+		var row=[]
+		var depth=0. if j==0 else .22+tall*(j-1)/layers
+		if j==layers: depth=tall
+		for i in range(12):
+			var a=i*TAU/12.+index*1.35
+			var d=Vector3.FORWARD.rotated(Vector3.UP,-a)
+			var r=PILLAR_RADIUS*profile[i]
+			var drop=depth
+			if j==1:
+				r+=rng.randf_range(.03,.24)
+				drop+=.14*sin(a*3.+index)
+			if j>1:
+				r+=rng.randf_range(-.23,.16)
+				if j<layers: drop+=.15*sin(a*2.+j)
+			var drift=Vector3(sin(index*3.),0,cos(index*3.))*.32*drop/tall
+			row.append(top+d*r-Vector3.UP*drop+drift)
+		for i in range(12):
+			var k=(i+1)%12
+			var shade=rock.lightened(rng.randf_range(.02,.13)) if j<2 else rock.darkened(rng.randf_range(.02,.38))
+			if j==0:
+				m.panel(top,row[i],row[k],top,shade.lightened(.13))
+			else:
+				var lip=.11 if j>1 else .015
+				var a=previous[i].lerp(row[i],lip)
+				var b=previous[k].lerp(row[k],lip)
+				m.panel(previous[k],previous[i],a,b,rock.darkened(.63))
+				m.panel(b,a,row[i],row[k],shade)
+				if j>1 and (i+index)%3==0:
+					# Offset fracture ridges catch light at different heights.
+					var ridge=a.lerp(row[i],.3).lerp(b,.18)
+					ridge+=Vector3(ridge.x,0,ridge.z).normalized()*.32
+					m.panel(b,a,ridge,ridge,shade.lightened(.13))
+					m.panel(a,row[i],ridge,ridge,shade)
+					m.panel(row[i],row[k],ridge,ridge,shade.darkened(.28))
+					m.panel(row[k],b,ridge,ridge,shade.darkened(.14))
+		previous=row
+	return Art.cast(m)
+
+static func launcher() -> MeshInstance3D:
+	var m=CartoonMesh.new()
+	m.can(Vector3.DOWN*.64,Vector3.UP*.06,PAD_RADIUS,Art.INK)
+	m.can(Vector3.UP*.06,Vector3.UP*.1,1.39,Art.BRASS)
+	m.can(Vector3.UP*.1,Vector3.UP*.13,1.28,Art.STEEL)
+	m.can(Vector3.UP*.13,Vector3.UP*.16,.73,Art.INK)
+	m.can(Vector3.UP*.16,Vector3.UP*.18,.41,Art.lit(Art.ICE))
+	for i in range(12):
+		var a=i*TAU/12.
+		var d=Vector3.FORWARD.rotated(Vector3.UP,a)
+		m.plank(d*1.01+Vector3.UP*.145,Vector3(.21,.045,.53),Art.INK,Vector3(0,a+.27,0))
+		m.plank(d*1.46+Vector3.UP*.081,Vector3(.48,.07,.17),Art.lit(Art.ICE) if i%3==0 else Art.BRASS,Vector3(0,a,0))
+	# Open fins frame the flight path. Inlaid chevrons stay above the long grass.
+	for side in [-1.,1.]:
+		var base=Vector3(side*1.38,0,-.28)
+		var tip=base+Vector3(side*.24,2.14,-.38)
+		m.plank(base.lerp(tip,.5),Vector3(.46,2.36,.29),Art.INK,Vector3(-.175,0,-side*.11))
+		m.can(base-Vector3.UP*.24,base+Vector3.UP*.48,.29,Art.BRASS)
+		for j in range(3):
+			var point=base.lerp(tip,.69+j*.12)
+			for sign_x in [-1.,1.]:
+				m.plank(point+Vector3(sign_x*.104,0,0),Vector3(.275,.067,.37),Art.lit(Art.ICE),Vector3(-.175,0,-sign_x*.54))
+	return Art.cast(m)
+
 static func build_props(world):
 	world.climb_pads.clear()
-	var stone=StandardMaterial3D.new();stone.albedo_color=RealmWorld.COLORS[RealmWorld.biome_of(world.realm)].lerp(Color("8d8270"),.55);stone.roughness=.95
-	var glow=StandardMaterial3D.new();glow.albedo_color=Color("7ff7ff");glow.emission_enabled=true;glow.emission=Color("44e6ff");glow.emission_energy_multiplier=2.2
+	var tint=RealmWorld.COLORS[RealmWorld.biome_of(world.realm)]
 	for mesa in world.climb_mesas:
 		var base=Vector2(mesa.center)+Vector2(mesa.dir)*(float(mesa.radius)+2.5)
 		var ground=world.height_at(base.x,base.y)
@@ -89,12 +164,14 @@ static func build_props(world):
 				var body=StaticBody3D.new();body.collision_layer=1;body.name="ClimbPillar"
 				var tall=top-floor_y+1.0
 				var shape=CollisionShape3D.new();var cylinder=CylinderShape3D.new();cylinder.radius=PILLAR_RADIUS;cylinder.height=tall;shape.shape=cylinder;body.add_child(shape)
-				var mesh=MeshInstance3D.new();var tube=CylinderMesh.new();tube.top_radius=PILLAR_RADIUS;tube.bottom_radius=PILLAR_RADIUS*1.12;tube.height=tall;tube.radial_segments=10;mesh.mesh=tube;mesh.material_override=stone;body.add_child(mesh)
+				body.add_child(outcrop(tall,i,tint))
 				body.position=Vector3(at.x,floor_y-1.0+tall*.5,at.y);world.add_child(body)
+				if world.realm==6: world.art.landings.append(body.position)
 		elif mesa.kind=="pad":
-			var pad=MeshInstance3D.new();var disc=CylinderMesh.new();disc.top_radius=PAD_RADIUS;disc.bottom_radius=PAD_RADIUS*1.15;disc.height=.25;disc.radial_segments=18
-			pad.mesh=disc;pad.material_override=glow;pad.name="LaunchPad";pad.position=Vector3(base.x,ground+.12,base.y);world.add_child(pad)
-			var arrow=Label3D.new();arrow.text="⇧";arrow.font_size=160;arrow.pixel_size=.012;arrow.modulate=Color("b8fbff");arrow.billboard=BaseMaterial3D.BILLBOARD_ENABLED;arrow.position=Vector3(0,1.6,0);pad.add_child(arrow)
+			var pad=launcher()
+			pad.rotation.y=atan2(mesa.dir.x,mesa.dir.y)
+			pad.name="LaunchPad";pad.position=Vector3(base.x,ground,base.y);world.add_child(pad)
+			if world.realm==6: world.art.landings.append(pad.position)
 			var land=Vector2(mesa.center)+Vector2(mesa.dir)*float(mesa.radius)*.35
 			world.climb_pads.append({"position":Vector3(base.x,ground,base.y),"target":Vector3(land.x,world.height_at(land.x,land.y),land.y)})
 

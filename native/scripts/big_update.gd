@@ -74,10 +74,7 @@ func realm_started():
 	merchant_position*=minf(230.0,game.world.shore_radius(merchant_position*230.0)-RealmWorld.RIM_START-30.0)
 	merchant_position.y=game.world.height_at(merchant_position.x,merchant_position.z)
 	merchant=Node3D.new();merchant.position=merchant_position;add_child(merchant)
-	ToonArt.tube(merchant,Color("bd8269"),Vector3(0,.7,0),.55,.7,1.4)
-	ToonArt.ball(merchant,Color("efd4a1"),Vector3(0,1.8,0),Vector3(.9,.8,.8))
-	ToonArt.tube(merchant,Color("a378c8"),Vector3(0,2.3,0),.1,.75,.65)
-	for x in [-.65,.65]: ToonArt.ball(merchant,Color("edbf56"),Vector3(x,1.2,0),Vector3(.5,.3,.5))
+	preload("res://scripts/secret_art.gd").broker(merchant,true)
 	# Starfall crash: lands mid-map on the far rim, away from the portal ring.
 	# The walk out there is the exploration reward: an event chest and gold,
 	# guarded by whatever the fall draws.
@@ -96,8 +93,7 @@ func realm_started():
 	beacon_position*=minf(310.0,game.world.shore_radius(beacon_position*300.0)-RealmWorld.RIM_START-30.0)
 	beacon_position.y=game.world.height_at(beacon_position.x,beacon_position.z)
 	beacon=Node3D.new();beacon.position=beacon_position;add_child(beacon)
-	ToonArt.tube(beacon,Color("617886"),Vector3(0,1.2,0),.2,.5,2.4)
-	ToonArt.ball(beacon,Color("8be7ef"),Vector3(0,2.6,0),Vector3(.8,.8,.8))
+	preload("res://scripts/secret_art.gd").supply(beacon)
 	if game.chests.size()>2:
 		var chest=game.chests[2];chest.mimic=true
 	# Magnet building: spawns once (realm 1), defended by 3 turrets, then sucks up XP/gold.
@@ -773,6 +769,9 @@ func tick(delta: float):
 		# A small wandering orbit; host and clients use the same realm clock.
 		merchant.position=merchant_position+Vector3(sin(game.realm_time*.06)*5,0,cos(game.realm_time*.06)*5)
 		merchant.position.y=game.world.height_at(merchant.position.x,merchant.position.z)
+		var toward=merchant.position-game.player.position
+		if toward.length_squared()<400. and toward.length_squared()>.25:
+			merchant.rotation.y=lerp_angle(merchant.rotation.y,atan2(toward.x,toward.z),1.-exp(-delta*5.))
 	if not mimic.is_empty():
 		mimic.life-=delta;mimic.drop-=delta
 		var away=(mimic.node.position-game.player.position).normalized();away.y=0

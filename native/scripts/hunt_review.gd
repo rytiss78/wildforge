@@ -181,4 +181,33 @@ static func run(g):
 	g.buy_chest(g.chests[-1])
 	print("HUNT_LOOT ",g.mode," ",g.offers.map(func(item):return [item.id,item.kind,item.tier]))
 	checks.rare_offers=g.offers.size()==5 and g.offers.all(func(o):return o.tier>=1) and g.offers.filter(func(o):return o.kind!="mutation").all(func(o):return o.tier>=EventLoot.MIN_TIER) and g.offers.any(func(o):return o.kind=="mutation")
+	await field_props(g,checks)
 	print("HUNT_REVIEW "+JSON.stringify(checks));g.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
+
+static func field_props(g,checks):
+	g.hud.close()
+	g.hud.visible=false
+	for realm in [0,6]:
+		g.enter_realm(realm,false)
+		g.mode="playing"
+		var pillars=g.world.find_children("*","StaticBody3D",true,false).filter(func(n):return "ClimbPillar" in n.name)
+		checks["climb_props_"+str(realm)]=not pillars.is_empty() and not g.world.climb_pads.is_empty()
+		if not checks["climb_props_"+str(realm)]: continue
+		var pad=g.world.climb_pads[0]
+		var places={"trader":g.update.merchant.position,"supply":g.update.beacon_position,"launch":pad.position,"steps":pillars[0].position}
+		for key in places:
+			var at: Vector3=places[key]
+			at.y=g.world.height_at(at.x,at.z)
+			var side=Vector3(.32,0,-1).normalized()
+			if key=="launch": side=(at-pad.target).slide(Vector3.UP).normalized()
+			if key=="steps":
+				var centre=g.world.climb_mesas[1].center
+				side=(at-Vector3(centre.x,at.y,centre.y)).normalized().rotated(Vector3.UP,.55)
+			g.player.position=at+side.rotated(Vector3.UP,.85)*2.8
+			g.player.position.y=g.world.height_at(g.player.position.x,g.player.position.z)+.1
+			for i in range(25): g.world.stream(at)
+			g.world.weather_tick(.1,at)
+			g.world.art.update(g,g.world,g.player.position,.1)
+			g.camera.position=at+side*(13. if key=="steps" else 8.)+Vector3.UP*(6. if key=="steps" else 3.5)
+			g.camera.look_at(at+Vector3.UP*1.25)
+			checks["view_"+key+str(realm)]=await capture(g,key+str(realm))
