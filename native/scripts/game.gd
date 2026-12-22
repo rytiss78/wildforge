@@ -1387,22 +1387,23 @@ func spawn_enemy(radius: float = 22.0, boss: bool = false,anchor: Vector3=Vector
 # Much harder (user request, October 24): a quarter less XP per kill, enemies 10%
 # faster, one more enemy per wave and waves 15% closer together.
 const XP_SCALE=.75
-const BOSS_SPEED_SCALE=1.1  # bosses 10% faster (user request, November 1)
+const ENEMY_MOVEMENT_MULTIPLIER=1.30
+const ENEMY_SPEED_SCALE=1.21*ENEMY_MOVEMENT_MULTIPLIER
+const BOSS_SPEED_SCALE=1.1*ENEMY_MOVEMENT_MULTIPLIER
 # Bosses keep up (user, November 2: "bosses are way too slow, you can run away and
 # forget them"): close by they lumber at their own pace and attack; further away
-# they hurry after the hero, from 85% of hero speed at BOSS_CLOSE to 125% at 60 m.
+# the catch-up speed scales with distance and the same movement multiplier.
 const BOSS_CLOSE=12.0
 
 func boss_speed(enemy: Dictionary,distance: float) -> float:
 	if distance<=BOSS_CLOSE: return float(enemy.speed)
-	var hero_speed=float(stats.get("speed",8.0))
+	var hero_speed=float(stats.get("speed",8.0))*ENEMY_MOVEMENT_MULTIPLIER
 	return maxf(float(enemy.speed),hero_speed*lerpf(.85,1.25,clampf((distance-BOSS_CLOSE)/48.0,0.0,1.0)))
 # Slam and head-stomp damage = Damage x this x Slam damage. 5.5 (November 18,
 # user request "balance fire, slam, poison"; was 2): slam cards now add +50%
 # each instead of compounding x1.3, so slam is no longer the weakest build early
 # and no longer runs away late.
 const SLAM_MULTIPLIER=5.5
-const ENEMY_SPEED_SCALE=1.21  # 1.1, then 10% faster again (user request, November 1)
 # Dangerous, not tanky (user request, October 25): ordinary enemies have 35% less
 # health and hit hard, in contact and with ranged marks. Bosses keep theirs.
 # .45 (November 18, user request "cut hp"): about 30% less than .65.
