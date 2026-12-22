@@ -1,7 +1,7 @@
 extends RefCounted
 
 const RADIUS=4.
-const SECONDS=3.
+const SECONDS=9.
 const TEAL=Color("69ffe0")
 const GOLD=Color("ffda84")
 var sites=[]
@@ -59,8 +59,8 @@ func tick(g,delta: float):
 		if amount>=SECONDS:
 			site.node.visible=false
 			continue
-		if (not g.coop.active or g.coop.hosting) and occupied(g,at):
-			amount=minf(SECONDS,amount+delta)
+		if not g.coop.active or g.coop.hosting:
+			amount=minf(SECONDS,amount+delta) if occupied(g,at) else 0.
 			if SECONDS-amount<.00001: amount=SECONDS
 			progress[i]=amount
 			if amount>=SECONDS:
@@ -80,7 +80,7 @@ func tick(g,delta: float):
 			site.gem.position.y=1.35+.12*sin(g.elapsed*2.7+i)
 			site.gem.rotation.y=g.elapsed
 			var title="✦  CARD"
-			if distance<144.: title="HOLD THE CIRCLE  ·  3s" if percent==0 else "CARD  ·  %d%%" % percent
+			if distance<144.: title="HOLD THE CIRCLE  ·  %ds" % int(SECONDS) if percent==0 else "CARD  ·  %d%%" % percent
 			if site.label.text!=title: site.label.text=title
 
 func choices(g) -> Array:

@@ -117,20 +117,23 @@ static func run(g):
 	await review_hare(g,checks)
 	var shrine=g.Hunt.shrine(g);g.player.position=shrine.position+Vector3(0,0,2)
 	var sites=g.card_shrines.sites
-	checks.three_shrines=sites.size()==3
+	checks.five_shrines=sites.size()==5
 	var first=sites[0].node
 	g.mode="playing";g.player.position=first.position+Vector3(2,0,0)
 	g.camera.position=first.position+Vector3(4,7,10);g.camera.look_at(first.position+Vector3.UP)
 	for i in range(24): g.world.stream(first.position)
 	var purse=g.gold
-	g.card_shrines.tick(g,1.5)
+	g.card_shrines.tick(g,8.9)
+	checks.shrine_pending=g.mode=="playing" and sites[0].percent==98
 	g.player.position=first.position+Vector3.RIGHT*8.
-	g.card_shrines.tick(g,4.)
-	checks.shrine_retained=g.mode=="playing" and g.events.shrines[0]==1.5
+	g.card_shrines.tick(g,.016)
+	checks.shrine_reset=g.mode=="playing" and g.events.shrines[0]==0. and sites[0].paint.get_shader_parameter("charge")==0. and sites[0].label.text.ends_with("9s")
+	checks.shrine_empty_view=await capture(g,"shrine-empty")
 	g.player.position=first.position+Vector3.RIGHT*2.
-	g.card_shrines.tick(g,.1)
+	g.card_shrines.tick(g,4.5)
+	checks.shrine_restarted=g.mode=="playing" and sites[0].percent==50
 	checks.shrine_ring=await capture(g,"shrine")
-	g.card_shrines.tick(g,1.4)
+	g.card_shrines.tick(g,4.5)
 	checks.shrine_offers=g.mode=="offer" and g.offers.size()==3 and g.offers.all(func(item):return item.kind=="card")
 	await g.get_tree().create_timer(.9).timeout
 	checks.shrine_menu=await capture(g,"shrine-cards")
@@ -140,7 +143,7 @@ static func run(g):
 	g.card_shrines.tick(g,4.)
 	checks.shrine_once=g.mode=="playing" and g.gold==purse and g.cards.get(picked.stat,0)==1 and not first.visible
 	g.enter_realm(0,false)
-	checks.shrine_new_island=g.card_shrines.sites.size()==3 and g.events.shrines==[0.,0.,0.]
+	checks.shrine_new_island=g.card_shrines.sites.size()==5 and g.events.shrines==[0.,0.,0.,0.,0.]
 	shrine=g.Hunt.shrine(g)
 	g.player.position=shrine.position+Vector3(0,0,2)
 	checks.early_locked=not g.Hunt.activate(g,g.player.position)

@@ -150,12 +150,11 @@ func plan(w,preferred: Vector3):
 	plan_shrines(w,goal)
 	blocked.clear()
 
-# Branches start at spawn and favour three different directions away from
-# the portal. Use the same obstacle and slope checks as the main route.
+# Preserve the first three branches, then search either side of the gate route.
 func plan_shrines(w,goal: Vector2):
 	var direction=goal.normalized()
-	for angle in [1.65,-1.65,PI]:
-		var aim=direction.rotated(angle)*[18.,26.,33.][shrine_sites.size()]
+	for branch_target in [Vector2(1.65,18),Vector2(-1.65,26),Vector2(PI,33),Vector2(.82,25),Vector2(-.82,21)]:
+		var aim=direction.rotated(branch_target.x)*branch_target.y
 		var start=Vector2i.ZERO
 		var queue=[Vector3i.ZERO]
 		var parent={start:start}

@@ -195,7 +195,7 @@ static func run(g,host: bool):
 		trace.append({"phase":"rejoin","drop1":g.coop.test_messages.get("drop1_done",{}),"drop2":g.coop.test_messages.get("drop2_done",{})})
 		var site=g.card_shrines.sites[0].node
 		checks.shrine_guest_inside=await wait_for(g,func():return g.card_shrines.occupied(g,site.position))
-		g.card_shrines.tick(g,3.)
+		g.card_shrines.tick(g,9.)
 		checks.shrine_host=g.offer_source=="shrine" and g.mode=="offer" and g.offers.size()==3
 		await choose(g)
 		checks.shrine_guest=await wait_for(g,func():return g.coop.test_messages.has("shrine_done"))
