@@ -59,7 +59,8 @@ static func run(game):
 	checks.burst_total=burst.size()==5 and burst.any(func(n):return n.text=="Σ160000") and game.damage_numbers.size()==20
 	game.owned.assign(prior);game.cards.clear();game.damage_numbers.clear()
 	game.hud.build_menu();checks.simple=await capture(game,"simple")
-	game.damage_sources={"gun":120,"effect:poison":35};game.hud.run_report_menu();checks.report=await capture(game,"report")
+	game.damage_sources={"gun":120,"mutation:bloom":85,"mutation:storm":65,"effect:poison":35}
+	game.hud.run_report_menu();checks.report=await capture(game,"report")
 	game.hud.show_offers(game.owned.slice(0,5),"level");checks.cards=await capture(game,"cards")
 	checks.all_skill_art=game.rules.data.loot.filter(func(i):return i.kind=="skill").all(func(i):return ResourceLoader.exists("res://assets/illustrated/content/"+i.id+".svg"))
 	game.sound.boss_voice_last=-100;var before=game.sound.boss_voice_count
@@ -97,7 +98,71 @@ static func run(game):
 		if not back.is_empty(): back[0].pressed.emit()
 	await review_single_rewards(game,checks)
 	await review_hits(game,checks)
+	await review_merchant(game,checks)
+	await review_materials(game,checks)
+	await review_whisper_fields(game,checks)
 	print("FEEDBACK_REVIEW "+JSON.stringify(checks));game.get_tree().quit(0 if not checks.values().has(false) else 1)
+
+static func review_merchant(g,checks):
+	g.start_run(407)
+	g.set_physics_process(false)
+	g.set_process(false)
+	g.clear_entities()
+	g.hud.close()
+	var spawn=g.player.position
+	g.player.position=g.update.merchant.position+Vector3.RIGHT*2
+	for visit in range(2):
+		g.interact()
+		checks["merchant_"+str(visit)]=g.mode=="merchant" and await capture(g,"merchant-"+str(visit))
+		var leave=g.hud.menu_controls().filter(func(c):return c is Button and c.text=="LEAVE")
+		if not leave.is_empty():
+			leave[0].grab_focus()
+			leave[0].pressed.emit()
+		checks["merchant_exit_"+str(visit)]=g.mode=="playing"
+	g.player.position=spawn
+
+static func review_materials(g,checks):
+	g.hud.visible=false
+	g.avatar.visible=false
+	g.pet.visible=false
+	var origin=g.player.position
+	for i in range(24): g.world.stream(origin)
+	var models=["bee","rubber_duck_toy","pipe_wrench"]
+	var rigs=[]
+	for i in range(models.size()):
+		var rig=ActorRig.new()
+		rig.setup(models[i])
+		checks["rig_"+models[i]]=rig.solid!=null
+		g.add_child(rig)
+		rigs.append(rig)
+		rig.position=origin+Vector3.RIGHT*(i-1)*1.75
+		rig.position.y=g.world.height_at(rig.position.x,rig.position.z)
+		rig.set_health(.5)
+		rig.animate(.1,Vector3.ZERO,true)
+	origin.y=g.world.height_at(origin.x,origin.z)
+	for view in ["day","shade","play"]:
+		g.world.sun_light.visible=view!="shade"
+		g.camera.position=origin+(Vector3(0,4.5,11) if view=="play" else Vector3(.65,1.56,-4.2))
+		g.camera.look_at(origin+Vector3.UP*.87)
+		checks["hero_"+view]=await capture(g,"hero-"+view)
+	for rig in rigs: rig.queue_free()
+
+static func review_whisper_fields(g,checks):
+	# Former Starfall landmark, now Whisper Fields. Use the normal chase camera.
+	g.enter_realm(RealmWorld.MAP_BIOMES.find(5),false)
+	g.clear_entities()
+	g.avatar.visible=true
+	g.camera_locked=false
+	g.yaw=0
+	g.pitch=.3
+	var p=g.world.landmarks[5]+Vector3(0,0,14)
+	p.y=g.world.height_at(p.x,p.z)+.1
+	g.player.position=p
+	g.player.velocity=Vector3.ZERO
+	for i in range(90):
+		g.world.stream(p)
+		g._process(.016)
+	checks.whisper_fields=g.world.biome_at(p)==5 and await capture(g,"whisper-fields")
 
 static func review_single_rewards(g,checks):
 	g.start_run(151)

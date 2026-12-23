@@ -182,6 +182,12 @@ static func run(game: Node3D) -> Dictionary:
 	# Three more pets (November 2): Ward shields, Mote pulls XP in, Rime slows.
 	game.clear_entities();game.mode="playing";game.hp=game.stats.maxHp
 	var pet=game.pet
+	var has_wave=func():return game.effects.any(func(f):return f.node is CombatInk and f.node.paints.any(func(p):return p.shader==preload("res://shaders/ink_wave.gdshader")))
+	for id in Pet.KINDS+[Pet.FAIRY]:
+		pet.kind=id;pet.stage=2;pet.state="follow";pet.work=0;pet.ready_at.clear()
+		pet.duty()
+		checks["idle_no_ring_"+id]=not has_wave.call()
+	pet.ready_at.clear()
 	pet.kind="ward";pet.stage=0;pet.rebuild();pet.work=0.0;pet.state="follow";game.shield_hp=0.0
 	pet.duty();checks.pet_ward=Pet.KINDS.size()==6 and game.shield_hp>=Pet.WARD_SHIELD[0]-.01
 	pet.kind="mote";pet.rebuild()
@@ -189,7 +195,7 @@ static func run(game: Node3D) -> Dictionary:
 	pet.duty();checks.pet_mote=orb.attracted
 	pet.kind="rime";pet.rebuild();pet.work=0.0
 	game.spawn_enemy(6);var chilly=game.enemies[-1];chilly.boss=false;chilly.node.position=game.player.position+Vector3(2,0,0);chilly.slow=0.0
-	pet.duty();checks.pet_rime=chilly.slow>=Pet.RIME_SLOW[0]-.01
+	pet.duty();checks.pet_rime=chilly.slow>=Pet.RIME_SLOW[0]-.01 and has_wave.call()
 	var profile={"pet":"fairy","pet_treats":{}}
 	for id in Pet.KINDS: profile.pet_treats[id]=12
 	profile.pet_treats.rime=11

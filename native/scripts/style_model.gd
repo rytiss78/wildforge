@@ -111,6 +111,9 @@ func prepare_meshes(node: Node):
 					if CartoonHeroes.has(identity) and original.vertex_color_use_as_albedo:
 						var enamel=ShaderMaterial.new()
 						enamel.shader=preload("res://shaders/field_enamel.gdshader")
+						# Generated heroes batch several colors together. Yellow feathers and cloth are not brass.
+						var hard_finish=identity in ["hero_pipe_wrench","hero_teapot","hero_clock","hero_bathtub","hero_toaster","hero_astronaut"]
+						enamel.set_shader_parameter("matte",not hard_finish)
 						enamel.set_shader_parameter("grain",preload("res://assets/illustrated/clover-earth.png"))
 						enamel.next_pass=outline
 						prepared_materials[key]=enamel
