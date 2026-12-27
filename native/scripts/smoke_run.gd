@@ -383,12 +383,16 @@ static func run(g):
 	checks.music_realm_and_boss=g.sound.theme_realm==g.realm and g.sound.atmosphere.stream!=theme_before and not g.sound.atmosphere.stream_paused and g.sound.boss
 	g.realm=old_realm
 	checks.merge(preload("res://scripts/repair_checks.gd").run(g))
+	# Freeze reel callbacks before draining the mixer. Hidden controls can still process.
+	g.hud.close()
+	g.hud.process_mode=Node.PROCESS_MODE_DISABLED
 	g.mode="test_finished"
 	g.sound.active=false
 	for audio_player in g.sound.get_children():
 		if audio_player is AudioStreamPlayer or audio_player is AudioStreamPlayer3D: audio_player.stop();audio_player.stream=null
 	# Let the audio mixer release the short effect playbacks before teardown.
 	await g.get_tree().create_timer(.2).timeout
+	checks.audio_drained=not g.sound.get_children().any(func(n):return (n is AudioStreamPlayer or n is AudioStreamPlayer3D) and n.playing)
 	var report=FileAccess.open("user://smoke-results.json",FileAccess.WRITE)
 	if report!=null: report.store_string(JSON.stringify(checks,"  "));report.close()
 	print("NATIVE_SMOKE "+JSON.stringify(checks))
