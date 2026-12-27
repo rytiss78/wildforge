@@ -125,7 +125,10 @@ func update(g,w,p: Vector3,delta: float):
 				stamp(chest.node.position,centre,Color(0,1,0),5)
 		# Peel the grass away from the character and the camera's line of sight.
 		var back=g.camera.global_basis.z;back.y=0
-		for i in range(6): stamp(p+back.normalized()*i,centre,Color(0,0,1),4)
+		back=back.normalized()
+		# Tall tips can lean in from beyond the hero, especially on slopes.
+		# Leave the chest and enemy channels independent of camera clearance.
+		for i in range(-1,7): stamp(p+back*i,centre,Color(0,0,1),5)
 	else:
 		stamp(p,centre,Color(.98,0,0),5)
 	texture.update(field)
