@@ -1066,7 +1066,7 @@ func receive(sender: int,message):
 				var cause=str(message.get("cause","hit"))
 				if cause not in ["shard","hit","crit","melee","slam","explosion","fire","poison","ice","sonic","thorn","aura","lightning","meteor","burrow","stomp","burn","gravity","bloom","stun","blind"]: cause="hit"
 				game.hurt_enemy(enemy,damage,cause,str(message.get("mechanic","")));remote_hits+=1
-				enemy.erase("hit_owner");enemy.status_owner=sender
+				enemy.erase("hit_owner")
 				if not enemy.dead:
 					var owned_ids=state.get("weapons",[]).map(func(w):return str(w.id))
 					var mechanic=str(message.get("mechanic",""))
@@ -1077,7 +1077,7 @@ func receive(sender: int,message):
 								"saw": game.set_damage_status(enemy,"poison",9.+float(stats.get("poison",0)),sender)
 								"shotgun":
 									if cause!="shard": enemy.freeze=0.
-						ContentExpansion.payload(enemy,str(ContentExpansion.weapon(mechanic).get("modifiers",{}).get("payload","")))
+						ContentExpansion.payload(game,enemy,str(ContentExpansion.weapon(mechanic).get("modifiers",{}).get("payload","")),sender)
 						mechanic=ContentExpansion.kind(mechanic)
 						if mechanic=="bubble": enemy.bubble=1.5*float(stats.get("bubbleTime",1));enemy.slow=maxf(enemy.slow,.7)
 						if mechanic=="horn": enemy.freeze=maxf(enemy.freeze,.35+float(stats.get("hornStun",0)))

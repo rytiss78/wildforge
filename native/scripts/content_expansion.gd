@@ -55,10 +55,11 @@ static func value(game,key: String,base: float) -> float:
 	if key in ["crit","dodge","lifesteal"]: result=minf(result,.85 if key=="dodge" else .6 if key=="lifesteal" else 1)
 	return result
 
-static func payload(enemy: Dictionary,type: String):
+static func payload(game,enemy: Dictionary,type: String,owner: int):
 	if enemy.dead: return
 	match type:
-		"fire": enemy.fire=maxf(enemy.fire,8);enemy.status_time=4
-		"poison": enemy.poison=maxf(enemy.poison,8);enemy.status_time=4
+		"fire","poison":
+			game.set_damage_status(enemy,type,8.0,owner)
+			enemy.status_time=4
 		"ice": enemy.freeze=maxf(enemy.freeze,.2 if enemy.boss else .8);enemy.slow=maxf(enemy.slow,.35);enemy.status_time=4
 		"bubble": enemy.bubble=maxf(enemy.get("bubble",0),1.5);enemy.slow=maxf(enemy.slow,.6);enemy.status_time=4

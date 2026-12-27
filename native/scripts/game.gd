@@ -1809,7 +1809,7 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 	if not enemy.dead:
 		hit_shake = maxf(hit_shake, minf(.15, damage / 40.0))
 		hit_stop = maxf(hit_stop, .02 if damage > 5 else .01)
-	ContentExpansion.payload(enemy,str(shot.get("payload","")))
+	ContentExpansion.payload(self,enemy,str(shot.get("payload","")),coop.local_id)
 	if not enemy.dead:
 		if kind=="harpoon" and not enemy.boss: enemy.node.move_and_collide((player.position-enemy.node.position).normalized()*minf(4,1+stats.harpoonPull))
 		if kind=="bubble":
@@ -2027,8 +2027,8 @@ func tick_damage(enemy: Dictionary,dt: float):
 		if poison>0: tally_swarm_hit(enemy,poison,"poison","")
 		if fire>0: tally_swarm_hit(enemy,fire,"fire","")
 		return
-	if poison>0: hurt_enemy(enemy,poison,"poison")
-	if fire>0: hurt_enemy(enemy,fire,"fire")
+	if poison>0: hurt_enemy(enemy,poison,"poison","",Vector3.ZERO,enemy.get("poison_owner",coop.local_id))
+	if fire>0: hurt_enemy(enemy,fire,"fire","",Vector3.ZERO,enemy.get("fire_owner",coop.local_id))
 
 func flush_swarm_hits():
 	if swarm_hits.is_empty(): return
@@ -2049,7 +2049,7 @@ func credit_damage(source: String,amount: float):
 		sources[source]=sources.get(source,0.0)+amount
 	damage_sources[source]=float(damage_sources.get(source,0))+maxf(0,amount)
 
-func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String="",mechanic_origin: Vector3=Vector3.ZERO):
+func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String="",mechanic_origin: Vector3=Vector3.ZERO,tick_owner: int=-1):
 	if enemy.dead or damage <= 0: return
 	# Remote hits arrive with hit_owner; damage-over-time ticks keep their own owner.
 	if not enemy.has("hit_owner") and cause not in ["poison","fire"]:
@@ -2059,8 +2059,12 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 	if enemy.get("model","")!="sun_eater" and cause not in ["poison","fire"]: CreatureVoice.hurt(self,enemy)
 	if enemy.node.has_meta("rig"): enemy.node.get_meta("rig").flash_hit()
 	# Status effect start sounds
-	if cause=="poison" and enemy.poison<=0: enemy.poison=4;enemy.status_time=4 # Cloud/DOT hits are silent; the firing sound marks the attack.
-	elif cause=="fire" and enemy.fire<=0: enemy.fire=3;enemy.status_time=4;sound.enemy_effect("fire",enemy.node.position)
+	# Only recurring ticks inherit ownership. A fresh cloud or flame hit belongs to its attacker.
+	var owner=tick_owner if tick_owner>=0 else int(enemy.get("hit_owner",coop.local_id))
+	if cause=="poison" and enemy.poison<=0:
+		set_damage_status(enemy,"poison",4,owner);enemy.status_time=4
+	elif cause=="fire" and enemy.fire<=0:
+		set_damage_status(enemy,"fire",3,owner);enemy.status_time=4;sound.enemy_effect("fire",enemy.node.position)
 	elif cause=="ice" and enemy.freeze<=0: enemy.freeze=3;enemy.status_time=4;sound.enemy_effect("freeze",enemy.node.position)
 	# Hero tricks (HeroTricks): a stun is a short freeze; a blind lasts 4 s.
 	elif cause=="stun": enemy.freeze=maxf(float(enemy.freeze),.4 if enemy.boss else 1.8);enemy.status_time=maxf(float(enemy.status_time),2.0)
@@ -2091,7 +2095,6 @@ func hurt_enemy(enemy: Dictionary, damage: float, cause: String,mechanic: String
 		enemy.node.set_meta("last_hit",realm_time)
 		tally_swarm_hit(enemy,damage,cause,mechanic)
 		return
-	var owner=int(enemy.get("hit_owner",enemy.get(cause+"_owner",enemy.get("status_owner",coop.local_id)) if cause in ["poison","fire"] else coop.local_id))
 	if not journal.current.is_empty():
 		var actor=journal.member(self,owner)
 		actor.damage+=credited
@@ -2713,6 +2716,8 @@ func update_combat(delta: float,physics_delta: float=0.):
 				enemy.dot_clock=0.0
 			if enemy.dead: continue
 		if enemy.status_time<=0:
+			if enemy.fire>0: enemy.erase("fire_owner")
+			if enemy.poison>0: enemy.erase("poison_owner")
 			enemy.poison=0;enemy.fire=0;enemy.slow=0
 		update_status_indicators(enemy)
 		if enemy.has("modifier"): EliteMods.tick(self,enemy,enemy_delta)

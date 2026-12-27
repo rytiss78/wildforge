@@ -65,7 +65,19 @@ static func run(g,host: bool):
 		await wait_for(g,func():return target.get("hitters",{}).has(guest_id),3)
 		g.hurt_enemy(target,5.0,"hit","gun")
 		checks.crossfire=float(target.get("crossfire_until",-1))>g.elapsed
-		target.fire=6.0;target.fire_owner=guest_id;target.status_time=4.0
+		# Guest burn and host poison overlap. The host's direct fire hit must not
+		# steal the guest's stronger burn or credit that guest for the direct hit.
+		target.fire=0.0;target.poison=0.0
+		ContentExpansion.payload(g,target,"fire",guest_id)
+		ContentExpansion.payload(g,target,"poison",g.coop.local_id)
+		g.set_damage_status(target,"fire",3.0,g.coop.local_id)
+		g.set_damage_status(target,"poison",4.0,guest_id)
+		var guest=g.journal.member(g,guest_id)
+		var before_guest=float(guest.damage)
+		var before_host=float(g.update.run_damage)
+		g.hurt_enemy(target,2.0,"fire")
+		g.tick_damage(target,.25)
+		checks.status_split=is_equal_approx(guest.damage-before_guest,2.0) and is_equal_approx(g.update.run_damage-before_host,4.0)
 		g.hurt_enemy(target,10.0,"lightning","lightning")
 		checks.overload=is_equal_approx(float(target.get("overload_time",-9)),g.elapsed)
 		checks.guest_saw_combos=await wait_for(g,func():return int(g.coop.test_messages.get("combos_seen",{}).get("count",0))>=2)
