@@ -61,6 +61,8 @@ static func run(game):
 	game.hud.build_menu();checks.simple=await capture(game,"simple")
 	game.damage_sources={"gun":120,"mutation:bloom":85,"mutation:storm":65,"effect:poison":35}
 	game.hud.run_report_menu();checks.report=await capture(game,"report")
+	game.damage_sources={"effect:rift_dash":140,"effect:gravity_rift":88,"effect:shine_shell":65,"effect:thermal_shock":44}
+	game.hud.run_report_menu();checks.indirect_report=await capture(game,"indirect-report")
 	game.hud.show_offers(game.owned.slice(0,5),"level");checks.cards=await capture(game,"cards")
 	checks.all_skill_art=game.rules.data.loot.filter(func(i):return i.kind=="skill").all(func(i):return ResourceLoader.exists("res://assets/illustrated/content/"+i.id+".svg"))
 	game.sound.boss_voice_last=-100;var before=game.sound.boss_voice_count

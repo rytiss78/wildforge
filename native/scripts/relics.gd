@@ -138,7 +138,7 @@ static func seek(g,from: Vector3,count: int,damage: float,cause: String,color: C
 static func hurt(g,amount: float,source: Vector3) -> float:
 	if s(g,"relicShell")>0 and g.elapsed>=float(g.relic.get("shell_ready",0.0)):
 		g.relic.shell_ready=g.elapsed+8.0
-		g.damage_area(g.player.position,6.0,amount*2.0*s(g,"relicShell"),"explosion")
+		g.damage_area(g.player.position,6.0,amount*2.0*s(g,"relicShell"),"explosion",{},"effect:shine_shell")
 		g.burst(g.player.position+Vector3.UP,Color("fff4b0"),16);HeroTricks.word(g,"SHINE!",Color("fff4b0"))
 		g.invulnerable=maxf(g.invulnerable,.5)
 		return 0.0

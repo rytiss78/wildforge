@@ -1776,7 +1776,7 @@ func run_report_rows(rows: VBoxContainer,results: bool=false,ranked: Array=[],ru
 		var weapon=game.rules.data.weapons.any(func(w):return w.id==entry.source)
 		var key=str(entry.source).trim_prefix("effect:")
 		if key.begins_with("wildcast:"): key=key.trim_prefix("wildcast:");weapon=true
-		key={"pet":"damage","relic_rockets":"explosion","relic_wisps":"chain","fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0"}.get(key,key)
+		key={"pet":"damage","relic_rockets":"explosion","relic_wisps":"chain","fire":"burn","stomp":"slamPower","melee":"damage","hit":"damage","thorn":"thorns","aura":"aura-0","barrel":"barrel-0","rift_dash":"riftDash","dash_blast":"dashBlast","kill_explosion":"explosion","shine_shell":"relicShell","chain_lightning":"chain","gravity_rift":"gravity","crusher":"slamPower","thermal_shock":"burn"}.get(key,key)
 		if not weapon:
 			var matching=game.rules.data.loot.filter(func(i):return i.kind=="skill" and i.effects[0].key==key)
 			if not matching.is_empty(): key=matching[0].id

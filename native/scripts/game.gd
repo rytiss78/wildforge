@@ -1847,7 +1847,7 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 		if rules.rng.randf()<stats.stun: enemy.freeze=maxf(enemy.freeze,.4)
 		if not enemy.boss and stat("knockback")>0:
 			enemy.node.move_and_collide((enemy.node.position-player.position).normalized()*minf(3,stat("knockback")))
-		if stats.execute > 0 and not enemy.boss and enemy.hp < enemy.maxHp*stats.execute: hurt_enemy(enemy,enemy.hp+1,"hit")
+		if stats.execute > 0 and not enemy.boss and enemy.hp < enemy.maxHp*stats.execute: hurt_enemy(enemy,enemy.hp+1,"hit","effect:execute")
 	var before_leech=hp
 	heal(damage*stat("lifesteal"),false)
 	if deals.has("blood"): journal.proc("Blood Contract · extra HP restored",hp-before_leech-damage*maxf(0,stat("lifesteal")-.15))
@@ -1865,7 +1865,7 @@ func hit_enemy(enemy: Dictionary, shot: Dictionary,cause: String="hit"):
 		if next.is_empty(): break
 		excluded.append(next.net_id)
 		lightning_bolt(origin+Vector3.UP,next.node.position+Vector3.UP)
-		hurt_enemy(next,damage*.6,"lightning")
+		hurt_enemy(next,damage*.6,"lightning","effect:chain_lightning")
 		origin = next.node.position
 
 func weapon_power(weapon_id: String) -> float:
@@ -2172,7 +2172,7 @@ func kill_enemy(enemy: Dictionary, cause: String):
 		career.bump("bosses")
 		make_chest(p,true,true)
 		Journey.defeated(self,enemy)
-	if stats.explosion > 0 and cause != "explosion": damage_area(p,3.0,stats.explosion,"explosion",enemy)
+	if stats.explosion > 0 and cause != "explosion": damage_area(p,3.0,stats.explosion,"explosion",enemy,"effect:kill_explosion")
 	if stats.pools > 0:
 		var node=preload("res://scripts/area_visual.gd").make(self,"poison",2.3,p+Vector3.UP*.06)
 		pools.append({"node":node,"life":5.0,"damage":stats.pools})
@@ -2299,7 +2299,7 @@ func rift_dash(rank: int):
 	if flat.length()<.5: return
 	var end=rift_dash_move(flat*(RIFT_REACH+2.0*rank))
 	for at in [start,end]:
-		damage_area(at,4.0,RIFT_BLAST*rank,"explosion")
+		damage_area(at,4.0,RIFT_BLAST*rank,"explosion",{},"effect:rift_dash")
 		rift_portal(at+Vector3.UP*1.1)
 	sound.effect("nova",end)
 
@@ -2335,7 +2335,7 @@ func dash():
 		career.bump("ghostDashes")
 		if boss_active(): achievement_event("GHOST_DANGER")
 	if stats.burrow>0: burrow_time=.4;career.bump("burrows")
-	if stats.dashBlast>0: damage_area(player.position,4.5,stats.dashBlast,"explosion")
+	if stats.dashBlast>0: damage_area(player.position,4.5,stats.dashBlast,"explosion",{},"effect:dash_blast")
 	if stats.get("riftDash",0)>0: rift_dash(int(stats.riftDash))
 	MutationBook.event(self,"dash",player.position)
 	CombatInk.beam(self,player.position+Vector3.UP*.6,player.position+Vector3.UP*.6-dash_direction*3,Color("43eaff"))
@@ -2984,7 +2984,7 @@ func update_combat(delta: float,physics_delta: float=0.):
 		storm_clock=5
 	if nova_clock<=0:
 		if hp>0 and stats.nova>0:
-			damage_area(player.position,7,stats.nova,"explosion");CombatInk.wave(self,player.position,7,Color("af71ff"));sound.effect("nova")
+			damage_area(player.position,7,stats.nova,"explosion",{},"effect:nova");CombatInk.wave(self,player.position,7,Color("af71ff"));sound.effect("nova")
 		nova_clock=6
 	flush_swarm_hits()
 	if profile_crowd: profile_mark("cleanup",combat_mark)
@@ -3001,7 +3001,7 @@ func storm_strike():
 	for enemy in near.slice(0,4):
 		if enemy.dead: continue
 		beam(enemy.node.position+Vector3.UP*12,enemy.node.position+Vector3.UP,Color("b9dfef"))
-		hurt_enemy(enemy,stats.storm,"lightning")
+		hurt_enemy(enemy,stats.storm,"lightning","effect:storm")
 
 const EVENT_SCHEDULE=[[80,"warn_one","boss"],[110,"boss_one","spawn"],[140,"warn_swarm","swarm"],[170,"swarm_one","rush"],[220,"warn_swarm_two","swarm"],[250,"swarm_two","rush"],[270,"warn_two","boss"],[300,"boss_two","spawn"]]
 

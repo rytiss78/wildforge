@@ -166,6 +166,7 @@ static func run(game: Node3D):
 	game.stats.riftDash=1.0;game.dash_cooldown=0.0;game.invulnerable=5.0;var effects_before=game.effects.size()
 	game.dash()
 	var rift_moved=Vector2(game.player.position.x-rift_start.x,game.player.position.z-rift_start.z).length()
+	checks.rift_report=game.damage_sources.get("effect:rift_dash",0)>0
 	checks.rift_dash=rift_moved>=4.0 and rift_target.hp<1e6 and game.effects.size()>=effects_before+2
 	game.stats.riftDash=0.0
 	for i in range(20): game._physics_process(1.0/60.0)

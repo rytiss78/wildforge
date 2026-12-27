@@ -221,7 +221,7 @@ static func tick(g,delta: float):
 				if zone.life<=delta:
 					CombatInk.star(g,zone.pos+Vector3.UP*1.2,zone.radius*1.4,KINDS[5].color,10.0,.45);CombatInk.wave(g,zone.pos,zone.radius,KINDS[5].color)
 					g.sound.effect("blast",zone.pos)
-					if authority: g.damage_area(zone.pos,zone.radius*.8,g.stat("damage")*2.5,"explosion")
+					if authority: g.damage_area(zone.pos,zone.radius*.8,g.stat("damage")*2.5,"explosion",{},"effect:gravity_rift")
 					if Vector2(hero.x-zone.pos.x,hero.z-zone.pos.z).length()<1.8: g.take_damage(12.0+g.tier*4.0,zone.pos,"blast")
 	for zone in g.biome_zones:
 		if zone.life<=0:
@@ -262,7 +262,7 @@ static func crusher_tick(g,zone: Dictionary,authority: bool):
 	for enemy in g.enemies.duplicate():
 		if enemy.dead or enemy.get("flying",false) or not under(zone,enemy.node.position): continue
 		if enemy.boss:
-			g.hurt_enemy(enemy,g.stat("damage")*3.0+30.0,"stomp")
+			g.hurt_enemy(enemy,g.stat("damage")*3.0+30.0,"stomp","effect:crusher")
 			if not enemy.dead: enemy.node.position=shove(g,zone,enemy.node.position,float(enemy.get("radius",.6))+.4)
 		else:
 			g.burst(enemy.node.position+Vector3.UP*.3,Color("ffd27a"),8)

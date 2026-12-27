@@ -236,7 +236,7 @@ static func event(g,trigger: String,point: Vector3,context: Dictionary={}):
 			var key=int(target.net_id)
 			if g.elapsed-float(state.shocked.get(key,-99))>2.0:
 				state.shocked[key]=g.elapsed
-				CombatInk.blast(g,point,3.5);g.damage_area(point,3.5,power(g,"ember",.8,target),"explosion")
+				CombatInk.blast(g,point,3.5);g.damage_area(point,3.5,power(g,"ember",.8,target),"explosion",{},"effect:thermal_shock")
 	var cooldown_scale=.65 if has(g,"wild_twin") else 1.0
 	for strain in STRAIN_ORDER:
 		var id=strain+"_"+trigger
@@ -276,7 +276,7 @@ static func infuse(g,strain: String,enemies: Array):
 		for enemy in enemies:
 			# The infused element lands with a small hit of its own that scales like the
 			# strain (it was a flat 1, shown as a stream of "1"s).
-			if not enemy.dead: g.hurt_enemy(enemy,maxf(1.0,power(g,strain,.12,enemy)),hybrid.infuse[1])
+			if not enemy.dead: g.hurt_enemy(enemy,maxf(1.0,power(g,strain,.12,enemy)),hybrid.infuse[1],"mutation:"+strain)
 
 static func hybrid_heal(g,strain: String):
 	for hybrid in HYBRIDS:
