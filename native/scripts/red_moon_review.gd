@@ -24,7 +24,13 @@ static func run(g):
 		checks["portrait_"+id]=await capture(g,id)
 		checks["scale_"+id]=is_equal_approx(g.avatar.scale.y,hero.height/1.65)
 		var shape=g.player.get_child(0).shape
-		checks["collider_"+id]=is_equal_approx(shape.size.y if shape is BoxShape3D else shape.height,hero.height)
+		if id=="white-supra":
+			var bounds=AABB()
+			if shape is ConvexPolygonShape3D:
+				for point in shape.points: bounds=bounds.expand(point)
+			checks["collider_"+id]=bounds.size.is_equal_approx(Vector3(hero.radius*2,hero.height,2.3))
+		else:
+			checks["collider_"+id]=is_equal_approx(shape.size.y if shape is BoxShape3D else shape.height,hero.height)
 		if id=="white-supra":
 			g.avatar.sync_equipment([{"id":hero.weapon,"rank":6},{"id":"gun","rank":3},{"id":"gun","rank":1}])
 			g.avatar.set_health(.4)
@@ -222,6 +228,23 @@ static func run(g):
 	checks.baron_fall_event=g.events.get("final_ceremony",false) and g.events.announcement=="THE NOGGIN FALLS"
 	g.realm_time=float(g.events.get("final_ceremony_until",0))+.01;g.Journey.tick(g)
 	checks.eclipse_transition=not g.events.get("final_ceremony",true) and g.events.announcement=="ENDLESS ECLIPSE" and int(g.events.eclipse_stage)>=1 and g.events.final_cracks.all(func(crack):return crack.material_override.emission.g>.5)
+	# Check the first five minutes of the schedule without benchmarking a live swarm.
+	checks.five_minute_tides=true
+	var eclipse_start=float(g.events.eclipse_started)
+	for stage in range(1,11):
+		g.realm_time=eclipse_start+(stage-1)*30+.01
+		g.Journey.tick(g)
+		var budget=int(g.events.wave_budget)
+		var batch=int(g.events.tide_batch)
+		var opening=20 if stage==1 else batch
+		checks.five_minute_tides=checks.five_minute_tides and g.events.eclipse_stage==stage and budget==opening+59*batch
+		if stage in [1,10]:
+			var count=g.enemies.size()
+			g.Journey.spawn_tide(g)
+			checks.five_minute_tides=checks.five_minute_tides and g.enemies.size()==count+opening and g.events.wave_budget==budget-opening
+		g.realm_time=eclipse_start+stage*30-.01
+		g.Journey.tick(g)
+		checks.five_minute_tides=checks.five_minute_tides and g.events.swarm_until>g.realm_time and g.events.eclipse_stage==stage
 	g.realm_time=660;g.Journey.tick(g)
 	checks.endless=g.events.eclipse and g.events.eclipse_stage>=20 and g.events.wave_budget>0
 	g.spawn_enemy(15);checks.new_corruption=g.enemies[-1].get("corruption",0)==g.events.eclipse_stage

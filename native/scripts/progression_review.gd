@@ -100,4 +100,25 @@ static func run(game):
 	game.hud.pause_menu(true);checks.game_over_capture=await capture(game,"game-over")
 	var over_labels=game.hud.modal.find_children("*","Label",true,false)
 	checks.game_over_report=over_labels.any(func(node):return node.text.begins_with("RUN REPORT")) and over_labels.any(func(node):return node.text.contains("BOSS PHASES")) and not game.hud.modal.find_children("*","Button",true,false).any(func(node):return node.text=="RUN REPORT")
+	checks.aster_career=review_aster(game)
 	print("PROGRESSION_REVIEW "+JSON.stringify({"checks":checks,"jump_rolls":jumps,"rolls":12000}));game.get_tree().quit(0 if checks.values().all(func(v):return v) else 1)
+
+static func review_aster(game) -> bool:
+	# Use the isolated smoke career. Reload between pets so an in-memory unlock cannot pass.
+	game.career=CareerProfile.new(game.rules.data,true)
+	game.career.data.settings.pet_treats={}
+	for id in Pet.KINDS:
+		game.career.data.settings.pet=id
+		game.start_run(407)
+		if game.pet.kind!=id or Pet.choices(game.career.data.settings).has(Pet.FAIRY): return false
+		game.pet.feed(Pet.TREATS_AT[2]-1)
+		if game.pet.stage!=1 or Pet.choices(game.career.data.settings).has(Pet.FAIRY): return false
+		game.pet.feed()
+		if game.pet.stage!=2: return false
+		game.career=CareerProfile.new(game.rules.data,true)
+	game.career.data.settings.pet=Pet.FAIRY
+	game.career.dirty=true
+	game.career.save()
+	game.career=CareerProfile.new(game.rules.data,true)
+	game.start_run(407)
+	return game.pet.kind==Pet.FAIRY and game.pet.stage==2 and Pet.maxed_count(game.career.data.settings)==6
